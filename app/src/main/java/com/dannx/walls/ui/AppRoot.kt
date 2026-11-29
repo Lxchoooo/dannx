@@ -18,11 +18,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -89,6 +89,7 @@ import com.dannx.walls.ui.components.DebugFpsOverlay
 import com.dannx.walls.ui.components.DockItem
 import com.dannx.walls.ui.components.ErrorState
 import com.dannx.walls.ui.components.FloatingDock
+import com.dannx.walls.ui.components.FloatingDockHeight
 import com.dannx.walls.ui.components.LocalBackdropGlass
 import com.dannx.walls.ui.components.LocalLastAccent
 import com.dannx.walls.ui.components.LocalSharedTransitionScope
@@ -1010,38 +1011,35 @@ private fun TopLevelScaffold(
             )
         }
     }
+    // El espacio de la píldora no se reserva con un bottomBar: eso dejaba una
+    // franja pintada abajo que tapaba el contenido. Cada pestaña suma este
+    // valor al final de su lista, así el último elemento queda por encima de la
+    // barra y el resto se sigue viendo por detrás.
+    val dockBottomSpace = WindowInsets.navigationBars
+        .asPaddingValues()
+        .calculateBottomPadding() + FloatingDockHeight + 24.dp
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            // Reserva la altura de la píldora, que dibuja la barra común por
-            // encima de todas las pantallas; el contenido no queda tapado.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
-            ) {
-                Spacer(Modifier.height(60.dp))
-            }
-        },
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
+        CompositionLocalProvider(LocalDockBottomSpace provides dockBottomSpace) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        val remaining = 1f - appear.value
-                        translationX = enterFrom * size.width * 0.08f * remaining
-                        alpha = 0.82f + 0.18f * appear.value
-                    },
+                    .padding(innerPadding),
             ) {
-                content()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val remaining = 1f - appear.value
+                            translationX = enterFrom * size.width * 0.08f * remaining
+                            alpha = 0.82f + 0.18f * appear.value
+                        },
+                ) {
+                    content()
+                }
             }
         }
     }

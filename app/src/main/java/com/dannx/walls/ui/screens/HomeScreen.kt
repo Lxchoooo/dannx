@@ -135,6 +135,7 @@ import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
 import com.dannx.walls.ui.components.wallpaperThumbRequest
 import com.dannx.walls.ui.theme.LocalLiteMode
+import com.dannx.walls.ui.LocalDockBottomSpace
 import com.dannx.walls.ui.LocalTabScroll
 import com.dannx.walls.ui.LocalWindowSizeClass
 import kotlin.math.min
@@ -210,6 +211,9 @@ fun HomeScreen(
         }
     }
     val gridState = rememberLazyGridState()
+    // Espacio de la barra flotante: el contenido pasa por detrás y solo el
+    // final de la lista queda libre para no quedar tapado.
+    val dockBottomSpace = LocalDockBottomSpace.current
     val tabScroll = LocalTabScroll.current
     // Tocar la pestaña activa en la barra vuelve la cuadrícula al principio.
     LaunchedEffect(tabScroll.tick) {
@@ -325,7 +329,12 @@ fun HomeScreen(
             columns = GridCells.Fixed(columns),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 10.dp,
+                bottom = 28.dp + dockBottomSpace,
+            ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -53,6 +53,7 @@ import com.dannx.walls.LoadState
 import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.filterWallpapers
+import com.dannx.walls.ui.LocalDockBottomSpace
 import com.dannx.walls.ui.LocalTabScroll
 import com.dannx.walls.ui.LocalWindowSizeClass
 import com.dannx.walls.ui.components.EmptyState
@@ -132,6 +133,9 @@ fun FavoritesScreen(
     }
     val gridState = rememberLazyGridState()
     val tabScroll = LocalTabScroll.current
+    // Espacio de la barra flotante: el contenido pasa por detrás y solo el
+    // final de la lista queda libre para no quedar tapado.
+    val dockBottomSpace = LocalDockBottomSpace.current
     // Tocar la pestaña activa en la barra vuelve la cuadrícula al principio.
     LaunchedEffect(tabScroll.tick) {
         if (tabScroll.tick > 0) gridState.animateScrollToItem(0)
@@ -147,7 +151,12 @@ fun FavoritesScreen(
             state = gridState,
             columns = GridCells.Fixed(gridColumns),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 14.dp,
+                bottom = 28.dp + dockBottomSpace,
+            ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

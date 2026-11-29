@@ -62,6 +62,9 @@ data class DockItem(
     val label: String,
 )
 
+/** Alto de la píldora. La pantalla lo usa para dejar el contenido detrás. */
+internal val FloatingDockHeight = 60.dp
+
 /**
  * Barra inferior flotante al estilo Expressive: una píldora con contorno que
  * deja ver el fondo de la app y agranda solo la pestaña activa.
@@ -101,7 +104,7 @@ fun FloatingDock(
     ) {
         Row(
             modifier = Modifier
-                .height(60.dp)
+                .height(FloatingDockHeight)
                 .animateContentSize(animationSpec = Motion.spatial(reduceMotion))
                 .onGloballyPositioned { rowOrigin = it.positionInRoot() }
                 .pointerInput(items) {
