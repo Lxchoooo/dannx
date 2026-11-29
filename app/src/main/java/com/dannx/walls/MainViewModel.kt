@@ -29,9 +29,11 @@ import com.dannx.walls.data.CollectionDescriptionLimit
 import com.dannx.walls.data.CollectionNameLimit
 import com.dannx.walls.data.Connectivity
 import com.dannx.walls.data.DannXError
+import com.dannx.walls.data.EDITOR_CACHE_FOLDER
 import com.dannx.walls.data.EmptyAppCache
 import com.dannx.walls.data.FeedCache
 import com.dannx.walls.data.FeedCacheStore
+import com.dannx.walls.data.FolderCache
 import com.dannx.walls.data.InMemoryAppearanceStore
 import com.dannx.walls.data.LiveMotion
 import com.dannx.walls.data.LOCAL_COLLECTION_OWNER
@@ -39,6 +41,7 @@ import com.dannx.walls.data.LOCAL_COLLECTION_PREFIX
 import com.dannx.walls.data.LocalStore
 import com.dannx.walls.data.NoColorCacheStore
 import com.dannx.walls.data.Prefs
+import com.dannx.walls.data.SHARED_CACHE_FOLDER
 import com.dannx.walls.data.StudioEditException
 import com.dannx.walls.data.TagCategory
 import com.dannx.walls.data.TagsLimit
@@ -63,6 +66,7 @@ import com.dannx.walls.util.WallpaperTarget
 import com.dannx.walls.util.StringResolver
 import com.dannx.walls.util.get
 import com.dannx.walls.util.stringResolver
+import java.io.File
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
@@ -3830,7 +3834,14 @@ class MainViewModel(
                     prefs = prefs,
                     api = WallsApi(application, prefs),
                     cache = feedCache,
-                    appCache = AppCache(feedCache, CoilImageCache(application)),
+                    appCache = AppCache(
+                        feedCache = feedCache,
+                        imageCache = CoilImageCache(application),
+                        extraCaches = listOf(
+                            FolderCache(File(application.cacheDir, EDITOR_CACHE_FOLDER)),
+                            FolderCache(File(application.cacheDir, SHARED_CACHE_FOLDER)),
+                        ),
+                    ),
                     actions = WallpaperFiles(application),
                     isOnline = { Connectivity.isOnline(application) },
                     appearance = AppearancePrefs(application),

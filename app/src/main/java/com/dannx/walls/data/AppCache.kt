@@ -3,6 +3,7 @@ package com.dannx.walls.data
 import android.content.Context
 import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -13,18 +14,26 @@ interface AppCacheStore {
     suspend fun clear()
 }
 
-/** Suma y borra las dos cachés que administra la app. */
+/** Nombres de las carpetas propias dentro de `cacheDir`. */
+internal const val EDITOR_CACHE_FOLDER = "editor"
+internal const val SHARED_CACHE_FOLDER = "shared"
+
+/** Suma y borra las cachés que administra la app. */
 class AppCache(
     private val feedCache: FeedCacheStore,
     private val imageCache: ImageCacheStore,
+    private val extraCaches: List<ImageCacheStore> = emptyList(),
 ) : AppCacheStore {
     override suspend fun sizeBytes(): Long = withContext(Dispatchers.IO) {
-        feedCache.sizeBytes() + imageCache.sizeBytes()
+        var total = feedCache.sizeBytes() + imageCache.sizeBytes()
+        extraCaches.forEach { total += it.sizeBytes() }
+        total
     }
 
     override suspend fun clear() = withContext(Dispatchers.IO) {
         feedCache.clear()
         imageCache.clear()
+        extraCaches.forEach { it.clear() }
     }
 }
 
@@ -44,6 +53,29 @@ class CoilImageCache(private val context: Context) : ImageCacheStore {
     override suspend fun clear() {
         withContext(Dispatchers.IO) {
             runCatching { context.imageLoader.diskCache?.clear() }
+        }
+    }
+}
+
+/**
+ * Carpeta de caché propia de la app (originales del editor, copias para
+ * compartir). No pasa por Coil, pero también ocupa espacio en disco, así que
+ * cuenta y se borra desde Ajustes.
+ */
+class FolderCache(private val folder: File) : ImageCacheStore {
+    override suspend fun sizeBytes(): Long = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!folder.exists()) {
+                0L
+            } else {
+                folder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            }
+        }.getOrDefault(0L)
+    }
+
+    override suspend fun clear() {
+        withContext(Dispatchers.IO) {
+            runCatching { folder.deleteRecursively() }
         }
     }
 }

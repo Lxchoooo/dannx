@@ -6,7 +6,11 @@ the repository history.
 
 ## Unreleased
 
-Nothing yet.
+### Settings
+
+- The cache size shown in Settings now includes the editor's downloaded
+  originals and the temporary copies made for sharing, and clearing the cache
+  removes those folders as well.
 
 ## v1.8.0
 

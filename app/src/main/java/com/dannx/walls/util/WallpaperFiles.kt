@@ -20,6 +20,7 @@ import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import com.dannx.walls.BuildConfig
 import com.dannx.walls.R
+import com.dannx.walls.data.SHARED_CACHE_FOLDER
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.WallpaperActions
@@ -410,7 +411,7 @@ class WallpaperFiles(
      * temporales. No deja copias en la galería.
      */
     override suspend fun prepareShare(wallpaper: Wallpaper): SharedImage {
-        val folder = File(context.cacheDir, "shared").apply { mkdirs() }
+        val folder = File(context.cacheDir, SHARED_CACHE_FOLDER).apply { mkdirs() }
         pruneSharedCache(folder)
         val temp = File(folder, "dannx-${wallpaper.id}-${System.currentTimeMillis()}.part")
         try {

@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.dannx.walls.R
+import com.dannx.walls.data.EDITOR_CACHE_FOLDER
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.util.StaticWallpaperLayout
 import com.dannx.walls.util.WallpaperFiles
@@ -363,7 +364,7 @@ internal class WallpaperEditorViewModel(
     }
 
     private suspend fun ensureSourceFile(): File {
-        val folder = File(appContext.cacheDir, "editor").apply { mkdirs() }
+        val folder = File(appContext.cacheDir, EDITOR_CACHE_FOLDER).apply { mkdirs() }
         // La URL entra en la clave: si se reemplaza la imagen, no se reutiliza
         // el archivo viejo del mismo fondo.
         val cacheKey = "${wallpaper.id}-${wallpaper.imageUrl.hashCode()}"
