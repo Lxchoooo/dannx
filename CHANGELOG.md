@@ -18,6 +18,12 @@ the repository history.
   has more than eight wallpapers: the cache is pruned once before preparing
   the files instead of after every one.
 
+### Privacy
+
+- The upgrade migration that moves the session out of the backed-up
+  preferences file now also removes the old admin email and user id when no
+  tokens are present, instead of leaving them in the backup.
+
 ## v1.8.0
 
 ### Languages

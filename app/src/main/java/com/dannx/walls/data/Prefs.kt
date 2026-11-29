@@ -23,13 +23,23 @@ class Prefs(context: Context) : LocalStore {
     private fun migrateSession() {
         val legacyAccess = prefs.getString(KEY_ACCESS_TOKEN, null)
         val legacyRefresh = prefs.getString(KEY_REFRESH_TOKEN, null)
-        if (legacyAccess == null && legacyRefresh == null) return
-        sessionPrefs.edit {
-            putString(KEY_ACCESS_TOKEN, legacyAccess)
-            putString(KEY_REFRESH_TOKEN, legacyRefresh)
-            putString(KEY_ADMIN_EMAIL, prefs.getString(KEY_ADMIN_EMAIL, null))
-            putString(KEY_USER_ID, prefs.getString(KEY_USER_ID, null))
+        val legacyEmail = prefs.getString(KEY_ADMIN_EMAIL, null)
+        val legacyUser = prefs.getString(KEY_USER_ID, null)
+        if (legacyAccess == null && legacyRefresh == null &&
+            legacyEmail == null && legacyUser == null
+        ) {
+            return
         }
+        if (legacyAccess != null || legacyRefresh != null) {
+            sessionPrefs.edit {
+                putString(KEY_ACCESS_TOKEN, legacyAccess)
+                putString(KEY_REFRESH_TOKEN, legacyRefresh)
+                putString(KEY_ADMIN_EMAIL, legacyEmail)
+                putString(KEY_USER_ID, legacyUser)
+            }
+        }
+        // Los datos viejos salen de "dannx" aunque no haya tokens: ese archivo
+        // sí entra en el respaldo y el correo no tiene por qué viajar en él.
         prefs.edit {
             remove(KEY_ACCESS_TOKEN)
             remove(KEY_REFRESH_TOKEN)
