@@ -79,6 +79,11 @@ class WallsApi(
                     // no con los fondos que sobreviven al filtro del cliente.
                     nextOffset = offset + rows.size.coerceAtMost(limit),
                 )
+            } catch (error: CancellationException) {
+                // La cancelación no es un error del servidor: pasarla por
+                // toDannXError la convertiría en Unexpected y el job cancelado
+                // escribiría un error fantasma en el estado.
+                throw error
             } catch (error: Throwable) {
                 throw error.toDannXError()
             }
@@ -94,6 +99,11 @@ class WallsApi(
                 adminWallpaperDtos()
                     .filter { it.storagePath.isNotBlank() }
                     .map { it.toWallpaper(baseUrl) }
+            } catch (error: CancellationException) {
+                // adminWallpaperDtos renueva el token y ahí se puede suspender:
+                // sin esta guarda la cancelación se vuelve DannXError y el
+                // studioJob cancelado resetea studioBusy de la carga nueva.
+                throw error
             } catch (error: Throwable) {
                 throw error.toDannXError()
             }
@@ -1626,11 +1636,19 @@ class WallsApi(
         private const val IMAGE_DELETE_RETRY_DELAY_MS = 800L
         val JSON_MEDIA: MediaType = "application/json".toMediaType()
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+        /**
+         * Cliente base compartido. Una sola pool de conexiones para la API, las
+         * descargas y la comprobación de actualizaciones, así se reutiliza el
+         * TLS con el mismo host en vez de abrir uno por instancia. Quien necesita
+         * otros tiempos de espera hace `newBuilder()`, que conserva la pool.
+         */
+        private val sharedClient: OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
+
+        fun defaultClient(): OkHttpClient = sharedClient
     }
 }
