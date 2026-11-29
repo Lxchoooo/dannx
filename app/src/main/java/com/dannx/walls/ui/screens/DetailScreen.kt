@@ -535,8 +535,9 @@ fun DetailScreen(
                                 stringResource(R.string.action_add_favorite)
                             },
                             modifier = Modifier.graphicsLayer {
-                                scaleX = favoriteScale
-                                scaleY = favoriteScale
+                                val scale = favoriteScale()
+                                scaleX = scale
+                                scaleY = scale
                             },
                         )
                     }

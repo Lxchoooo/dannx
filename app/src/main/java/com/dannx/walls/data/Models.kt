@@ -271,19 +271,25 @@ fun filterWallpapers(
             CategoryFeatured, "Destacados" -> wallpaper.featured
             else -> wallpaper.category.equals(category, ignoreCase = true)
         }
-        val wallpaperTags = allTags(wallpaper.tags)
-        val matchesTag = when {
-            wantedTags.isNotEmpty() -> wallpaperTags.any { value ->
+        if (!matchesCategory) return@filter false
+        // `allTags` reparte y deduplica las etiquetas de cada fondo: solo hace
+        // falta cuando hay filtro de etiquetas, que es lo menos común.
+        val matchesTag = if (wantedTags.isNotEmpty()) {
+            allTags(wallpaper.tags).any { value ->
                 wantedTags.any { it.equals(value, ignoreCase = true) }
             }
-            else -> tag == null ||
+        } else {
+            tag == null ||
                 wallpaper.tags.firstOrNull()?.equals(tag, ignoreCase = true) == true
         }
-        val matchesQuery = term.isBlank() ||
+        if (!matchesTag) return@filter false
+        // Normalizar título, categoría, autor y etiquetas (NFD + regex) es lo
+        // caro de la búsqueda: se hace solo para los fondos que ya pasaron los
+        // filtros anteriores.
+        term.isBlank() ||
             normalizeSearch(wallpaper.title).contains(term) ||
             normalizeSearch(wallpaper.category).contains(term) ||
             normalizeSearch(wallpaper.author).contains(term) ||
             wallpaper.tags.any { normalizeSearch(it).contains(term) }
-        matchesCategory && matchesTag && matchesQuery
     }
 }

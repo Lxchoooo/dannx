@@ -543,8 +543,9 @@ private fun FavoriteButton(
                 stringResource(R.string.action_add_favorite)
             },
             modifier = Modifier.graphicsLayer {
-                scaleX = heartScale
-                scaleY = heartScale
+                val scale = heartScale()
+                scaleX = scale
+                scaleY = scale
             },
         )
     }

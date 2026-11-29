@@ -17,9 +17,13 @@ import kotlinx.coroutines.delay
  * Escala del corazón: hace un pop elástico al marcar y vuelve con un resorte
  * más sutil al desmarcar. No anima al entrar a la pantalla ni con reducir
  * movimiento activo.
+ *
+ * Se entrega como función para que el estado se lea recién en la fase de
+ * dibujo, dentro de `graphicsLayer`: devolver el `Float` lo leería en
+ * composición y recompondría la tarjeta o el detalle en cada frame del pop.
  */
 @Composable
-fun rememberFavoriteBounce(isFavorite: Boolean): Float {
+fun rememberFavoriteBounce(isFavorite: Boolean): () -> Float {
     val reduceMotion = LocalReduceMotion.current
     var pop by remember { mutableStateOf(false) }
     var firstValue by remember { mutableStateOf(true) }
@@ -35,7 +39,7 @@ fun rememberFavoriteBounce(isFavorite: Boolean): Float {
             stiffness = Spring.StiffnessMedium,
         )
     }
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (pop && !reduceMotion) 1.25f else 1f,
         animationSpec = spec,
         label = "favoriteBounce",
@@ -52,5 +56,5 @@ fun rememberFavoriteBounce(isFavorite: Boolean): Float {
         delay(220)
         pop = false
     }
-    return scale
+    return { scale.value }
 }
