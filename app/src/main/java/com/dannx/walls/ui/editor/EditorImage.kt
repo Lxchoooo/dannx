@@ -113,12 +113,15 @@ internal object EditorImage {
             val pixels = scaled.pixels.copyOf()
             EditorBlur.boxBlur(pixels, scaled.width, scaled.height, radii[index])
             val bitmap = bitmapFrom(pixels, scaled.width, scaled.height)
-            if (index == mix.overlayLevel) {
-                paint.alpha = (mix.overlayAlpha * 255f).roundToInt().coerceIn(0, 255)
+            try {
+                if (index == mix.overlayLevel) {
+                    paint.alpha = (mix.overlayAlpha * 255f).roundToInt().coerceIn(0, 255)
+                }
+                canvas.drawBitmap(bitmap, null, destination, paint)
+            } finally {
+                paint.alpha = 255
+                bitmap.recycle()
             }
-            canvas.drawBitmap(bitmap, null, destination, paint)
-            paint.alpha = 255
-            bitmap.recycle()
         }
     }
 
@@ -235,46 +238,61 @@ internal object EditorImage {
         onProgress(8)
         val region = decodeCropRegion(file, targetWidth, targetHeight, settings.crop)
         onProgress(30)
-        val output = createBitmap(
-            targetWidth.coerceAtLeast(1),
-            targetHeight.coerceAtLeast(1),
-            Bitmap.Config.ARGB_8888,
-        )
-        val canvas = Canvas(output)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = ColorMatrixColorFilter(EditorPresets.colorMatrix(settings))
+        val output = try {
+            createBitmap(
+                targetWidth.coerceAtLeast(1),
+                targetHeight.coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888,
+            )
+        } catch (error: Throwable) {
+            region.recycle()
+            throw error
         }
-        canvas.drawBitmap(
-            region,
-            null,
-            RectF(0f, 0f, output.width.toFloat(), output.height.toFloat()),
-            paint,
-        )
-        region.recycle()
-        onProgress(52)
+        try {
+            val canvas = Canvas(output)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = ColorMatrixColorFilter(EditorPresets.colorMatrix(settings))
+            }
+            canvas.drawBitmap(
+                region,
+                null,
+                RectF(0f, 0f, output.width.toFloat(), output.height.toFloat()),
+                paint,
+            )
+            region.recycle()
+            onProgress(52)
 
-        if (settings.blur > 0f) {
-            drawBlurred(canvas, output, settings.blur)
+            if (settings.blur > 0f) {
+                drawBlurred(canvas, output, settings.blur)
+            }
+            onProgress(72)
+
+            drawVignette(
+                canvas,
+                output.width.toFloat(),
+                output.height.toFloat(),
+                settings.adjustments.vignette,
+            )
+            val grain = createGrainTile()
+            try {
+                drawGrain(
+                    canvas,
+                    output.width.toFloat(),
+                    output.height.toFloat(),
+                    grain,
+                    settings.adjustments.grain,
+                )
+            } finally {
+                grain.recycle()
+            }
+            onProgress(94)
+            return output
+        } catch (error: Throwable) {
+            // El llamador no recibe el bitmap, así que hay que soltarlo acá.
+            region.recycle()
+            output.recycle()
+            throw error
         }
-        onProgress(72)
-
-        drawVignette(
-            canvas,
-            output.width.toFloat(),
-            output.height.toFloat(),
-            settings.adjustments.vignette,
-        )
-        val grain = createGrainTile()
-        drawGrain(
-            canvas,
-            output.width.toFloat(),
-            output.height.toFloat(),
-            grain,
-            settings.adjustments.grain,
-        )
-        grain.recycle()
-        onProgress(94)
-        return output
     }
 
     private fun destinationRect(
