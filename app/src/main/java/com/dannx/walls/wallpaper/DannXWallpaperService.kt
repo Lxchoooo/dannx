@@ -153,6 +153,8 @@ class DannXWallpaperService : WallpaperService() {
                     .unregisterOnSharedPreferenceChangeListener(prefsListener)
                 appearancePrefs().unregisterOnSharedPreferenceChangeListener(appearanceListener)
             }
+            // No dejar un swapLayers pendiente tras destruir el motor.
+            handler.removeCallbacksAndMessages(null)
             worker.shutdownNow()
             recycleLayers()
             super.onDestroy()

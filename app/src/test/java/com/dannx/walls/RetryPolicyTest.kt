@@ -65,6 +65,22 @@ class RetryPolicyTest {
     }
 
     @Test
+    fun `a cancellation is not retried and is rethrown`() = runTest {
+        val policy = RetryPolicy(maxAttempts = 3)
+        var attempts = 0
+
+        val error = runCatching {
+            policy.run { attempt ->
+                attempts += 1
+                throw kotlinx.coroutines.CancellationException("cancelado")
+            }
+        }.exceptionOrNull()
+
+        assertEquals(1, attempts)
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test
     fun `only transient errors are retried`() {
         assertTrue(DannXError.Offline("sin red").isTransient())
         assertTrue(DannXError.Server(503).isTransient())

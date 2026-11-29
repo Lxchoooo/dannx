@@ -53,6 +53,7 @@ import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.theme.DannXTheme
 import com.dannx.walls.util.WallpaperFiles
 import com.dannx.walls.util.WallpaperTarget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Recibe una o varias imágenes desde el menú Compartir de Android. */
@@ -149,12 +150,15 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
                         applying = true
                         result = null
                         scope.launch {
-                            result = runCatching {
-                                files.setAsWallpaper(imageUris, target)
-                            }.fold(
-                                onSuccess = { ApplyResult.Done(it, imageUris.size) },
-                                onFailure = { ApplyResult.Failed },
-                            )
+                            result = try {
+                                ApplyResult.Done(files.setAsWallpaper(imageUris, target), imageUris.size)
+                            } catch (error: CancellationException) {
+                                // Cancelar la corrutina no es un fallo de aplicar
+                                // el fondo: no se reporta como ApplyResult.Failed.
+                                throw error
+                            } catch (_: Throwable) {
+                                ApplyResult.Failed
+                            }
                             applying = false
                         }
                     },
