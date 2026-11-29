@@ -20,4 +20,17 @@ class FileSizeTest {
     fun negativesShowZero() {
         assertEquals("0 B", formatFileSize(-10L, Locale.US))
     }
+
+    @Test
+    fun roundingPromotesToTheNextUnit() {
+        val kb = 1024L
+        val mb = kb * 1024
+        val gb = mb * 1024
+
+        assertEquals("1 MB", formatFileSize(kb * 1024 - 512, Locale.US))
+        assertEquals("1 GB", formatFileSize(mb * 1024 - 1, Locale.US))
+        assertEquals("100 MB", formatFileSize(mb * 100 - 40_000, Locale.US))
+        assertEquals("999 KB", formatFileSize(kb * 999, Locale.US))
+        assertEquals("1 TB", formatFileSize(gb * 1024 - 1, Locale.US))
+    }
 }

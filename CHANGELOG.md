@@ -11,6 +11,8 @@ the repository history.
 - The cache size shown in Settings now includes the editor's downloaded
   originals and the temporary copies made for sharing, and clearing the cache
   removes those folders as well.
+- File sizes round before choosing the unit, so a value just under a megabyte
+  reads "1 MB" instead of "1024 KB".
 
 ### Sharing
 
