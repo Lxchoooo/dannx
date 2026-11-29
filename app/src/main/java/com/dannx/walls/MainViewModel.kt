@@ -46,6 +46,8 @@ import com.dannx.walls.data.StudioEditException
 import com.dannx.walls.data.TagCategory
 import com.dannx.walls.data.TagsLimit
 import com.dannx.walls.data.ThemeMode
+import com.dannx.walls.data.UPLOADS_CACHE_FOLDER
+import com.dannx.walls.data.WALLPAPER_TMP_FOLDER
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperActions
 import com.dannx.walls.data.WallpaperCategory
@@ -3840,6 +3842,8 @@ class MainViewModel(
                         extraCaches = listOf(
                             FolderCache(File(application.cacheDir, EDITOR_CACHE_FOLDER)),
                             FolderCache(File(application.cacheDir, SHARED_CACHE_FOLDER)),
+                            FolderCache(File(application.cacheDir, UPLOADS_CACHE_FOLDER)),
+                            FolderCache(File(application.cacheDir, WALLPAPER_TMP_FOLDER)),
                         ),
                     ),
                     actions = WallpaperFiles(application),

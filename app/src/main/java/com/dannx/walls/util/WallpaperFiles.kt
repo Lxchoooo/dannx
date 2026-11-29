@@ -21,6 +21,7 @@ import androidx.core.net.toUri
 import com.dannx.walls.BuildConfig
 import com.dannx.walls.R
 import com.dannx.walls.data.SHARED_CACHE_FOLDER
+import com.dannx.walls.data.WALLPAPER_TMP_FOLDER
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.WallpaperActions
@@ -308,7 +309,7 @@ class WallpaperFiles(
     ): WallpaperTarget = withContext(Dispatchers.IO) {
         val screen = wallpaperTargetSize(context)
         val layout = staticWallpaperLayout(screen.x, screen.y)
-        val folder = File(context.cacheDir, "wallpaper-tmp").apply { mkdirs() }
+        val folder = File(context.cacheDir, WALLPAPER_TMP_FOLDER).apply { mkdirs() }
         val temp = File(folder, "${wallpaper.id}-${System.currentTimeMillis()}.img")
         try {
             downloadToFile(wallpaper, temp)
@@ -327,7 +328,7 @@ class WallpaperFiles(
     override suspend fun prepareLiveWallpaper(wallpaper: Wallpaper) =
         withContext(Dispatchers.IO) {
             val size = wallpaperTargetSize(context)
-            val folder = File(context.cacheDir, "wallpaper-tmp").apply { mkdirs() }
+            val folder = File(context.cacheDir, WALLPAPER_TMP_FOLDER).apply { mkdirs() }
             val temp = File(folder, "${wallpaper.id}-live-${System.currentTimeMillis()}.img")
             try {
                 downloadToFile(wallpaper, temp)
@@ -345,11 +346,12 @@ class WallpaperFiles(
     /**
      * Aplica una imagen que llegó desde otra app. Se copia a un temporal para
      * poder recortarla por regiones sin cargar la foto completa en memoria.
-     */    suspend fun setAsWallpaper(uri: Uri, target: WallpaperTarget): WallpaperTarget =
+     */
+    suspend fun setAsWallpaper(uri: Uri, target: WallpaperTarget): WallpaperTarget =
         withContext(Dispatchers.IO) {
             val screen = wallpaperTargetSize(context)
             val layout = staticWallpaperLayout(screen.x, screen.y)
-            val folder = File(context.cacheDir, "wallpaper-tmp").apply { mkdirs() }
+            val folder = File(context.cacheDir, WALLPAPER_TMP_FOLDER).apply { mkdirs() }
             val temp = File(folder, "shared-${System.currentTimeMillis()}.img")
             try {
                 val input = context.contentResolver.openInputStream(uri)

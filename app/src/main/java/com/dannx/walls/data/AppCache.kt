@@ -17,6 +17,8 @@ interface AppCacheStore {
 /** Nombres de las carpetas propias dentro de `cacheDir`. */
 internal const val EDITOR_CACHE_FOLDER = "editor"
 internal const val SHARED_CACHE_FOLDER = "shared"
+internal const val UPLOADS_CACHE_FOLDER = "uploads"
+internal const val WALLPAPER_TMP_FOLDER = "wallpaper-tmp"
 
 /** Suma y borra las cachés que administra la app. */
 class AppCache(

@@ -38,7 +38,7 @@ internal fun prepareUploadImage(
 ): PreparedImage {
     val resolver = context.contentResolver
     val declared = normalizeMime(resolver.getType(uri))
-    val dir = File(context.cacheDir, "uploads").apply { mkdirs() }
+    val dir = File(context.cacheDir, UPLOADS_CACHE_FOLDER).apply { mkdirs() }
     val knownSize = runCatching {
         resolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
     }.getOrNull()?.takeIf { it > 0 }
