@@ -24,6 +24,11 @@ the repository history.
   preferences file now also removes the old admin email and user id when no
   tokens are present, instead of leaving them in the backup.
 
+### Colors
+
+- The color filter now also reads color tags inside composite values such as
+  `#rojo #noche`, the same way the rest of the app splits tags.
+
 ## v1.8.0
 
 ### Languages

@@ -69,10 +69,11 @@ private val tagColors = mapOf(
 
 /**
  * Si el fondo ya trae un tag de color, ese manda y no hace falta analizar la
- * imagen. Así el filtro respeta la intención de quien lo subió.
+ * imagen. Así el filtro respeta la intención de quien lo subió. Se separan los
+ * valores compuestos ("#rojo #noche") igual que en el resto de la app.
  */
 fun colorFromTags(tags: List<String>): WallpaperColor? =
-    tags.firstNotNullOfOrNull { tagColors[normalizeColorText(it)] }
+    allTags(tags).firstNotNullOfOrNull { tagColors[normalizeColorText(it)] }
 
 /** Clasifica un píxel ARGB en la paleta del filtro. */
 fun colorBucketFor(argb: Int): WallpaperColor {

@@ -33,6 +33,14 @@ class WallpaperColorTest {
     }
 
     @Test
+    fun `un tag compuesto tambien aporta su color`() {
+        assertEquals(WallpaperColor.RED, colorFromTags(listOf("#rojo #noche")))
+        assertEquals(WallpaperColor.PURPLE, colorFromTags(listOf("#noche #violeta")))
+        assertEquals(WallpaperColor.GREEN, colorFromTags(listOf("noche", "#verde #4k")))
+        assertNull(colorFromTags(listOf("#noche #ciudad")))
+    }
+
+    @Test
     fun `el color dominante ignora los pixeles transparentes`() {
         val pixels = IntArray(100) { index ->
             if (index < 80) 0xFF1E88E5.toInt() else 0x00E53935
