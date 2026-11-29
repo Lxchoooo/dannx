@@ -12,6 +12,12 @@ the repository history.
   originals and the temporary copies made for sharing, and clearing the cache
   removes those folders as well.
 
+### Sharing
+
+- Sharing a selection no longer deletes the first images of the batch when it
+  has more than eight wallpapers: the cache is pruned once before preparing
+  the files instead of after every one.
+
 ## v1.8.0
 
 ### Languages

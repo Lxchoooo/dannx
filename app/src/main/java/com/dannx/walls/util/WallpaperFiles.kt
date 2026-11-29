@@ -411,8 +411,28 @@ class WallpaperFiles(
      * temporales. No deja copias en la galería.
      */
     override suspend fun prepareShare(wallpaper: Wallpaper): SharedImage {
-        val folder = File(context.cacheDir, SHARED_CACHE_FOLDER).apply { mkdirs() }
+        val folder = sharedFolder()
         pruneSharedCache(folder)
+        return prepareShareFile(wallpaper, folder)
+    }
+
+    /**
+     * Prepara un lote para compartir. La poda se hace una sola vez al empezar:
+     * si cada archivo podara por su cuenta, una selección de más de
+     * [maxSharedFiles] borraría los primeros del mismo lote antes de abrir el
+     * selector.
+     */
+    override suspend fun prepareShareMany(wallpapers: List<Wallpaper>): List<SharedImage> {
+        if (wallpapers.isEmpty()) return emptyList()
+        val folder = sharedFolder()
+        pruneSharedCache(folder)
+        return wallpapers.map { prepareShareFile(it, folder) }
+    }
+
+    private fun sharedFolder(): File =
+        File(context.cacheDir, SHARED_CACHE_FOLDER).apply { mkdirs() }
+
+    private suspend fun prepareShareFile(wallpaper: Wallpaper, folder: File): SharedImage {
         val temp = File(folder, "dannx-${wallpaper.id}-${System.currentTimeMillis()}.part")
         try {
             downloadToFile(wallpaper, temp)
@@ -449,10 +469,13 @@ class WallpaperFiles(
     }
 
     private fun pruneSharedCache(folder: File) {
-        val files = folder.listFiles()?.sortedBy { it.lastModified() } ?: return
-        files.dropLast(maxSharedFiles).forEach { it.delete() }
-        val deadline = System.currentTimeMillis() - sharedMaxAgeMs
-        files.filter { it.lastModified() < deadline }.forEach { it.delete() }
+        val files = folder.listFiles()?.toList() ?: return
+        sharedFilesToDelete(
+            files = files,
+            keep = maxSharedFiles,
+            now = System.currentTimeMillis(),
+            maxAgeMs = sharedMaxAgeMs,
+        ).forEach { it.delete() }
     }
 
     override fun share(image: SharedImage, title: String) {
@@ -495,6 +518,23 @@ class WallpaperFiles(
         context.startActivity(chooser)
     }
 
+}
+
+/**
+ * Archivos de la carpeta de compartir que hay que borrar: los que sobran del
+ * tope (se conservan los más recientes) y los que pasaron la edad máxima.
+ */
+internal fun sharedFilesToDelete(
+    files: List<File>,
+    keep: Int,
+    now: Long,
+    maxAgeMs: Long,
+): Set<File> {
+    val newest = files.sortedBy { it.lastModified() }
+        .takeLast(keep.coerceAtLeast(0))
+        .toSet()
+    val deadline = now - maxAgeMs
+    return files.filterTo(mutableSetOf()) { it !in newest || it.lastModified() < deadline }
 }
 
 /**
