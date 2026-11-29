@@ -6,6 +6,13 @@ the repository history.
 
 ## Unreleased
 
+### Favorites
+
+- The Favorites tab now loads saved wallpapers by id when they are not in
+  the current feed, so a favorite saved from a search or from an older page no
+  longer disappears after restarting the app. The saved counter matches the
+  list.
+
 ### Settings
 
 - The cache size shown in Settings now includes the editor's downloaded

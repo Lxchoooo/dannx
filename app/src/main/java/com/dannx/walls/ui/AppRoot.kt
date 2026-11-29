@@ -557,6 +557,7 @@ private fun MainApp(
                                     onDownloadMany = viewModel::downloadMany,
                                     onShareMany = viewModel::shareMany,
                                     onRemoveFavorites = viewModel::removeFavorites,
+                                    onEnsureLoaded = viewModel::loadMissingFavorites,
                                 )
                             }
                         }

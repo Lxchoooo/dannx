@@ -130,6 +130,13 @@ data class UiState(
     val wallpaperColors: Map<String, WallpaperColor> = emptyMap(),
     val classifyingColors: Boolean = false,
     val favorites: Set<String> = emptySet(),
+    /**
+     * Favoritos que no están en el feed actual, pedidos por id. Se guardan
+     * aparte para mostrarlos en Favoritos sin mezclarlos con Inicio.
+     */
+    val favoriteExtras: List<Wallpaper> = emptyList(),
+    /** Hay una consulta de favoritos fuera del feed en curso. */
+    val loadingFavorites: Boolean = false,
     val session: AdminSession? = null,
     val isDemo: Boolean = true,
     val uploading: Boolean = false,
@@ -188,7 +195,9 @@ data class UiState(
             .sortedBy { it.featuredPosition }
 
     val favoriteWallpapers: List<Wallpaper>
-        get() = wallpapers.filter { it.id in favorites && !it.isDeleted }
+        get() = (wallpapers + favoriteExtras)
+            .distinctBy { it.id }
+            .filter { it.id in favorites && !it.isDeleted }
 
     val availableTags: List<String>
         get() = tagCatalog

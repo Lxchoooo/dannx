@@ -136,6 +136,7 @@ class MainViewModel(
     private var collectionDetailToken = 0
     private var studioJob: Job? = null
     private var uploadJob: Job? = null
+    private var favoritesJob: Job? = null
     private val _state = MutableStateFlow(
         UiState(
             favorites = prefs.favorites(),
@@ -1327,18 +1328,69 @@ class MainViewModel(
     }
 
     fun toggleFavorite(id: String) {
-        _state.update { it.copy(favorites = prefs.toggleFavorite(id)) }
+        val favorites = prefs.toggleFavorite(id)
+        _state.update {
+            it.copy(
+                favorites = favorites,
+                favoriteExtras = it.favoriteExtras.filter { wall -> wall.id in favorites },
+            )
+        }
     }
 
     fun removeFavorites(ids: Set<String>) {
         if (ids.isEmpty()) return
         prefs.removeFavorites(ids)
         _state.update {
+            val favorites = it.favorites - ids
             it.copy(
-                favorites = it.favorites - ids,
+                favorites = favorites,
+                favoriteExtras = it.favoriteExtras.filter { wall -> wall.id in favorites },
                 message = strings.get(R.string.msg_favorites_removed),
                 messageAction = null,
             )
+        }
+    }
+
+    /**
+     * Completa la pestaña de Favoritos con los fondos guardados que no están en
+     * el feed actual: los que se marcaron desde una búsqueda, un filtro o una
+     * página que ya no está en memoria. Se guardan en [UiState.favoriteExtras]
+     * para no alterar el feed de Inicio.
+     */
+    fun loadMissingFavorites() {
+        val current = _state.value
+        if (current.favorites.isEmpty()) return
+        if (!current.isDemo && !isOnline()) return
+        if (favoritesJob?.isActive == true) return
+        val inMemory = (current.wallpapers + current.favoriteExtras)
+            .map { it.id }
+            .toSet()
+        val missing = current.favorites.filterNot { it in inMemory }
+        if (missing.isEmpty()) return
+        favoritesJob = viewModelScope.launch {
+            _state.update { it.copy(loadingFavorites = true) }
+            try {
+                val loaded = try {
+                    api.loadWallpapersByIds(missing)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // Sin red se reintenta la próxima vez que se abre Favoritos.
+                    return@launch
+                }
+                if (loaded.isEmpty()) return@launch
+                cacheFeed(loaded)
+                _state.update { state ->
+                    val known = (state.wallpapers + state.favoriteExtras)
+                        .map { it.id }
+                        .toSet()
+                    val extras = (state.favoriteExtras + loaded.filterNot { it.id in known })
+                        .distinctBy { it.id }
+                    state.copy(favoriteExtras = extras)
+                }
+            } finally {
+                _state.update { it.copy(loadingFavorites = false) }
+            }
         }
     }
 
@@ -2378,6 +2430,7 @@ class MainViewModel(
         adminWallpapers = adminWallpapers.filterNot { it.id in ids },
         trashWallpapers = trashWallpapers.filterNot { it.id in ids },
         favorites = favorites - ids,
+        favoriteExtras = favoriteExtras.filterNot { it.id in ids },
         collectionItems = collectionItems.map { collection ->
             if (collection.wallpaperIds.none { it in ids }) {
                 collection
@@ -3737,6 +3790,7 @@ class MainViewModel(
         return copy(
             wallpapers = wallpapers.filterNot { it.id in ids },
             adminWallpapers = adminWallpapers.filterNot { it.id in ids },
+            favoriteExtras = favoriteExtras.filterNot { it.id in ids },
             trashWallpapers = (trashWallpapers.filterNot { it.id in ids } + trashed)
                 .distinctBy { it.id },
             message = message,

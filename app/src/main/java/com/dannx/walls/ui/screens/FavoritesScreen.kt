@@ -77,8 +77,11 @@ fun FavoritesScreen(
     onDownloadMany: (List<Wallpaper>) -> Unit = {},
     onShareMany: (List<Wallpaper>) -> Unit = {},
     onRemoveFavorites: (Set<String>) -> Unit = {},
+    onEnsureLoaded: () -> Unit = {},
 ) {
-    val items = remember(state.wallpapers, state.favorites) { state.favoriteWallpapers }
+    val items = remember(state.wallpapers, state.favorites, state.favoriteExtras) {
+        state.favoriteWallpapers
+    }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -108,6 +111,9 @@ fun FavoritesScreen(
     }
     BackHandler(enabled = selectionMode) { clearSelection() }
     val haptics = LocalHapticFeedback.current
+    // Pide al servidor los favoritos que no vinieron con el feed (por ejemplo,
+    // los guardados desde una búsqueda o una página vieja).
+    LaunchedEffect(Unit) { onEnsureLoaded() }
     fun toggleSelection(id: String) {
         val updated = if (id in selectedSet) selectedIds - id else selectedIds + id
         selectedIds = updated
@@ -306,6 +312,10 @@ fun FavoritesScreen(
             }
 
             if (state.feed is LoadState.Loading && items.isEmpty()) {
+                item(span = { GridItemSpan(gridColumns) }) {
+                    FeedSkeleton()
+                }
+            } else if (items.isEmpty() && state.loadingFavorites && state.favorites.isNotEmpty()) {
                 item(span = { GridItemSpan(gridColumns) }) {
                     FeedSkeleton()
                 }
