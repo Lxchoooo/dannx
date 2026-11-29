@@ -71,6 +71,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -227,11 +228,14 @@ fun HomeScreen(
     }
     // Balanceo suave del dado de "Sorpréndeme". Con reducir movimiento o en
     // Lite no se anima: así no se piden frames todo el tiempo en la portada.
-    val surpriseWiggle = if (reduceMotion || liteMode) {
-        0f
+    // Se entrega el `State` y no el valor: leerlo dentro de `graphicsLayer`
+    // ocurre en la fase de dibujo, así la portada entera no se recompone en
+    // cada frame que tarda la animación (mismo criterio que el esqueleto del
+    // feed y las formas del onboarding).
+    val surpriseWiggle: State<Float>? = if (reduceMotion || liteMode) {
+        null
     } else {
-        val transition = rememberInfiniteTransition(label = "surprise")
-        val angle by transition.animateFloat(
+        rememberInfiniteTransition(label = "surprise").animateFloat(
             initialValue = -4f,
             targetValue = 4f,
             animationSpec = infiniteRepeatable(
@@ -240,7 +244,6 @@ fun HomeScreen(
             ),
             label = "surpriseWiggle",
         )
-        angle
     }
     // Solo se precargan las miniaturas una vez por carga del feed: al volver a
     // la pestaña no se relanza, para no competir con las imagenes visibles.
@@ -645,7 +648,7 @@ fun HomeScreen(
                                         Icons.Rounded.Casino,
                                         contentDescription = null,
                                         modifier = Modifier.graphicsLayer {
-                                            rotationZ = surpriseWiggle
+                                            rotationZ = surpriseWiggle?.value ?: 0f
                                         },
                                     )
                                 },

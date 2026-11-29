@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,10 +42,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -115,8 +112,6 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.dannx.walls.R
 import com.dannx.walls.UiState
-import com.dannx.walls.BulkTagResult
-import com.dannx.walls.data.BulkTagLimit
 import com.dannx.walls.data.DefaultCategories
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
@@ -219,6 +214,43 @@ fun StudioScreen(
     var wallsSortName by rememberSaveable { mutableStateOf(StudioWallSort.RECENT.name) }
     val wallsSort = StudioWallSort.entries.firstOrNull { it.name == wallsSortName }
         ?: StudioWallSort.RECENT
+    // El filtrado y la ordenación del panel de paredes son O(n) sobre todo el
+    // estudio; se memoizan acá (donde hay `remember`) y no dentro de la
+    // extensión de `LazyListScope`, que se re-evalúa en cada recomposición.
+    val studioWalls = state.studioWallpapers
+    val archivedCount = remember(studioWalls) { studioWalls.count { it.isArchived } }
+    val visibleWalls = remember(
+        studioWalls,
+        showArchivedWalls,
+        wallsCategoryId,
+        wallsFeaturedOnly,
+        wallsQuery,
+        wallsSort,
+        state.categories,
+    ) {
+        val term = wallsQuery.trim()
+        studioWalls
+            .filter { it.isArchived == showArchivedWalls }
+            .filter { wallsCategoryId == null || it.categoryId == wallsCategoryId }
+            .filter { !wallsFeaturedOnly || it.featured }
+            .filter { wallpaper ->
+                term.isBlank() ||
+                    wallpaper.title.contains(term, ignoreCase = true) ||
+                    wallpaper.tags.any { tag -> tag.contains(term, ignoreCase = true) }
+            }
+            .let { filtered ->
+                when (wallsSort) {
+                    StudioWallSort.TITLE -> filtered.sortedBy { it.title.lowercase() }
+                    StudioWallSort.CATEGORY -> filtered.sortedWith(
+                        compareBy<Wallpaper> { state.categoryNameFor(it).lowercase() }
+                            .thenBy { it.title.lowercase() },
+                    )
+                    StudioWallSort.RECENT -> filtered.sortedByDescending {
+                        it.createdAt.ifBlank { it.id }
+                    }
+                }
+            }
+    }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
@@ -387,6 +419,8 @@ fun StudioScreen(
 
                     StudioSection.WALLS -> wallsPanel(
                         state = state,
+                        walls = visibleWalls,
+                        archivedCount = archivedCount,
                         showArchived = showArchivedWalls,
                         onToggleArchived = {
                             showArchivedWalls = !showArchivedWalls
@@ -575,10 +609,13 @@ fun StudioScreen(
         )
     }
     categoryToDelete?.let { category ->
+        val affected = remember(category.id, state.studioWallpapers) {
+            state.studioWallpapers.count { it.categoryId == category.id }
+        }
         CategoryDeleteDialog(
             category = category,
             categories = state.categories,
-            count = state.studioWallpapers.count { it.categoryId == category.id },
+            count = affected,
             onDismiss = { categoryToDelete = null },
             onConfirm = { reassignTo ->
                 onDeleteCategory(category.id, reassignTo)
@@ -786,9 +823,15 @@ private fun StudioOverview(
     onOpenFeaturedOrder: () -> Unit,
     onOpenTrash: () -> Unit,
 ) {
-    val archived = state.studioWallpapers.count { it.isArchived }
-    val published = state.studioWallpapers.size - archived
-    val featured = state.studioWallpapers.count { it.featured }
+    val studioWalls = state.studioWallpapers
+    val archived = remember(studioWalls) { studioWalls.count { it.isArchived } }
+    val published = studioWalls.size - archived
+    val featured = remember(studioWalls) { studioWalls.count { it.featured } }
+    val collectionsCount = remember(
+        state.isDemo,
+        state.collectionItems,
+        state.session,
+    ) { state.myCollections.size }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -834,7 +877,7 @@ private fun StudioOverview(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.Folder,
                     label = stringResource(R.string.studio_collections),
-                    value = state.myCollections.size,
+                    value = collectionsCount,
                 )
             }
             Spacer(Modifier.height(6.dp))
@@ -1006,7 +1049,7 @@ private fun ContentPreview(
     bannerEnabled: Boolean,
 ) {
     val previewTagline = tagline.ifBlank { stringResource(R.string.home_tagline) }
-    val featured = state.featured.take(3)
+    val featured = remember(state.wallpapers) { state.featured.take(3) }
 
     Text(
         text = stringResource(R.string.studio_content_preview),
@@ -1072,9 +1115,11 @@ private fun FeaturedOrderPanel(
     state: UiState,
     onMove: (String, Int) -> Unit,
 ) {
-    val featured = state.studioWallpapers
-        .filter { it.featured && !it.isArchived }
-        .sortedBy { it.featuredPosition }
+    val featured = remember(state.studioWallpapers) {
+        state.studioWallpapers
+            .filter { it.featured && !it.isArchived }
+            .sortedBy { it.featuredPosition }
+    }
 
     Text(
         stringResource(R.string.studio_featured_order),
@@ -1313,12 +1358,18 @@ private fun PublishPanel(
     onSelectUploadUri: (Uri?) -> Unit,
 ) {
     val selectedUri = state.selectedUploadUri?.let(Uri::parse)
-    val categories = state.categoryOptions.ifEmpty {
-        DefaultCategories.mapIndexed { index, name ->
-            WallpaperCategory(id = "", name = name, position = index)
+    val categories = remember(state.categories, state.wallpapers) {
+        state.categoryOptions.ifEmpty {
+            DefaultCategories.mapIndexed { index, name ->
+                WallpaperCategory(id = "", name = name, position = index)
+            }
         }
     }
-    val myCollections = state.myCollections
+    val myCollections = remember(
+        state.isDemo,
+        state.collectionItems,
+        state.session,
+    ) { state.myCollections }
     var title by rememberSaveable { mutableStateOf("") }
     var selectedCategoryId by rememberSaveable { mutableStateOf(categories.firstOrNull()?.id.orEmpty()) }
     var categoryTouched by rememberSaveable { mutableStateOf(false) }
@@ -1559,6 +1610,8 @@ private fun PublishPanel(
 
 private fun LazyListScope.wallsPanel(
     state: UiState,
+    walls: List<Wallpaper>,
+    archivedCount: Int,
     showArchived: Boolean,
     onToggleArchived: () -> Unit,
     query: String,
@@ -1589,30 +1642,7 @@ private fun LazyListScope.wallsPanel(
     onDelete: (Wallpaper) -> Unit,
     onStartSelection: (String) -> Unit,
 ) {
-    val term = query.trim()
     val hasFilters = query.isNotBlank() || categoryId != null || featuredOnly
-    val archivedCount = state.studioWallpapers.count { it.isArchived }
-    val walls = state.studioWallpapers
-        .filter { it.isArchived == showArchived }
-        .filter { categoryId == null || it.categoryId == categoryId }
-        .filter { !featuredOnly || it.featured }
-        .filter { wallpaper ->
-            term.isBlank() ||
-                wallpaper.title.contains(term, ignoreCase = true) ||
-                wallpaper.tags.any { tag -> tag.contains(term, ignoreCase = true) }
-        }
-        .let { filtered ->
-            when (sort) {
-                StudioWallSort.RECENT -> filtered.sortedByDescending {
-                    it.createdAt.ifBlank { it.id }
-                }
-                StudioWallSort.TITLE -> filtered.sortedBy { it.title.lowercase() }
-                StudioWallSort.CATEGORY -> filtered.sortedWith(
-                    compareBy<Wallpaper> { state.categoryNameFor(it).lowercase() }
-                        .thenBy { it.title.lowercase() },
-                )
-            }
-        }
 
     item(key = "walls-header") {
         Column {
@@ -2519,8 +2549,10 @@ private fun TagsPanel(
     }
 
     // Reglas que quedaron apuntando a etiquetas que ya no usa ningún fondo.
-    val orphanRules = state.tagCategories.filter { rule ->
-        counts.none { (tag, _) -> tag.equals(rule.displayTag, ignoreCase = true) }
+    val orphanRules = remember(state.tagCategories, counts) {
+        state.tagCategories.filter { rule ->
+            counts.none { (tag, _) -> tag.equals(rule.displayTag, ignoreCase = true) }
+        }
     }
     if (orphanRules.isNotEmpty()) {
         Spacer(Modifier.height(18.dp))
@@ -2573,6 +2605,11 @@ private fun CollectionsPanel(
     onOrder: (WallpaperCollection) -> Unit,
     onOpen: (WallpaperCollection) -> Unit,
 ) {
+    val myCollections = remember(
+        state.isDemo,
+        state.collectionItems,
+        state.session,
+    ) { state.myCollections }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -2597,7 +2634,7 @@ private fun CollectionsPanel(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(12.dp))
-    if (state.myCollections.isEmpty()) {
+    if (myCollections.isEmpty()) {
         Text(
             text = stringResource(R.string.studio_collections_empty),
             style = MaterialTheme.typography.bodyMedium,
@@ -2605,7 +2642,7 @@ private fun CollectionsPanel(
         )
         return
     }
-    state.myCollections.forEach { collection ->
+    myCollections.forEach { collection ->
         Card(
             modifier = Modifier
                 .fillMaxWidth()

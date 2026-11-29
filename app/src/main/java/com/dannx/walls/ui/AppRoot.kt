@@ -800,10 +800,15 @@ private fun MainApp(
                                     val previous = state.wallpapers.getOrNull(detailIndex - 1)
                                     val next = state.wallpapers.getOrNull(detailIndex + 1)
                                     val detailDestinationId = entry.destination.id
+                                    val detailCollections = remember(
+                                        state.isDemo,
+                                        state.collectionItems,
+                                        state.session,
+                                    ) { state.myCollections }
                                     DetailScreen(
                                         wallpaper = wallpaper,
                                         isFavorite = wallpaper.id in state.favorites,
-                                        collections = state.myCollections,
+                                        collections = detailCollections,
                                         canManageCollections = true,
                                         canChooseCollectionDestination = state.session != null,
                                         collectionBusy = state.collectionBusy,
