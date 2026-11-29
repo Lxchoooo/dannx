@@ -1,8 +1,13 @@
 package com.dannx.walls.ui
 
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dannx.walls.R
@@ -14,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @RunWith(AndroidJUnit4::class)
 class CollectionEmptyStateTest {
     @get:Rule
@@ -43,23 +49,27 @@ class CollectionEmptyStateTest {
 
     private fun showCollection(isPublic: Boolean) {
         rule.setContent {
-            DannXTheme(darkTheme = false) {
-                CollectionDetailScreen(
-                    state = UiState(isDemo = false, session = null),
-                    collection = WallpaperCollection(
-                        id = "collection-test",
-                        name = "Prueba",
-                        isPublic = isPublic,
-                        wallpaperIds = emptyList(),
-                    ),
-                    items = emptyList(),
-                    onBack = {},
-                    onOpenWallpaper = {},
-                    onToggleFavorite = {},
-                    onRemove = {},
-                    onDelete = {},
-                    onExplore = {},
-                )
+            CompositionLocalProvider(
+                LocalWindowSizeClass provides WindowSizeClass.calculateFromSize(DpSize(400.dp, 800.dp)),
+            ) {
+                DannXTheme(darkTheme = false) {
+                    CollectionDetailScreen(
+                        state = UiState(isDemo = false, session = null),
+                        collection = WallpaperCollection(
+                            id = "collection-test",
+                            name = "Prueba",
+                            isPublic = isPublic,
+                            wallpaperIds = emptyList(),
+                        ),
+                        items = emptyList(),
+                        onBack = {},
+                        onOpenWallpaper = {},
+                        onToggleFavorite = {},
+                        onRemove = {},
+                        onDelete = {},
+                        onExplore = {},
+                    )
+                }
             }
         }
     }
