@@ -26,7 +26,7 @@ class SharedCachePruneTest {
     fun keepsTheNewestFilesUpToTheLimit() {
         val files = (0 until 10).map { index -> file("file-$index", modifiedAt = 1_000L + index) }
 
-        val toDelete = sharedFilesToDelete(files, keep = 8, now = 100_000L, maxAgeMs = 60_000L)
+        val toDelete = sharedFilesToDelete(files, keep = 8, now = 2_000L, maxAgeMs = 60_000L)
 
         assertEquals(files.take(2).toSet(), toDelete)
     }
