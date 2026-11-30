@@ -59,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -84,6 +85,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.dannx.walls.R
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
@@ -131,6 +135,20 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     var finishing by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
+    // Las formas del fondo giran sin parar: al salir de la pantalla se quedan
+    // quietas para no seguir consumiendo batería detrás de otra pantalla.
+    var active by remember { mutableStateOf(true) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) active = true
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                active = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Entrada en cascada: marca, título y mensaje suben a su turno. En lite o
     // con movimiento reducido arranca terminada, sin capturas a medio camino.
@@ -177,7 +195,7 @@ fun OnboardingScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        AnimatedBackdrop(accent = backdropAccent, liteMode = motionOff)
+        AnimatedBackdrop(accent = backdropAccent, liteMode = motionOff || !active)
 
         Column(
             modifier = Modifier

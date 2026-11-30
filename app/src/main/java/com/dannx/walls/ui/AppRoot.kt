@@ -179,6 +179,11 @@ private fun MainApp(
 ) {
     val actionState by viewModel.actionState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
+    // Callbacks sin estado propio: reutilizarlos evita recrear una lambda por
+    // recomposición en cada pantalla que solo navega.
+    val popBack: () -> Unit = remember(navController) { { navController.popBackStack() } }
+    val openSettings: () -> Unit = remember(navController) { { navController.navigate("settings") } }
+    val openAbout: () -> Unit = remember(navController) { { navController.navigate("about") } }
     val context = LocalContext.current
     val application = context.applicationContext as android.app.Application
     val updateViewModel: UpdateViewModel = viewModel(
@@ -527,7 +532,7 @@ private fun MainApp(
                                             }
                                         }
                                     },
-                                    onOpenSettings = { navController.navigate("settings") },
+                                    onOpenSettings = openSettings,
                                     updateAvailable = updateAvailable,
                                     onSearchSubmit = viewModel::rememberCurrentSearch,
                                     onClearRecentSearches = viewModel::clearRecentSearches,
@@ -646,7 +651,7 @@ private fun MainApp(
                                 is LoadState.Error -> RouteError(
                                     message = detail.message,
                                     onRetry = { viewModel.loadCollectionDetail(id, force = true) },
-                                    onBack = { navController.popBackStack() },
+                                    onBack = popBack,
                                 )
 
                                 else -> RouteLoading()
@@ -657,7 +662,7 @@ private fun MainApp(
                         SettingsScreen(
                             state = state,
                             updateViewModel = updateViewModel,
-                            onBack = { navController.popBackStack() },
+                            onBack = popBack,
                             onThemeModeChange = viewModel::setThemeMode,
                             onLiteModeChange = viewModel::setLiteMode,
                             onLiveMotionChange = viewModel::setLiveMotion,
@@ -668,7 +673,7 @@ private fun MainApp(
                             onAmoledChange = viewModel::setAmoled,
                             onRefreshCacheSize = viewModel::refreshCacheSize,
                             onClearCache = viewModel::clearCache,
-                            onOpenAbout = { navController.navigate("about") },
+                            onOpenAbout = openAbout,
                             onResetAppearance = viewModel::resetAppearance,
                             onSignOut = {
                                 viewModel.signOut()
@@ -677,12 +682,12 @@ private fun MainApp(
                         )
                     }
                     composable("about") {
-                        AboutScreen(onBack = { navController.popBackStack() })
+                        AboutScreen(onBack = popBack)
                     }
                     composable("decoy") {
                         if (viewModel.decoyVisited) {
                             DecoyScreen(
-                                onBack = { navController.popBackStack() },
+                                onBack = popBack,
                                 onOpenStudio = {
                                     navController.navigate("studio") {
                                         launchSingleTop = true
@@ -714,7 +719,7 @@ private fun MainApp(
                                 onUpload = viewModel::uploadWallpaper,
                                 onRefresh = viewModel::refresh,
                                 onSelectUploadUri = { uri -> viewModel.setSelectedUploadUri(uri?.toString()) },
-                                onBack = { navController.popBackStack() },
+                                onBack = popBack,
                                 onLoadStudio = viewModel::loadStudio,
                                 onCreateCategory = viewModel::createCategory,
                                 onUpdateCategory = viewModel::updateCategory,
@@ -887,7 +892,7 @@ private fun MainApp(
                                 is LoadState.Error -> RouteError(
                                     message = detail.message,
                                     onRetry = { viewModel.loadWallpaperDetail(id, force = true) },
-                                    onBack = { navController.popBackStack() },
+                                    onBack = popBack,
                                 )
 
                                 else -> RouteLoading()
@@ -910,7 +915,7 @@ private fun MainApp(
                             is LoadState.Content -> {
                                 WallpaperEditorScreen(
                                     wallpaper = detail.data,
-                                    onBack = { navController.popBackStack() },
+                                    onBack = popBack,
                                     onApplied = { target ->
                                         viewModel.onWallpaperApplied(target)
                                         navController.popBackStack()
@@ -925,7 +930,7 @@ private fun MainApp(
                             is LoadState.Error -> RouteError(
                                 message = detail.message,
                                 onRetry = { viewModel.loadWallpaperDetail(id, force = true) },
-                                onBack = { navController.popBackStack() },
+                                onBack = popBack,
                             )
 
                             else -> RouteLoading()
