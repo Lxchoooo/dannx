@@ -4,6 +4,12 @@ La fuente de verdad del esquema son los archivos de `docs/migraciones/`, en
 orden alfabético. No hay un esquema inicial separado: una instalación nueva se
 hace **solo con las migraciones**.
 
+Los archivos retirados del árbol actual (`setup.sql` y la antigua clave de firma
+de depuración) siguen accesibles en el historial público de Git. El primero
+contenía un UUID de administrador y el segundo una clave de firma de prueba;
+ninguno habilita escrituras ni reemplaza la clave de release. El historial no se
+reescribe para no romper tags ni firmas de las versiones publicadas.
+
 ## 1. Crear el proyecto
 
 1. Crear un proyecto en [supabase.com](https://supabase.com); el plan gratuito
