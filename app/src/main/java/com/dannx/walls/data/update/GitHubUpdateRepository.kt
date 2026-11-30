@@ -79,7 +79,8 @@ class GitHubUpdateRepository(
         onProgress: (downloaded: Long, total: Long) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, UPDATES_FOLDER).apply { mkdirs() }
-        val target = File(folder, "DannX-${release.version}.apk")
+        val safeVersion = release.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val target = File(folder, "DannX-$safeVersion.apk")
         val temporary = File(folder, "${target.name}.part")
         temporary.delete()
         folder.listFiles()
