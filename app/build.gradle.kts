@@ -48,7 +48,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = configValue("VERSION_CODE").toIntOrNull() ?: 2
-        versionName = configValue("VERSION_NAME").ifBlank { "1.9.0" }
+        versionName = configValue("VERSION_NAME").ifBlank { "1.9.1" }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
