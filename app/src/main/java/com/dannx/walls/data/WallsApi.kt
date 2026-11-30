@@ -399,7 +399,7 @@ class WallsApi(
         val body = executeAuthorized(
             build = { token ->
                 Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?id=eq.$wallpaperId")
+                    .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaperId)}")
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $token")
                     .header("Prefer", "return=representation")
@@ -642,7 +642,8 @@ class WallsApi(
             build = { token ->
                 Request.Builder()
                     .url(
-                        "$baseUrl/rest/v1/wallpapers?id=in.(${clean.joinToString(",")})",
+                        "$baseUrl/rest/v1/wallpapers?id=in.(" +
+                            "${clean.joinToString(",") { encodeQueryValue(it) }})",
                     )
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $token")
@@ -670,7 +671,7 @@ class WallsApi(
             val body = executeAuthorized(
                 build = { token ->
                     Request.Builder()
-                        .url("$baseUrl/rest/v1/wallpapers?id=eq.${wallpaper.id}")
+                        .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaper.id)}")
                         .header("apikey", anonKey)
                         .header("Authorization", "Bearer $token")
                         .header("Prefer", "return=representation")
@@ -715,7 +716,7 @@ class WallsApi(
             executeAuthorized(
                 build = { token ->
                     Request.Builder()
-                        .url("$baseUrl/rest/v1/wallpapers?id=eq.$wallpaperId")
+                        .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaperId)}")
                         .header("apikey", anonKey)
                         .header("Authorization", "Bearer $token")
                         .header("Prefer", "return=minimal")
@@ -731,7 +732,7 @@ class WallsApi(
         executeAuthorized(
             build = { authToken ->
                 Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?id=eq.${wallpaper.id}")
+                    .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaper.id)}")
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $authToken")
                     .delete()
@@ -866,7 +867,7 @@ class WallsApi(
         val body = executeAuthorized(
             build = { token ->
                 Request.Builder()
-                    .url("$baseUrl/rest/v1/categories?id=eq.$id")
+                    .url("$baseUrl/rest/v1/categories?id=eq.${encodeQueryValue(id)}")
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $token")
                     .header("Prefer", "return=representation")
@@ -881,7 +882,7 @@ class WallsApi(
         executeAuthorized(
             build = { token ->
                 Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?category_id=eq.$id")
+                    .url("$baseUrl/rest/v1/wallpapers?category_id=eq.${encodeQueryValue(id)}")
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $token")
                     .header("Prefer", "return=minimal")
@@ -931,7 +932,7 @@ class WallsApi(
             executeAuthorized(
                 build = { token ->
                     Request.Builder()
-                        .url("$baseUrl/rest/v1/wallpapers?category_id=eq.$id")
+                        .url("$baseUrl/rest/v1/wallpapers?category_id=eq.${encodeQueryValue(id)}")
                         .header("apikey", anonKey)
                         .header("Authorization", "Bearer $token")
                         .header("Prefer", "return=minimal")
@@ -950,7 +951,7 @@ class WallsApi(
         executeAuthorized(
             build = { token ->
                 Request.Builder()
-                    .url("$baseUrl/rest/v1/categories?id=eq.$id")
+                    .url("$baseUrl/rest/v1/categories?id=eq.${encodeQueryValue(id)}")
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $token")
                     .delete()
@@ -969,7 +970,7 @@ class WallsApi(
         val body = executeAuthorized(
             build = { token ->
                 Request.Builder()
-                    .url("$baseUrl/rest/v1/collections?id=eq.$id")
+                    .url("$baseUrl/rest/v1/collections?id=eq.${encodeQueryValue(id)}")
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $token")
                     .header("Prefer", "return=representation")
@@ -1031,8 +1032,8 @@ class WallsApi(
                     Request.Builder()
                         .url(
                             "$baseUrl/rest/v1/collection_items" +
-                                "?collection_id=eq.$collectionId" +
-                                "&wallpaper_id=eq.$wallpaperId",
+                                "?collection_id=eq.${encodeQueryValue(collectionId)}" +
+                                "&wallpaper_id=eq.${encodeQueryValue(wallpaperId)}",
                         )
                         .header("apikey", anonKey)
                         .header("Authorization", "Bearer $token")
@@ -1251,7 +1252,7 @@ class WallsApi(
                     Request.Builder()
                         .url(
                             "$baseUrl/rest/v1/collection_items" +
-                                "?collection_id=eq.$collectionId&wallpaper_id=eq.$wallpaperId",
+                                "?collection_id=eq.${encodeQueryValue(collectionId)}&wallpaper_id=eq.${encodeQueryValue(wallpaperId)}",
                         )
                         .header("apikey", anonKey)
                         .header("Authorization", "Bearer $token")
@@ -1273,7 +1274,7 @@ class WallsApi(
                 .filter { it.isNotBlank() }
                 .distinct()
             val current = getListAuthorized<CollectionItemRef>(
-                "collection_items?select=wallpaper_id&collection_id=eq.$collectionId",
+                "collection_items?select=wallpaper_id&collection_id=eq.${encodeQueryValue(collectionId)}",
             ).map { it.wallpaperId }.toSet()
             val toAdd = selected.filterNot { it in current }
             val toRemove = current.filterNot { it in selected }
@@ -1309,8 +1310,9 @@ class WallsApi(
                         Request.Builder()
                             .url(
                                 "$baseUrl/rest/v1/collection_items" +
-                                    "?collection_id=eq.$collectionId" +
-                                    "&wallpaper_id=in.(${toRemove.joinToString(",")})",
+                                    "?collection_id=eq.${encodeQueryValue(collectionId)}" +
+                                    "&wallpaper_id=in.(" +
+                                    "${toRemove.joinToString(",") { encodeQueryValue(it) }})",
                             )
                             .header("apikey", anonKey)
                             .header("Authorization", "Bearer $token")
@@ -1329,7 +1331,7 @@ class WallsApi(
             executeAuthorized(
                 build = { token ->
                     Request.Builder()
-                        .url("$baseUrl/rest/v1/collections?id=eq.$id")
+                        .url("$baseUrl/rest/v1/collections?id=eq.${encodeQueryValue(id)}")
                         .header("apikey", anonKey)
                         .header("Authorization", "Bearer $token")
                         .delete()
@@ -1358,7 +1360,7 @@ class WallsApi(
         executeAuthorized(
             build = { token ->
                 Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?id=eq.$wallpaperId")
+                    .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaperId)}")
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $token")
                     .header("Prefer", "return=minimal")

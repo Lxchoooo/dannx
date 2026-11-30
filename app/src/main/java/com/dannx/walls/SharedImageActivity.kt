@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -209,6 +209,7 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SharedImagePreview(imageUris: List<Uri>) {
     val description = stringResource(R.string.shared_image_preview)
@@ -223,14 +224,19 @@ private fun SharedImagePreview(imageUris: List<Uri>) {
                 .clip(RoundedCornerShape(24.dp)),
         )
     } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            imageUris.take(3).forEach { uri ->
+        // Mostrar todas las imágenes que se van a aplicar: antes se veían
+        // solo tres y una cuarta, invisible, terminaba siendo el fondo.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            imageUris.forEach { uri ->
                 AsyncImage(
                     model = uri,
                     contentDescription = description,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .weight(1f)
+                        .width(88.dp)
                         .aspectRatio(9f / 16f)
                         .clip(RoundedCornerShape(16.dp)),
                 )

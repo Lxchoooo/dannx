@@ -3,5 +3,8 @@
      locales sí se respaldan. La foto se puede volver a generar y pesa de más. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="dannx_session.xml" />
+    <!-- Las URLs de update llegan en la misma respuesta que el APK: no deben
+         viajar en un respaldo que otro dispositivo pueda restaurar. -->
+    <exclude domain="sharedpref" path="dannx_updates.xml" />
     <exclude domain="file" path="live/" />
 </full-backup-content>

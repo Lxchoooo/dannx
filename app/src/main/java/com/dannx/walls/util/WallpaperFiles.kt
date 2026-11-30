@@ -43,6 +43,10 @@ enum class WallpaperTarget {
     BOTH,
 }
 
+/** Los ids vienen del catálogo remoto: nunca se usan tal cual en un nombre de archivo. */
+private fun safeFileId(id: String): String =
+    id.replace(Regex("[^A-Za-z0-9._-]"), "_").take(96)
+
 /**
  * Aplica un bitmap al sistema. Es una interfaz para que las pruebas puedan
  * recorrer el flujo completo (descarga, recorte y destino) sin cambiar el fondo
@@ -310,7 +314,7 @@ class WallpaperFiles(
         val screen = wallpaperTargetSize(context)
         val layout = staticWallpaperLayout(screen.x, screen.y)
         val folder = File(context.cacheDir, WALLPAPER_TMP_FOLDER).apply { mkdirs() }
-        val temp = File(folder, "${wallpaper.id}-${System.currentTimeMillis()}.img")
+        val temp = File(folder, "${safeFileId(wallpaper.id)}-${System.currentTimeMillis()}.img")
         try {
             downloadToFile(wallpaper, temp)
             val bitmap = decodeCroppedBitmap(temp, layout.width, layout.height)
@@ -329,7 +333,10 @@ class WallpaperFiles(
         withContext(Dispatchers.IO) {
             val size = wallpaperTargetSize(context)
             val folder = File(context.cacheDir, WALLPAPER_TMP_FOLDER).apply { mkdirs() }
-            val temp = File(folder, "${wallpaper.id}-live-${System.currentTimeMillis()}.img")
+            val temp = File(
+                folder,
+                "${safeFileId(wallpaper.id)}-live-${System.currentTimeMillis()}.img",
+            )
             try {
                 downloadToFile(wallpaper, temp)
                 val bitmap = decodeCroppedBitmap(temp, size.x, size.y)
@@ -435,12 +442,18 @@ class WallpaperFiles(
         File(context.cacheDir, SHARED_CACHE_FOLDER).apply { mkdirs() }
 
     private suspend fun prepareShareFile(wallpaper: Wallpaper, folder: File): SharedImage {
-        val temp = File(folder, "dannx-${wallpaper.id}-${System.currentTimeMillis()}.part")
+        val temp = File(
+            folder,
+            "dannx-${safeFileId(wallpaper.id)}-${System.currentTimeMillis()}.part",
+        )
         try {
             downloadToFile(wallpaper, temp)
             val format = detectImageFormat(temp.readHeader(prefixSize))
                 ?: ImageFormat("image/jpeg", "jpg")
-            val file = File(folder, "dannx-${wallpaper.id}-${System.currentTimeMillis()}.${format.extension}")
+            val file = File(
+                folder,
+                "dannx-${safeFileId(wallpaper.id)}-${System.currentTimeMillis()}.${format.extension}",
+            )
             if (!temp.renameTo(file)) {
                 temp.copyTo(file, overwrite = true)
                 temp.delete()

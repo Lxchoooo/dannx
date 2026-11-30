@@ -7,6 +7,11 @@ import org.junit.Test
 
 class FeedQueryTest {
     @Test
+    fun `query values encode reserved characters`() {
+        assertEquals("a%2Cb%26c%3Fd", encodeQueryValue("a,b&c?d"))
+    }
+
+    @Test
     fun `asks for one extra item and skips archived and deleted wallpapers`() {
         assertEquals(
             "wallpapers?select=*&order=created_at.desc,id.desc&limit=31" +
