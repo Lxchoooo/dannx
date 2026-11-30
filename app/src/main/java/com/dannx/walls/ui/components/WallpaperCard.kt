@@ -311,11 +311,6 @@ private const val HeroParallaxScale = 1.18f
  */
 private const val HeroParallaxShift = 0.06f
 
-private val FavoriteButtonColors = IconButtonDefaults.filledIconButtonColors(
-    containerColor = Color.Black.copy(alpha = 0.32f),
-    contentColor = Color.White,
-)
-
 @Composable
 fun FeaturedCard(
     wallpaper: Wallpaper,
@@ -531,7 +526,10 @@ private fun FavoriteButton(
         modifier = modifier
             .size(48.dp)
             .semantics { stateDescription = favoriteState },
-        colors = FavoriteButtonColors,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = Color.Black.copy(alpha = 0.32f),
+            contentColor = Color.White,
+        ),
     ) {
         Icon(
             imageVector = if (isFavorite) {
