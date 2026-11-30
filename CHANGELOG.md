@@ -6,6 +6,16 @@ the repository history.
 
 ## Unreleased
 
+## v1.9.0
+
+### Updates
+
+- A banner on the home screen announces a new version when the app starts, with
+  Download, Later and a shortcut to Settings. Downloading from it uses the same
+  verified APK download and progress as the updater in Settings.
+- New "Show update banner at launch" setting, on by default. Turning it off
+  keeps the passive update badge in Settings but stops the banner.
+
 ### Favorites
 
 - The Favorites tab now loads saved wallpapers by id when they are not in
