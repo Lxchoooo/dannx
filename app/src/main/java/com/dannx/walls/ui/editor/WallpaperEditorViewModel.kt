@@ -20,6 +20,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,6 +66,9 @@ internal class WallpaperEditorViewModel(
     private var blurLevelsJob: Job? = null
     private var applyJob: Job? = null
     private var sourceFile: File? = null
+    private var cleared = false
+    /** Bitmap que el job de blur todavía puede estar leyendo. */
+    private var blurSource: Bitmap? = null
 
     // Historial liviano: solo valores de EditorSettings, nunca bitmaps.
     private val undoStack = ArrayDeque<EditorSettings>()
@@ -412,13 +416,18 @@ internal class WallpaperEditorViewModel(
         if (_state.value.blurLevels.isNotEmpty()) return
         if (blurLevelsJob?.isActive == true) return
         val preview = _state.value.preview ?: return
+        blurSource = preview
         blurLevelsJob = viewModelScope.launch {
-            val levels = withContext(Dispatchers.Default) {
+            // La lectura de píxeles es sincrónica: cancel() no la interrumpe.
+            // NonCancellable evita que onCleared recicle `preview` mientras
+            // createBlurLevels todavía la está usando.
+            val levels = withContext(Dispatchers.Default + NonCancellable) {
                 runCatching { EditorImage.createBlurLevels(preview) }.getOrNull()
             }
+            blurSource = null
             if (levels.isNullOrEmpty()) return@launch
             val current = _state.value
-            if (current.preview !== preview ||
+            if (cleared || current.preview !== preview ||
                 current.settings.blur <= 0f ||
                 current.blurLevels.isNotEmpty()
             ) {
@@ -430,13 +439,21 @@ internal class WallpaperEditorViewModel(
     }
 
     override fun onCleared() {
+        cleared = true
         loadJob?.cancel()
         blurLevelsJob?.cancel()
         applyJob?.cancel()
-        // El estado es el único dueño de estos bitmaps: los jobs reciclan los
-        // suyos si se cancelan antes de entregarlos.
+        // El job deblur necesita su fuente hasta terminar de leer píxeles.
+        // Si sigue vivo, diferimos ese recycle; el propio job descarta los
+        // niveles calculados al ver `cleared`.
+        val pendingSource = blurSource
+        if (pendingSource != null) {
+            blurLevelsJob?.invokeOnCompletion { pendingSource.recycle() }
+        }
         val current = _state.value
-        current.preview?.recycle()
+        current.preview?.let { preview ->
+            if (preview !== pendingSource) preview.recycle()
+        }
         current.blurLevels.forEach { it.recycle() }
         current.grain?.recycle()
         current.thumbs.forEach { it.bitmap.recycle() }
