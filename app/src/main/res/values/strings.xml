@@ -266,6 +266,8 @@
     <string name="settings_made_by">Made by Lxchoooo.</string>
     <string name="settings_license">Open source under the MIT license.</string>
     <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_update_prompt">Show update banner at launch</string>
+    <string name="settings_update_prompt_hint">Announce new versions on the home screen when you open DannX.</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_reset">Reset settings</string>
     <string name="settings_reset_body">The theme, colors and motion go back to how the app ships. Your favorites and collections are not touched.</string>

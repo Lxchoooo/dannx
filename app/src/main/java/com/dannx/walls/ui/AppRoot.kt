@@ -84,6 +84,7 @@ import com.dannx.walls.MessageAction
 import com.dannx.walls.R
 import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
+import com.dannx.walls.data.update.ReleaseInfo
 import com.dannx.walls.ui.components.BackdropGlassState
 import com.dannx.walls.ui.components.DebugFpsOverlay
 import com.dannx.walls.ui.components.DockItem
@@ -190,9 +191,20 @@ private fun MainApp(
         factory = UpdateViewModel.factory(application),
     )
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val launchPrompt by updateViewModel.launchPrompt.collectAsStateWithLifecycle()
     val updateAvailable = updateState is UpdateState.Available
+    val downloadUpdate: (ReleaseInfo) -> Unit = remember(updateViewModel) {
+        { release -> updateViewModel.downloadFromPrompt(release) }
+    }
+    val dismissUpdate: () -> Unit = remember(updateViewModel) { updateViewModel::dismiss }
+    val openUpdateSettings: () -> Unit = remember(updateViewModel, openSettings) {
+        {
+            updateViewModel.hideLaunchPrompt()
+            openSettings()
+        }
+    }
     LaunchedEffect(Unit) {
-        updateViewModel.checkInBackground(BuildConfig.VERSION_NAME)
+        updateViewModel.checkOnLaunch(BuildConfig.VERSION_NAME)
     }
     val wallpaperFiles = remember(context) { WallpaperFiles(context) }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -534,6 +546,10 @@ private fun MainApp(
                                     },
                                     onOpenSettings = openSettings,
                                     updateAvailable = updateAvailable,
+                                    launchPrompt = launchPrompt,
+                                    onDownloadUpdate = downloadUpdate,
+                                    onLaterUpdate = dismissUpdate,
+                                    onOpenUpdateSettings = openUpdateSettings,
                                     onSearchSubmit = viewModel::rememberCurrentSearch,
                                     onClearRecentSearches = viewModel::clearRecentSearches,
                                     onLoadMore = viewModel::loadMore,

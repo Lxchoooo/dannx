@@ -39,6 +39,12 @@ class UpdateViewModel(
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
+    private val _launchPromptEnabled = MutableStateFlow(checkStore.launchPromptEnabled())
+    val launchPromptEnabled: StateFlow<Boolean> = _launchPromptEnabled.asStateFlow()
+
+    private val _launchPrompt = MutableStateFlow<ReleaseInfo?>(null)
+    val launchPrompt: StateFlow<ReleaseInfo?> = _launchPrompt.asStateFlow()
+
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
     private var downloadingRelease: ReleaseInfo? = null
@@ -95,6 +101,48 @@ class UpdateViewModel(
                 // La consulta silenciosa no muestra errores.
             }
         }
+    }
+
+    /**
+     * Aviso al abrir la app. Es silencioso y respeta el interruptor de Ajustes:
+     * solo llena el cartel del Inicio, sin abrir el diálogo de la pantalla de
+     * Ajustes ni interrumpir una consulta manual que ya esté en curso.
+     */
+    fun checkOnLaunch(currentVersion: String) {
+        if (!_launchPromptEnabled.value || checkJob?.isActive == true) return
+        checkJob = viewModelScope.launch {
+            try {
+                val release = resolveRelease(force = false)
+                if (release.version == checkStore.dismissedVersion()) return@launch
+                val latest = AppVersion.parse(release.version) ?: return@launch
+                val current = AppVersion.parse(currentVersion) ?: return@launch
+                if (latest.isNewerThan(current)) {
+                    _launchPrompt.value = release
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // El aviso de arranque nunca interrumpe a la persona.
+            }
+        }
+    }
+
+    fun setLaunchPromptEnabled(enabled: Boolean) {
+        checkStore.setLaunchPromptEnabled(enabled)
+        _launchPromptEnabled.value = enabled
+        if (!enabled) _launchPrompt.value = null
+    }
+
+    /** Cierra el cartel sin marcar la versión como descartada. */
+    fun hideLaunchPrompt() {
+        _launchPrompt.value = null
+    }
+
+    /** El cartel usa la misma descarga verificada y el mismo progreso que Ajustes. */
+    fun downloadFromPrompt(release: ReleaseInfo) {
+        _launchPrompt.value = null
+        _state.value = UpdateState.Available(release)
+        download()
     }
 
     private suspend fun resolveRelease(force: Boolean): ReleaseInfo {
@@ -156,6 +204,7 @@ class UpdateViewModel(
         checkJob?.cancel()
         downloadJob?.cancel()
         downloadingRelease = null
+        _launchPrompt.value = null
         _state.value = UpdateState.Idle
     }
 

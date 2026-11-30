@@ -266,6 +266,8 @@
     <string name="settings_made_by">Conçu par Lxchoooo.</string>
     <string name="settings_license">Code libre sous licence MIT.</string>
     <string name="settings_check_updates">Rechercher des mises à jour</string>
+    <string name="settings_update_prompt">Annoncer les mises à jour au lancement</string>
+    <string name="settings_update_prompt_hint">Annonce les nouvelles versions sur l\'accueil à l\'ouverture de DannX.</string>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_reset">Réinitialiser les paramètres</string>
     <string name="settings_reset_body">Le thème, les couleurs et le mouvement reviennent aux valeurs d\'origine. Vos favoris et collections ne sont pas touchés.</string>

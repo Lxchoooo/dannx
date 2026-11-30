@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wifi
@@ -114,6 +115,8 @@ fun SettingsScreen(
         ThemeMode.DARK -> true
     }
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val launchPromptEnabled by updateViewModel.launchPromptEnabled
+        .collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         onRefreshCacheSize()
         updateViewModel.checkInBackground(BuildConfig.VERSION_NAME)
@@ -347,6 +350,20 @@ fun SettingsScreen(
                             downloads,
                             downloads,
                         ),
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.Refresh,
+                        title = stringResource(R.string.settings_update_prompt),
+                        hint = stringResource(R.string.settings_update_prompt_hint),
+                        checked = launchPromptEnabled,
+                        onCheckedChange = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            updateViewModel.setLaunchPromptEnabled(it)
+                        },
                     )
                 }
             }

@@ -26,6 +26,11 @@ interface UpdateCheckStore {
     fun dismissedVersion(): String? = null
 
     fun markDismissed(version: String) = Unit
+
+    /** Aviso de versión nueva al abrir la app; activo por defecto. */
+    fun launchPromptEnabled(): Boolean = true
+
+    fun setLaunchPromptEnabled(enabled: Boolean) = Unit
 }
 
 object NoUpdateCheckStore : UpdateCheckStore {
@@ -58,8 +63,16 @@ class UpdateCheckPrefs(context: Context) : UpdateCheckStore {
         prefs.edit { putString(KEY_DISMISSED_VERSION, version) }
     }
 
+    override fun launchPromptEnabled(): Boolean =
+        prefs.getBoolean(KEY_LAUNCH_PROMPT_ENABLED, true)
+
+    override fun setLaunchPromptEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_LAUNCH_PROMPT_ENABLED, enabled) }
+    }
+
     private companion object {
         const val KEY_CACHED_UPDATE = "cached_update"
         const val KEY_DISMISSED_VERSION = "dismissed_version"
+        const val KEY_LAUNCH_PROMPT_ENABLED = "launch_prompt_enabled"
     }
 }

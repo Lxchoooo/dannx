@@ -266,6 +266,8 @@
     <string name="settings_made_by">Hecho por Lxchoooo.</string>
     <string name="settings_license">Código abierto con licencia MIT.</string>
     <string name="settings_check_updates">Buscar actualizaciones</string>
+    <string name="settings_update_prompt">Avisar de actualizaciones al abrir</string>
+    <string name="settings_update_prompt_hint">Anuncia las versiones nuevas en el inicio cuando abrís DannX.</string>
     <string name="settings_advanced">Avanzado</string>
     <string name="settings_reset">Restablecer ajustes</string>
     <string name="settings_reset_body">El tema, los colores y el movimiento vuelven a como viene la app. Tus favoritos y colecciones no se tocan.</string>
