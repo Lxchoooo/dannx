@@ -158,15 +158,41 @@ class UpdateViewModelTest {
         assertEquals(1, store.writes)
     }
 
+    @Test
+    fun `a dismissed release is not announced again in the background`() = runTest(dispatcher) {
+        val store = FakeUpdateCheckStore()
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+        )
+
+        model.check("1.5.0")
+        advanceUntilIdle()
+        model.dismiss()
+        model.checkInBackground("1.5.0")
+        advanceUntilIdle()
+
+        assertTrue(model.state.value is UpdateState.Idle)
+        assertEquals("1.6.0", store.dismissed)
+    }
+
     private class FakeUpdateCheckStore : UpdateCheckStore {
         var cached: CachedUpdate? = null
         var writes = 0
+        var dismissed: String? = null
 
         override fun read(): CachedUpdate? = cached
 
         override fun write(release: ReleaseInfo, checkedAt: Long) {
             writes += 1
             cached = CachedUpdate(release = release, checkedAt = checkedAt)
+        }
+
+        override fun dismissedVersion(): String? = dismissed
+
+        override fun markDismissed(version: String) {
+            dismissed = version
         }
     }
 

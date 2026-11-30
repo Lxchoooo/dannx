@@ -209,7 +209,10 @@ fun DetailScreen(
     val haptics = LocalHapticFeedback.current
     val favoriteScale = rememberFavoriteBounce(isFavorite)
     // El botón principal toma el color de la imagen para sentirse parte de ella.
-    val accent = rememberWallpaperAccent(wallpaper.imageUrl, MaterialTheme.colorScheme.primary)
+    // Se muestrea la miniatura (ya pedida por el feed) en vez de la foto
+    // completa: antes abrir un detalle descargaba y decodificaba dos veces la
+    // misma imagen grande solo para sacar un color.
+    val accent = rememberWallpaperAccent(wallpaper.thumbnailUrl, MaterialTheme.colorScheme.primary)
     val onAccent = if (accent.luminance() > 0.5f) Color.Black else Color.White
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     val scope = rememberCoroutineScope()
@@ -446,17 +449,20 @@ fun DetailScreen(
             }
         }
 
+        // El detalle recomponde con el zoom y el progreso de acciones: el
+        // degradado es constante, así que se crea una sola vez.
+        val scrim = remember {
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.55f),
+                0.28f to Color.Transparent,
+                0.62f to Color.Transparent,
+                1f to Color.Black.copy(alpha = 0.9f),
+            )
+        }
         Box(
             Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.55f),
-                        0.28f to Color.Transparent,
-                        0.62f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.9f),
-                    ),
-                ),
+                .background(scrim),
         )
 
         // Mientras se simula la pantalla de bloqueo se oculta el contenido del
@@ -853,7 +859,9 @@ fun DetailScreen(
                         trackColor = Color.White.copy(alpha = 0.30f),
                     )
                 }
-                val relatedItems = related.filterNot { it.id == wallpaper.id }.take(5)
+                val relatedItems = remember(related, wallpaper.id) {
+                    related.filterNot { it.id == wallpaper.id }.take(5)
+                }
                 if (relatedItems.isNotEmpty()) {
                     Spacer(Modifier.height(18.dp))
                     Text(

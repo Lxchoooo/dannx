@@ -17,10 +17,8 @@ import kotlinx.serialization.json.Json
 class FeedCache internal constructor(private val folder: File) : FeedCacheStore {
     constructor(context: Context) : this(context.cacheDir.resolve("feed-cache"))
 
-    init {
-        folder.mkdirs()
-    }
-
+    // La carpeta se crea Lazy dentro de IO: el FeedCache se construye en el
+    // Factory del ViewModel, es decir, en el hilo principal durante el arranque.
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     override suspend fun readWallpapers(): List<Wallpaper> = withContext(Dispatchers.IO) {
@@ -35,6 +33,7 @@ class FeedCache internal constructor(private val folder: File) : FeedCacheStore 
 
     override suspend fun writeWallpapers(items: List<Wallpaper>) {
         withContext(Dispatchers.IO) {
+            folder.mkdirs()
             runCatching {
                 val payload = items.take(MAX_WALLPAPERS).map { CachedWallpaper.from(it) }
                 writeAtomically(folder.resolve(WALLPAPERS_FILE), json.encodeToString(payload))
@@ -52,6 +51,7 @@ class FeedCache internal constructor(private val folder: File) : FeedCacheStore 
 
     override suspend fun writeCollections(items: List<WallpaperCollection>) {
         withContext(Dispatchers.IO) {
+            folder.mkdirs()
             runCatching {
                 writeAtomically(
                     folder.resolve(COLLECTIONS_FILE),

@@ -141,7 +141,8 @@ class DannXWallpaperService : WallpaperService() {
             LiveWallpaperStore.prefs(applicationContext)
                 .registerOnSharedPreferenceChangeListener(prefsListener)
             appearancePrefs().registerOnSharedPreferenceChangeListener(appearanceListener)
-            reload()
+            // No se recarga acá: la superficie todavía no tiene tamaño y
+            // onSurfaceChanged hará la única carga con las dimensiones reales.
         }
 
         override fun onDestroy() {
@@ -153,8 +154,9 @@ class DannXWallpaperService : WallpaperService() {
                     .unregisterOnSharedPreferenceChangeListener(prefsListener)
                 appearancePrefs().unregisterOnSharedPreferenceChangeListener(appearanceListener)
             }
-            // No dejar un swapLayers pendiente tras destruir el motor.
-            handler.removeCallbacksAndMessages(null)
+            // No se limpian los callbacks del handler: un swapLayers pendiente
+            // recicla sus bitmaps al ver `destroyed`. Al borrar el mensaje se
+            // perdía esa referencia y los bitmaps quedaban sin liberar.
             worker.shutdownNow()
             recycleLayers()
             super.onDestroy()
@@ -208,7 +210,8 @@ class DannXWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
-            reload()
+            // La carga la hace onSurfaceChanged: aquí `width`/`height` pueden
+            // ser los de una superficie anterior y se descodificaría dos veces.
         }
 
         override fun onSurfaceChanged(

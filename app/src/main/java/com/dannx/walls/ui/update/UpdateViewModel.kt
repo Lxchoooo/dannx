@@ -81,6 +81,9 @@ class UpdateViewModel(
         checkJob = viewModelScope.launch {
             try {
                 val release = resolveRelease(force = false)
+                // Descartar no debía valer solo hasta reiniciar: la caché del
+                // día seguía anunciando la misma versión al abrir la app.
+                if (release.version == checkStore.dismissedVersion()) return@launch
                 val latest = AppVersion.parse(release.version) ?: return@launch
                 val current = AppVersion.parse(currentVersion) ?: return@launch
                 if (latest.isNewerThan(current)) {
@@ -141,6 +144,15 @@ class UpdateViewModel(
     }
 
     fun dismiss() {
+        val current = _state.value
+        val version = when (current) {
+            is UpdateState.Available -> current.release.version
+            is UpdateState.Ready -> current.release.version
+            is UpdateState.Permission -> current.release.version
+            is UpdateState.Error -> current.release?.version
+            else -> null
+        }
+        if (version != null) checkStore.markDismissed(version)
         checkJob?.cancel()
         downloadJob?.cancel()
         downloadingRelease = null

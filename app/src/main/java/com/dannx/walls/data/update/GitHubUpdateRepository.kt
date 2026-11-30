@@ -48,11 +48,10 @@ class GitHubUpdateRepository(
                 .toList()
             if (candidates.isEmpty()) throw UpdateError.NoRelease
 
-            val selected = candidates.firstOrNull { (_, release) ->
-                release.assets.any { it.name == APK_NAME } &&
-                    release.assets.any { it.name == CHECKSUM_NAME }
-            } ?: candidates.first()
-            val (version, release) = selected
+            // Solo la versión más alta puede ser "la última": si le faltan los
+            // assets se informa el error en vez de ofrecer una release vieja
+            // como si fuera la actual.
+            val (version, release) = candidates.first()
             val apk = release.assets.firstOrNull { it.name == APK_NAME }
                 ?: throw UpdateError.MissingAsset(APK_NAME)
             val checksum = release.assets.firstOrNull { it.name == CHECKSUM_NAME }
@@ -146,7 +145,11 @@ class GitHubUpdateRepository(
     }
 
     private fun fetchChecksum(url: String): String {
-        val text = requestText(url = url, accept = "text/plain")
+        val text = requestText(
+            url = url,
+            accept = "text/plain",
+            notFound = UpdateError.MissingAsset(CHECKSUM_NAME),
+        )
         val hash = text.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
         if (!HASH_PATTERN.matches(hash)) {
             throw UpdateError.MissingAsset(CHECKSUM_NAME)
@@ -154,7 +157,11 @@ class GitHubUpdateRepository(
         return hash
     }
 
-    private fun requestText(url: String, accept: String): String {
+    private fun requestText(
+        url: String,
+        accept: String,
+        notFound: UpdateError = UpdateError.NoRelease,
+    ): String {
         val request = Request.Builder()
             .url(url)
             .header("Accept", accept)
@@ -164,7 +171,7 @@ class GitHubUpdateRepository(
         return client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                if (response.code == 404) throw UpdateError.NoRelease
+                if (response.code == 404) throw notFound
                 throw UpdateError.Network("HTTP ${response.code}")
             }
             body

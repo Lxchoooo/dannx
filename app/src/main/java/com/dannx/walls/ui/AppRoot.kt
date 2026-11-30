@@ -141,6 +141,8 @@ private val tabs = listOf(
     ),
 )
 
+private val topTabRoutes: Set<String?> = tabs.map { it.route }.toSet()
+
 @Composable
 fun AppRoot(viewModel: MainViewModel, startTab: String = "home") {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -192,10 +194,10 @@ private fun MainApp(
     val currentRoute = backStackEntry?.destination?.route
     // El Estudio no aparece en la barra: se entra con el gesto secreto de la
     // pantalla de Explorar (mantener presionado el título).
-    val topTabs = tabs
-    val topTabRoutes: Set<String?> = topTabs.map { it.route }.toSet()
     val showBar = currentRoute in topTabRoutes
-    val startDestination = if (startTab in topTabs.map { it.route }) startTab else "home"
+    val startDestination = remember(startTab) {
+        if (startTab in topTabRoutes) startTab else "home"
+    }
     val reduceMotion = LocalReduceMotion.current
     // Vidrio: el fondo se difumina detrás de las hojas y los menús que se
     // abran por encima. Vive acá para que lo alcance todo el NavHost.
@@ -212,7 +214,9 @@ private fun MainApp(
     // actual y el gesto de arrastre navega por su cuenta.
     val tabScroll = remember { TabScrollBus() }
     val currentRouteState = rememberUpdatedState(currentRoute)
-    val dockLabels = tabs.map { stringResource(it.labelRes) }
+    // Antes se recalculaba en cada recomposición y, como siempre era una lista
+    // nueva, el remember de dockItems nunca servía.
+    val dockLabels = remember(context) { tabs.map { context.getString(it.labelRes) } }
     val dockItems = remember(dockLabels) {
         tabs.mapIndexed { index, tab ->
             DockItem(

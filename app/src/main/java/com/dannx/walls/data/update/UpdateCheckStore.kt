@@ -21,6 +21,11 @@ data class CachedUpdate(
 interface UpdateCheckStore {
     fun read(): CachedUpdate?
     fun write(release: ReleaseInfo, checkedAt: Long)
+
+    /** Versión que la persona descartó; no se vuelve a anunciar en segundo plano. */
+    fun dismissedVersion(): String? = null
+
+    fun markDismissed(version: String) = Unit
 }
 
 object NoUpdateCheckStore : UpdateCheckStore {
@@ -47,7 +52,14 @@ class UpdateCheckPrefs(context: Context) : UpdateCheckStore {
         }
     }
 
+    override fun dismissedVersion(): String? = prefs.getString(KEY_DISMISSED_VERSION, null)
+
+    override fun markDismissed(version: String) {
+        prefs.edit { putString(KEY_DISMISSED_VERSION, version) }
+    }
+
     private companion object {
         const val KEY_CACHED_UPDATE = "cached_update"
+        const val KEY_DISMISSED_VERSION = "dismissed_version"
     }
 }

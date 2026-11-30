@@ -303,8 +303,8 @@ fun HomeScreen(
     // Centro y ancho del carrusel. Cada página mide contra esto qué tan lejos
     // está mientras se desliza: `CarouselState` no expone su desplazamiento
     // fraccional, así que se mide por posición real en pantalla.
-    var carouselCenterX by remember { mutableFloatStateOf(Float.NaN) }
-    var carouselWidth by remember { mutableFloatStateOf(0f) }
+    val carouselCenterX = remember { mutableFloatStateOf(Float.NaN) }
+    val carouselWidth = remember { mutableFloatStateOf(0f) }
     val windowWidth = LocalWindowSizeClass.current.widthSizeClass
     val columns = when (windowWidth) {
         WindowWidthSizeClass.Compact -> 2
@@ -665,7 +665,10 @@ fun HomeScreen(
                             )
                         }
                     }
-                    items(count = categories.size, key = { index -> "category-$index" }) { index ->
+                    items(
+                        count = categories.size,
+                        key = { index -> "category-${categories[index]}" },
+                    ) { index ->
                         val value = categories[index]
                         val label = when (value) {
                             CategoryAll -> stringResource(R.string.filter_all)
@@ -737,9 +740,9 @@ fun HomeScreen(
                                 .height(heroHeight)
                                 .onGloballyPositioned { coords ->
                                     val origin = coords.positionInRoot()
-                                    carouselCenterX =
+                                    carouselCenterX.value =
                                         origin.x + coords.size.width / 2f
-                                    carouselWidth = coords.size.width.toFloat()
+                                    carouselWidth.value = coords.size.width.toFloat()
                                 },
                             itemSpacing = 12.dp,
                             minSmallItemWidth = 42.dp,
@@ -758,11 +761,13 @@ fun HomeScreen(
                                 isFavorite = wallpaper.id in favorites,
                                 onClick = { onOpenWallpaper(wallpaper) },
                                 onToggleFavorite = { onToggleFavorite(wallpaper.id) },
-                                pageOffset = heroPageOffset(
-                                    pageCenterX = pageCenterX.value,
-                                    carouselCenterX = carouselCenterX,
-                                    carouselWidth = carouselWidth,
-                                ),
+                                pageOffset = {
+                                    heroPageOffset(
+                                        pageCenterX = pageCenterX.value,
+                                        carouselCenterX = carouselCenterX.value,
+                                        carouselWidth = carouselWidth.value,
+                                    )
+                                },
                                 heroHeight = heroHeight,
                                 modifier = Modifier
                                     .fillMaxSize()

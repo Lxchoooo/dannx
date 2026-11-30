@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.dannx.walls.ui.theme.Motion
+import kotlin.math.ceil
 
 /** Radio del difuminado que queda detrás de una hoja. */
 private val BackdropRadius = 26.dp
@@ -90,10 +91,17 @@ fun Modifier.backdropGlass(
         animationSpec = Motion.fade(reduceMotion),
         label = "backdropGlass",
     )
-    // Con el radio en cero no se toca el efecto: sin él la capa no pasa a
-    // dibujar aparte y el costo vuelve a ser el de siempre.
-    val effect = remember(animated) {
-        if (animated > 0.5f) BlurEffect(animated, animated) else null
+    // Un BlurEffect nuevo por frame obligaría a repintar todo el NavHost en un
+    // búfer aparte. Se cuantiza el radio a cuatro escalones para que el objeto
+    // se reutilice durante la animación; con cero no se aplica el efecto y la
+    // capa sigue dibujando como siempre.
+    val steppedRadius = if (animated <= 0.5f || radius <= 0f) {
+        0f
+    } else {
+        (ceil(animated / radius * 4f) / 4f) * radius
+    }
+    val effect = remember(steppedRadius) {
+        if (steppedRadius > 0.5f) BlurEffect(steppedRadius, steppedRadius) else null
     }
     return graphicsLayer { renderEffect = effect }
 }

@@ -7,10 +7,10 @@ import org.junit.Test
 
 class FeedQueryTest {
     @Test
-    fun `asks for one extra item and skips archived wallpapers`() {
+    fun `asks for one extra item and skips archived and deleted wallpapers`() {
         assertEquals(
             "wallpapers?select=*&order=created_at.desc,id.desc&limit=31" +
-                "&offset=0&archived_at=is.null",
+                "&offset=0&archived_at=is.null&deleted_at=is.null",
             feedQuery(WallpaperFilter(), limit = 30, offset = 0),
         )
     }

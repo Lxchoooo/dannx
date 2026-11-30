@@ -20,6 +20,10 @@ internal fun feedQuery(filter: WallpaperFilter, limit: Int, offset: Int): String
         "limit=${limit + 1}",
         "offset=$offset",
         "archived_at=is.null",
+        // El cliente también descarta borradas, pero si el servidor las
+        // devuelve se consumen el elemento extra y el offset de la página:
+        // la página siguiente repetiría la misma fila.
+        "deleted_at=is.null",
     )
     when (filter.category) {
         null, CategoryAll, "Todos" -> Unit

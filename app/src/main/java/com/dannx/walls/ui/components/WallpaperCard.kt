@@ -311,6 +311,11 @@ private const val HeroParallaxScale = 1.18f
  */
 private const val HeroParallaxShift = 0.06f
 
+private val FavoriteButtonColors = IconButtonDefaults.filledIconButtonColors(
+    containerColor = Color.Black.copy(alpha = 0.32f),
+    contentColor = Color.White,
+)
+
 @Composable
 fun FeaturedCard(
     wallpaper: Wallpaper,
@@ -319,10 +324,10 @@ fun FeaturedCard(
     onToggleFavorite: () -> Unit,
     /**
      * Qué tan lejos está esta página del centro del carrusel: 0 en reposo y
-     * ±1 al llegar al borde. Es lo que mueve la foto detrás de las capas
-     * superpuestas.
+     * ±1 al llegar al borde. Se pasa como función para leer los states en la
+     * fase de dibujo: mover el carrusel no recomponde toda la tarjeta.
      */
-    pageOffset: Float = 0f,
+    pageOffset: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     heroHeight: Dp = HeroHeight,
 ) {
@@ -373,7 +378,7 @@ fun FeaturedCard(
                     translationX = if (reduceMotion) {
                         0f
                     } else {
-                        -pageOffset * size.width * HeroParallaxShift
+                        -pageOffset() * size.width * HeroParallaxShift
                     }
                     scaleX = HeroParallaxScale
                     scaleY = HeroParallaxScale
@@ -526,10 +531,7 @@ private fun FavoriteButton(
         modifier = modifier
             .size(48.dp)
             .semantics { stateDescription = favoriteState },
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = Color.Black.copy(alpha = 0.32f),
-            contentColor = Color.White,
-        ),
+        colors = FavoriteButtonColors,
     ) {
         Icon(
             imageVector = if (isFavorite) {

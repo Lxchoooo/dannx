@@ -274,12 +274,14 @@ data class UiState(
             collectionItems.filter { it.isLocal || (id.isNotBlank() && it.ownerId == id) }
         }
 
-    val studioWallpapers: List<Wallpaper>
-        get() = if (isDemo) {
-            (wallpapers + adminWallpapers).distinctBy { it.id }
-        } else {
-            adminWallpapers
-        }
+    // Se calcula una vez por estado: era un getter y devolvía una lista nueva
+    // en cada lectura, lo que invalidaba los remember del Estudio (O(n) por
+    // recomposición) cuando el modo demo mezcla feed y administración.
+    val studioWallpapers: List<Wallpaper> = if (isDemo) {
+        (wallpapers + adminWallpapers).distinctBy { it.id }
+    } else {
+        adminWallpapers
+    }
 
     val categoryOptions: List<WallpaperCategory>
         get() = categories.ifEmpty {
