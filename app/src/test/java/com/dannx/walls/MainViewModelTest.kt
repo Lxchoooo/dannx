@@ -8,6 +8,7 @@ import com.dannx.walls.data.InMemoryAppearanceStore
 import com.dannx.walls.data.LiveMotion
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
+import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.isLocal
 import com.dannx.walls.util.StringResolver
@@ -123,6 +124,26 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `a stale session does not hydrate private collections from the cache`() =
+        runTest(dispatcher) {
+            store.saveSession("admin@test", "token", null, "u1")
+            cache.writeCollections(
+                listOf(
+                    WallpaperCollection(id = "private", name = "Privada", isPublic = false),
+                    WallpaperCollection(id = "public", name = "Pública", isPublic = true),
+                ),
+            )
+            // repository.session stays null: refreshSession rejects the token.
+            val model = viewModel(online = false)
+
+            advanceUntilIdle()
+
+            val state = model.state.value
+            assertEquals(listOf("public"), state.collectionItems.map { it.id })
+            assertFalse(state.sessionValidated)
+        }
+
+    @Test
     fun `refresh cancels the previous call instead of stacking them`() = runTest(dispatcher) {
         repository.wallpapers = listOf(wallpaper("1"))
         val model = viewModel()
@@ -196,6 +217,21 @@ class MainViewModelTest {
             assertEquals(45, state.wallpapers.size)
             assertEquals(45, state.wallpapers.map { it.id }.distinct().size)
             assertFalse(state.hasMore)
+            assertEquals(30, repository.pageFilters.last().offset)
+        }
+
+    @Test
+    fun `load more still fetches pages while a color filter is active`() =
+        runTest(dispatcher) {
+            repository.wallpapers = (1..45).map { wallpaper("$it") }
+            val model = viewModel()
+            advanceUntilIdle()
+            model.setColor(WallpaperColor.BLUE)
+
+            model.loadMore()
+            advanceUntilIdle()
+
+            assertEquals(45, model.state.value.wallpapers.size)
             assertEquals(30, repository.pageFilters.last().offset)
         }
 

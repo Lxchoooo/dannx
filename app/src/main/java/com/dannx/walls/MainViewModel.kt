@@ -214,7 +214,10 @@ class MainViewModel(
      */
     private suspend fun loadFromCache(): Boolean {
         val online = isOnline()
-        val hasSession = _state.value.session != null
+        // `session` viene de prefs para no parpadear la UI, pero solo es
+        // confiable después de refreshSession(): hasta entonces el cache
+        // privado podría pertenecer a un token ya rechazado.
+        val hasSession = _state.value.sessionValidated && _state.value.session != null
         val cachedWallpapers = cache.readWallpapers()
         val cachedCollections = mergedWithLocal(cache.readCollections())
             .filter { it.isLocal || hasSession || it.isPublic }
@@ -460,7 +463,9 @@ class MainViewModel(
                 } else {
                     current.collectionItems
                 }
-                val safeCachedCollections = if (expired || current.session == null) {
+                val safeCachedCollections = if (
+                    expired || !current.sessionValidated || current.session == null
+                ) {
                     cachedCollections.filter { it.isPublic }
                 } else {
                     cachedCollections
@@ -503,6 +508,7 @@ class MainViewModel(
                             it.tagCatalog
                         },
                         session = if (expired) null else it.session,
+                        sessionValidated = if (expired) false else it.sessionValidated,
                         adminWallpapers = if (expired) emptyList() else it.adminWallpapers,
                         trashWallpapers = if (expired) emptyList() else it.trashWallpapers,
                         message = if (notify) error.userMessage() else it.message,
@@ -601,9 +607,6 @@ class MainViewModel(
      */
     fun loadMore() {
         val snapshot = _state.value
-        // El color se resuelve sobre lo que ya está cargado; pedir más páginas
-        // solo agregaría fondos sin clasificar.
-        if (snapshot.color != null) return
         if (!snapshot.hasMore || snapshot.loadingMore || snapshot.refreshing) return
         if (refreshJob?.isActive == true) return
         val filter = snapshot.feedFilter(offset = feedOffset)
@@ -639,6 +642,10 @@ class MainViewModel(
                 if (!filter.hasActiveFilters) {
                     cacheFeed(merged)
                 }
+                // El filtro de color se aplica sobre los fondos cargados. Sin
+                // clasificar la página nueva, “cargar más” no podía ampliar
+                // los resultados del filtro.
+                if (_state.value.color != null) classifyPendingColors()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -955,7 +962,7 @@ class MainViewModel(
                 }
             }
             try {
-                val hasSession = _state.value.session != null
+                val hasSession = _state.value.sessionValidated && _state.value.session != null
                 val collection = _state.value.collectionItems
                     .firstOrNull { it.id == collectionId }
                     ?: prefs.localCollections().firstOrNull { it.id == collectionId }
@@ -1408,6 +1415,7 @@ class MainViewModel(
                     it.copy(
                         authBusy = false,
                         session = session,
+                        sessionValidated = true,
                         collectionItems = collections,
                         collections = if (collections.isEmpty()) {
                             LoadState.Empty
@@ -1457,6 +1465,7 @@ class MainViewModel(
         _state.update {
             it.copy(
                 session = null,
+                sessionValidated = false,
                 adminWallpapers = emptyList(),
                 collectionItems = fallback,
                 collections = if (fallback.isEmpty()) {
@@ -3627,6 +3636,7 @@ class MainViewModel(
                         }
                         it.copy(
                             session = null,
+                            sessionValidated = false,
                             adminWallpapers = emptyList(),
                             collectionItems = publicCollections,
                             collections = if (publicCollections.isEmpty()) {
@@ -3639,7 +3649,7 @@ class MainViewModel(
                 }
                 return@launch
             }
-            _state.update { it.copy(session = session) }
+            _state.update { it.copy(session = session, sessionValidated = true) }
         }
     }
 
@@ -3846,6 +3856,7 @@ class MainViewModel(
             message = message,
             messageAction = null,
             session = if (expired) null else session,
+            sessionValidated = if (expired) false else sessionValidated,
             adminWallpapers = if (expired) emptyList() else adminWallpapers,
             trashWallpapers = if (expired) emptyList() else trashWallpapers,
             collectionItems = publicCollections,

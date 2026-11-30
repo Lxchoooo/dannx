@@ -138,6 +138,8 @@ data class UiState(
     /** Hay una consulta de favoritos fuera del feed en curso. */
     val loadingFavorites: Boolean = false,
     val session: AdminSession? = null,
+    /** La sesión guardada ya pasó por refreshSession; habilita datos privados cacheados. */
+    val sessionValidated: Boolean = false,
     val isDemo: Boolean = true,
     val uploading: Boolean = false,
     val onboardingDone: Boolean = false,

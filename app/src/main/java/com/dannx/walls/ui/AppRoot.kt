@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -215,8 +216,10 @@ private fun MainApp(
     val tabScroll = remember { TabScrollBus() }
     val currentRouteState = rememberUpdatedState(currentRoute)
     // Antes se recalculaba en cada recomposición y, como siempre era una lista
-    // nueva, el remember de dockItems nunca servía.
-    val dockLabels = remember(context) { tabs.map { context.getString(it.labelRes) } }
+    // nueva, el remember de dockItems nunca servía. LocalResources mantiene
+    // las etiquetas correctas si cambia el idioma o la configuración.
+    val resources = LocalResources.current
+    val dockLabels = remember(resources) { tabs.map { resources.getString(it.labelRes) } }
     val dockItems = remember(dockLabels) {
         tabs.mapIndexed { index, tab ->
             DockItem(
