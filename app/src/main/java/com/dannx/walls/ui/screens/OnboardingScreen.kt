@@ -244,7 +244,7 @@ fun OnboardingScreen(
                     index = index,
                     accent = accents[index],
                     pagerState = pagerState,
-                    liteMode = motionOff,
+                    liteMode = motionOff || !active,
                     intro = intro,
                 )
             }
