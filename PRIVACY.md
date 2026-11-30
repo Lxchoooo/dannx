@@ -54,7 +54,7 @@ not delete images you saved to your gallery.
 DannX uses HTTPS for all requests.
 
 - **Wallpaper catalogue.** The app downloads the public catalogue, collection
-  information and images from a backend hosted on Supabase.
+  information and images from the project's hosted backend.
 - **Updates.** When you open Settings or ask the app to check for updates, it
   queries the public GitHub API for a newer version, at most once per day. The
   download starts only when you request it, and the file is verified against its
@@ -80,8 +80,8 @@ the photos already on your device.
 
 ## Third parties
 
-- **Supabase** hosts the catalogue and the image storage. Data it processes is
-  subject to Supabase's privacy policy.
+- **The backend provider** hosts the catalogue and the image storage. Data it
+  processes is subject to the provider's privacy policy.
 - **GitHub** hosts the source code, the releases and the update metadata.
   Opening the repository, the releases page or this policy from the app opens
   GitHub in your browser.

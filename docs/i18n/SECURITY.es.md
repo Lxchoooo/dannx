@@ -29,12 +29,11 @@ otras apps.
 - Las escrituras en la base están limitadas por reglas del servidor a una sola
   cuenta de administrador.
 - La firma de release vive como secreto de GitHub, no en el repositorio.
-- El registro público de Supabase está deshabilitado: la app solo inicia sesión
+- El registro público en el backend está deshabilitado: la app solo inicia sesión
   con la cuenta administradora.
-- El esquema y las políticas viven en `docs/migraciones/`; `supabase/setup.sql`
-  queda como referencia histórica. El workflow de migraciones verifica que
-  `collections.is_public` exista, que RLS esté activo en colecciones e ítems y
-  que las políticas usen esa columna.
+- El esquema y las políticas viven en `docs/migraciones/`. El workflow de
+  migraciones verifica que `collections.is_public` exista, que RLS esté activo en
+  colecciones e ítems y que las políticas usen esa columna.
 - `main` no acepta borrados ni force-push; los PRs exigen los checks `checks` y
   `debug` (con bypass para el rol admin). `debug` corre solo en PRs. Las
   actions están fijadas a SHA y el repo exige SHA pinning.

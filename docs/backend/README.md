@@ -1,8 +1,8 @@
 # Base de datos
 
 La fuente de verdad del esquema son los archivos de `docs/migraciones/`, en
-orden alfabético. `setup.sql` es el esquema inicial histórico y no refleja los
-cambios posteriores: una instalación nueva se hace **solo con las migraciones**.
+orden alfabético. No hay un esquema inicial separado: una instalación nueva se
+hace **solo con las migraciones**.
 
 ## 1. Crear el proyecto
 
@@ -29,7 +29,7 @@ cambios posteriores: una instalación nueva se hace **solo con las migraciones**
 
 Los dos primeros se leen como `secrets.X || vars.X`, así que sirven en
 cualquiera de los dos lugares. Para builds locales van en `local.properties`
-(ver [CONTRIBUTING.md](../CONTRIBUTING.md)).
+(ver [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## 3. Crear el administrador
 
@@ -81,8 +81,8 @@ mismo orden. Todos los archivos son idempotentes: repetirlos no rompe nada.
 - Los límites de consulta: `statement_timeout` de 3 s para `anon` y 10 s para
   `authenticated`, más la extensión `pg_stat_statements` para medir
   (`20261121_query_guards.sql`). Las consultas de medición están en
-  `pg_stat_measure.sql` y `pg_stat_measure_app.sql` y se corren con el workflow
-  pasando la ruta del archivo.
+  `scripts/sql/pg_stat_measure.sql` y `scripts/sql/pg_stat_measure_app.sql` y se
+  corren con el workflow pasando la ruta del archivo.
 
 ## 6. Verificar
 

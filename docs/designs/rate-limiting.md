@@ -159,7 +159,7 @@ Runs [`43788970041`](https://github.com/Lxchoooo/dannx/actions/runs/43788970041)
 (top by total time) and
 [`43789167877`](https://github.com/Lxchoooo/dannx/actions/runs/43789167877)
 (catalogue queries, by calls). The queries are repeatable:
-`supabase/pg_stat_measure.sql` and `supabase/pg_stat_measure_app.sql`.
+`scripts/sql/pg_stat_measure.sql` and `scripts/sql/pg_stat_measure_app.sql`.
 
 *   The **most expensive** statements by total time are Supabase's own
     introspection (dashboard and auth catalog: `pg_timezone_names`, extension

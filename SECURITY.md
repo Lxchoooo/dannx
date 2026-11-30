@@ -28,12 +28,11 @@ Out of scope: issues in third-party services, the Android system, or other apps.
 - Database writes are restricted by server rules to a single administrator
   account.
 - The release signing key lives as a GitHub secret, not in the repository.
-- Public Supabase registration is disabled: the app only signs in with the
+- Public registration on the backend is disabled: the app only signs in with the
   administrator account.
-- The schema and policies live in `docs/migraciones/`; `supabase/setup.sql` is
-  kept as historical reference. The migration workflow verifies that
-  `collections.is_public` exists, that RLS is enabled on collections and items,
-  and that the policies use that column.
+- The schema and policies live in `docs/migraciones/`. The migration workflow
+  verifies that `collections.is_public` exists, that RLS is enabled on
+  collections and items, and that the policies use that column.
 - `main` rejects deletions and force-pushes; pull requests require the `checks`
   and `debug` checks (with a bypass for the admin role). `debug` runs only on
   pull requests. Actions are pinned to SHA and the repository enforces SHA

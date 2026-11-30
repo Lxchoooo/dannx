@@ -53,7 +53,7 @@ están probados y cuando hay tiempo para mantenerlos.
 - [x] Caché del feed acotada a 400 fondos y 100 colecciones.
 - [x] CodeQL, dependency review, validación del wrapper, checksums y atestaciones
       de procedencia.
-- [x] Acciones en lote atómicas con RPC de Supabase.
+- [x] Acciones en lote atómicas con RPC del backend.
 - [x] Papelera con restauración, borrado definitivo y purga automática a los 30
       días.
 - [x] Vista previa de portada en el editor de Contenido.
@@ -101,8 +101,8 @@ están probados y cuando hay tiempo para mantenerlos.
 - [x] Rate limiting: sin limitador de escrituras (solo el admin puede
       escribir) y con `statement_timeout` + medición `pg_stat_statements`
       ([diseño y decisión](../designs/rate-limiting.md)).
-- [x] Guía de instalación de Supabase actualizada
-      ([`supabase/README.md`](../supabase/README.md)).
+- [x] Guía de configuración del backend actualizada
+      ([`docs/backend/README.md`](../backend/README.md)).
 - [x] Secret scanning, push protection y reporte privado de vulnerabilidades
       activados en los settings de GitHub.
 - [x] Limitar las GitHub Actions a las de GitHub y creadores verificados, más
@@ -111,7 +111,7 @@ están probados y cuando hay tiempo para mantenerlos.
 ## No planeado
 
 - Analítica, publicidad o SDKs de seguimiento.
-- Registro público en Supabase.
+- Registro público en el backend.
 - Poner la clave de servicio en la app o en el repositorio.
 
 ## Cómo ayudar

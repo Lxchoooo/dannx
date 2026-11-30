@@ -52,7 +52,7 @@ maintain them.
 - [x] Feed cache capped at 400 wallpapers and 100 collections.
 - [x] CodeQL, dependency review, wrapper validation, checksums and build
       provenance attestations.
-- [x] Atomic bulk actions with Supabase RPCs.
+- [x] Atomic bulk actions with backend RPCs.
 - [x] Trash with restore, permanent delete and automatic 30-day purge.
 - [x] Home preview in the Studio content editor.
 - [x] Tag and publish `v1.5.0`.
@@ -100,8 +100,8 @@ maintain them.
 - [x] Rate limiting: no write limiter (only the admin can write) and
       `statement_timeout` plus `pg_stat_statements` measurement
       ([design and decision](../designs/rate-limiting.md)).
-- [x] Supabase setup guide updated
-      ([`supabase/README.md`](../supabase/README.md)).
+- [x] Backend setup guide updated
+      ([`docs/backend/README.md`](../backend/README.md)).
 - [x] Secret scanning, push protection and private vulnerability reporting
       enabled in the GitHub settings.
 - [x] Restrict the allowed GitHub Actions to GitHub-owned and verified
@@ -110,7 +110,7 @@ maintain them.
 ## Not planned
 
 - Analytics, advertising or tracking SDKs.
-- Public Supabase registration.
+- Public registration on the backend.
 - Putting the service key in the app or repository.
 
 ## How to help

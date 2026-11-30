@@ -57,7 +57,7 @@ galería.
 DannX usa HTTPS en todas sus solicitudes.
 
 - **Catálogo de fondos.** La app descarga el catálogo público, la información de
-  las colecciones y las imágenes desde un servidor alojado en Supabase.
+  las colecciones y las imágenes desde el backend alojado por el proyecto.
 - **Actualizaciones.** Cuando abrís los ajustes o pedís buscar actualizaciones,
   la app consulta la API pública de GitHub para ver si hay una versión más
   nueva, como máximo una vez por día. La descarga solo empieza cuando la pedís,
@@ -86,8 +86,8 @@ acceso a las fotos que ya tenés en el dispositivo.
 
 ## Terceros
 
-- **Supabase** aloja el catálogo y el almacenamiento de imágenes. Los datos que
-  procesa se rigen por la política de privacidad de Supabase.
+- **El proveedor del backend** aloja el catálogo y el almacenamiento de imágenes.
+  Los datos que procesa se rigen por la política de privacidad de ese proveedor.
 - **GitHub** aloja el código, las versiones y los datos de actualización. Abrir
   el repositorio, la página de versiones o esta política desde la app abre GitHub
   en tu navegador.

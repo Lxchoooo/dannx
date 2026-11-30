@@ -1,8 +1,8 @@
 -- Medición de consultas para ajustar los límites del rate limiting y las
 -- migraciones futuras. NO es una migración: no crea ni altera nada.
 --
--- Correrla con el workflow apply-migration (acepta cualquier ruta):
---   gh workflow run apply-migration.yml -f file=supabase/pg_stat_measure.sql
+-- Correrla con el workflow apply-migration:
+--   gh workflow run apply-migration.yml -f file=scripts/sql/pg_stat_measure.sql
 -- Los números quedan en el log del job. Requiere la extensión
 -- pg_stat_statements, creada por docs/migraciones/20261121_query_guards.sql.
 --

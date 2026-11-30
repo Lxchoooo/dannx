@@ -4,8 +4,8 @@
 -- en el log del job 43788970041; ahí dominan la introspección del dashboard,
 -- no la app.
 --
--- Correrla con el workflow apply-migration (acepta cualquier ruta):
---   gh workflow run apply-migration.yml -f file=supabase/pg_stat_measure_app.sql
+-- Correrla con el workflow apply-migration:
+--   gh workflow run apply-migration.yml -f file=scripts/sql/pg_stat_measure_app.sql
 
 select calls,
        round(total_exec_time::numeric, 1) as total_ms,

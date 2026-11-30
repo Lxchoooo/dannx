@@ -20,8 +20,8 @@ quedó desactualizada respecto de la realidad.
 ## Cómo se revisó
 
 - Lectura completa de: `AndroidManifest.xml`, `app/build.gradle.kts`,
-  `gradle/libs.versions.toml`, los 7 workflows, los 3 scripts, `supabase/setup.sql`
-  y las 12 migraciones, y los archivos del núcleo de datos
+  `gradle/libs.versions.toml`, los 7 workflows, los 3 scripts, el esquema
+  histórico (luego retirado) y las 12 migraciones, y los archivos del núcleo de datos
   (`WallsApi`, `ApiHttp`, `Postgrest`, `FeedQuery`, `FeedCache`, `Prefs`,
   `RetryPolicy`, `DannXError`, `UploadImage`, `GitHubUpdateRepository`,
   `WallpaperFiles`, `MainViewModel`, `SharedImageActivity`).
@@ -144,7 +144,7 @@ filtros y sesión. Después, partir `StudioScreen` en un archivo por pestaña.
 ### H4 — Sin rate limiting en escrituras
 
 **Media.** No hay ningún límite en el repositorio: `grep` de
-`rate.limit|throttle` en `supabase/`, `docs/migraciones/` y `scripts/` no
+`rate.limit|throttle` en `scripts/sql/`, `docs/migraciones/` y `scripts/` no
 devuelve nada. La `anon key` viaja en el APK, es pública por diseño y permite
 lecturas sin autenticación. Las escrituras están protegidas por RLS y
 `is_admin()`, así que no se puede corromper datos, pero sí generar carga y costo

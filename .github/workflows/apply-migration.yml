@@ -45,8 +45,8 @@ jobs:
 
           files=()
           if [ -n "$SQL_FILE" ]; then
-            if [[ "$SQL_FILE" == *$'\n'* || ! "$SQL_FILE" =~ ^docs/migraciones/[^/]+\.sql$ ]]; then
-              echo "::error::El archivo debe ser un .sql directo en docs/migraciones."
+            if [[ "$SQL_FILE" == *$'\n'* || ! "$SQL_FILE" =~ ^(docs/migraciones|scripts/sql)/[^/]+\.sql$ ]]; then
+              echo "::error::El archivo debe ser un .sql directo en docs/migraciones o scripts/sql."
               exit 1
             fi
             files=("$SQL_FILE")
