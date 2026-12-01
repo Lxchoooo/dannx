@@ -196,7 +196,9 @@ private fun MainApp(
     val downloadUpdate: (ReleaseInfo) -> Unit = remember(updateViewModel) {
         { release -> updateViewModel.downloadFromPrompt(release) }
     }
-    val dismissUpdate: () -> Unit = remember(updateViewModel) { updateViewModel::dismiss }
+    val postponeUpdate: () -> Unit = remember(updateViewModel) {
+        updateViewModel::postponeLaunchPrompt
+    }
     val openUpdateSettings: () -> Unit = remember(updateViewModel, openSettings) {
         {
             updateViewModel.hideLaunchPrompt()
@@ -548,7 +550,7 @@ private fun MainApp(
                                     updateAvailable = updateAvailable,
                                     launchPrompt = launchPrompt,
                                     onDownloadUpdate = downloadUpdate,
-                                    onLaterUpdate = dismissUpdate,
+                                    onLaterUpdate = postponeUpdate,
                                     onOpenUpdateSettings = openUpdateSettings,
                                     onSearchSubmit = viewModel::rememberCurrentSearch,
                                     onClearRecentSearches = viewModel::clearRecentSearches,

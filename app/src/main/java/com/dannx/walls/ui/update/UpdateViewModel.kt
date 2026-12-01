@@ -114,6 +114,9 @@ class UpdateViewModel(
             try {
                 val release = resolveRelease(force = false)
                 if (release.version == checkStore.dismissedVersion()) return@launch
+                val postponedVersion = checkStore.postponedVersion()
+                val postponedUntil = checkStore.postponedUntilMs()
+                if (release.version == postponedVersion && now() < postponedUntil) return@launch
                 val latest = AppVersion.parse(release.version) ?: return@launch
                 val current = AppVersion.parse(currentVersion) ?: return@launch
                 if (latest.isNewerThan(current)) {
@@ -131,6 +134,15 @@ class UpdateViewModel(
         checkStore.setLaunchPromptEnabled(enabled)
         _launchPromptEnabled.value = enabled
         if (!enabled) _launchPrompt.value = null
+    }
+
+    /** Oculta el cartel hasta dentro de 3 días para esta versión. */
+    fun postponeLaunchPrompt() {
+        val release = _launchPrompt.value
+        if (release != null) {
+            checkStore.postponeLaunchUntil(now() + POSTPONE_MS, release.version)
+        }
+        _launchPrompt.value = null
     }
 
     /** Cierra el cartel sin marcar la versión como descartada. */
@@ -268,6 +280,7 @@ class UpdateViewModel(
     companion object {
         private const val APK_MIME = "application/vnd.android.package-archive"
         private const val DAY_MS = 24L * 60L * 60L * 1000L
+        private const val POSTPONE_MS = 3L * 24L * 60L * 60L * 1000L
 
         fun factory(application: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer {

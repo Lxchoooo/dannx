@@ -6,6 +6,21 @@ the repository history.
 
 ## Unreleased
 
+### Fixes
+
+- Offline cache no longer keeps archived or deleted wallpapers, and archiving
+  removes the wallpaper from the cache.
+- “Load more” stays available after the app starts with cached content.
+- HEIC/HEIF uploads read their real size before scaling.
+- The update banner’s “Later” postpones the reminder for three days instead of
+  discarding the version forever.
+- Release builds fail when `VERSION_CODE` is missing instead of falling back to
+  a fixed value.
+
+### Scripts
+
+- `release_notes.py` also understands `## Unreleased` in the changelog.
+
 ## v1.9.0
 
 ### Updates

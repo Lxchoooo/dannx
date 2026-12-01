@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.GradleException
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -47,7 +48,12 @@ android {
         applicationId = "com.dannx.walls"
         minSdk = 29
         targetSdk = 36
-        versionCode = configValue("VERSION_CODE").toIntOrNull() ?: 2
+        versionCode = configValue("VERSION_CODE").toIntOrNull() ?: run {
+            if (configValue("VERSION_NAME").isNotBlank() || System.getenv("CI") != null) {
+                throw GradleException("VERSION_CODE inválido o ausente: define VERSION_CODE (entero).")
+            }
+            2
+        }
         versionName = configValue("VERSION_NAME").ifBlank { "1.9.1" }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

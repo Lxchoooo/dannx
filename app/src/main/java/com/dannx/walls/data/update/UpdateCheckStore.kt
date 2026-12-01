@@ -27,6 +27,13 @@ interface UpdateCheckStore {
 
     fun markDismissed(version: String) = Unit
 
+    /** Oculta el aviso de arranque hasta ese momento. */
+    fun postponeLaunchUntil(untilMs: Long, version: String) = Unit
+
+    fun postponedUntilMs(): Long = 0L
+
+    fun postponedVersion(): String? = null
+
     /** Aviso de versión nueva al abrir la app; activo por defecto. */
     fun launchPromptEnabled(): Boolean = true
 
@@ -63,6 +70,17 @@ class UpdateCheckPrefs(context: Context) : UpdateCheckStore {
         prefs.edit { putString(KEY_DISMISSED_VERSION, version) }
     }
 
+    override fun postponeLaunchUntil(untilMs: Long, version: String) {
+        prefs.edit {
+            putLong(KEY_POSTPONE_UNTIL, untilMs)
+            putString(KEY_POSTPONE_VERSION, version)
+        }
+    }
+
+    override fun postponedUntilMs(): Long = prefs.getLong(KEY_POSTPONE_UNTIL, 0L)
+
+    override fun postponedVersion(): String? = prefs.getString(KEY_POSTPONE_VERSION, null)
+
     override fun launchPromptEnabled(): Boolean =
         prefs.getBoolean(KEY_LAUNCH_PROMPT_ENABLED, true)
 
@@ -73,6 +91,8 @@ class UpdateCheckPrefs(context: Context) : UpdateCheckStore {
     private companion object {
         const val KEY_CACHED_UPDATE = "cached_update"
         const val KEY_DISMISSED_VERSION = "dismissed_version"
+        const val KEY_POSTPONE_UNTIL = "postpone_launch_until"
+        const val KEY_POSTPONE_VERSION = "postpone_launch_version"
         const val KEY_LAUNCH_PROMPT_ENABLED = "launch_prompt_enabled"
     }
 }
