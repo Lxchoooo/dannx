@@ -88,7 +88,13 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.shared_image_title), modifier = Modifier.semantics { heading() }) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.shared_image_title),
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(
