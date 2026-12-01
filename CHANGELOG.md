@@ -13,6 +13,17 @@ the repository history.
   no longer keep a graphics layer and scrolling does not recompose them.
 - The rounded card clip is cached per size instead of rebuilding its path on
   every frame.
+- The featured carousel now shows an animated page indicator; tapping a dot
+  jumps to that page, and with many featured wallpapers it switches to a compact
+  counter.
+- A “New” row above the grid previews the latest wallpapers with the thumbnails
+  that are already precached, skipping the ones shown in the hero and the
+  wallpaper of the day.
+- The explore grid can be ordered by newest, featured-first or shuffled from a
+  menu in the section header. The shuffle is stable, so loading another page
+  does not rearrange what is already on screen.
+- Section titles, counts and the wallpaper-of-the-day badge use the emphasized
+  type scale and expressive pills.
 
 ### Fixes
 

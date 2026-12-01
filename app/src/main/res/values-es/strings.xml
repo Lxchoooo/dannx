@@ -129,6 +129,12 @@
     <string name="home_demo_hint">Guarda los fondos que más te gusten y crea tu primera colección.</string>
     <string name="home_section_explore">Explorar</string>
     <string name="home_section_results">Resultados</string>
+    <string name="home_section_new">Nuevos</string>
+    <string name="home_order_recent">Recientes</string>
+    <string name="home_order_featured">Destacados</string>
+    <string name="home_order_random">Aleatorio</string>
+    <string name="home_order_selected">Seleccionado</string>
+    <string name="home_hero_page">Página %1$d de %2$d</string>
     <plurals name="wallpapers_count">
         <item quantity="one">%d fondo</item>
         <item quantity="other">%d fondos</item>

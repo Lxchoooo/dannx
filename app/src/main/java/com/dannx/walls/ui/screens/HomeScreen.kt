@@ -14,8 +14,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,20 +44,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +76,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -75,16 +88,20 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -98,6 +115,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -118,6 +137,7 @@ import com.dannx.walls.data.DefaultCategories
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.update.ReleaseInfo
+import com.dannx.walls.ui.components.BackdropGlass
 import com.dannx.walls.ui.components.ColorFilterRow
 import com.dannx.walls.ui.components.EmptyState
 import com.dannx.walls.ui.components.ErrorState
@@ -125,6 +145,7 @@ import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.components.FeaturedCard
 import com.dannx.walls.ui.components.FeedSkeleton
 import com.dannx.walls.ui.components.HeroHeight
+import com.dannx.walls.ui.components.HomeOrder
 import com.dannx.walls.ui.components.OfflineBanner
 import com.dannx.walls.ui.components.PullRefreshBox
 import com.dannx.walls.ui.components.StaggeredAppear
@@ -133,6 +154,7 @@ import com.dannx.walls.ui.components.UpdateLaunchBanner
 import com.dannx.walls.ui.components.WallpaperCard
 import com.dannx.walls.ui.components.animateItemMotion
 import com.dannx.walls.ui.components.heroPageOffset
+import com.dannx.walls.ui.components.orderHomeWallpapers
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
@@ -145,6 +167,7 @@ import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Tiempo que hay que mantener presionado el título para la puerta secreta. */
@@ -155,6 +178,16 @@ private const val SECRET_HOLD_MS = 3_000L
  * sin competir de lleno con las que ya están en pantalla.
  */
 private const val PRECACHE_COUNT = 8
+
+/**
+ * Fondos que muestra la fila “Nuevos” antes de la grilla completa. Se mantiene
+ * en la misma ventana que se precarga, así casi todas sus miniaturas ya están
+ * pedidas cuando el inicio termina de cargar.
+ */
+private const val NEW_ROW_COUNT = PRECACHE_COUNT
+
+/** A partir de acá el indicador del hero pasa de puntos a un contador. */
+private const val HERO_INDICATOR_MAX_DOTS = 8
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -199,6 +232,20 @@ fun HomeScreen(
         state.wallpaperColors,
     ) {
         state.filtered
+    }
+    // Orden de la grilla. Vive en la pantalla, como el de Favoritos: no toca el
+    // estado global ni pide otra página al servidor.
+    var homeOrderName by rememberSaveable { mutableStateOf(HomeOrder.RECENT.name) }
+    val homeOrder = HomeOrder.entries.firstOrNull { it.name == homeOrderName }
+        ?: HomeOrder.RECENT
+    // La semilla cambia al volver a elegir “Aleatorio” para mezclar de nuevo.
+    var orderSeed by rememberSaveable { mutableIntStateOf(1) }
+    val displayed = remember(filtered, homeOrder, orderSeed) {
+        orderHomeWallpapers(filtered, homeOrder, orderSeed)
+    }
+    val onPickOrder: (HomeOrder) -> Unit = { picked ->
+        if (picked == HomeOrder.RANDOM) orderSeed += 1
+        homeOrderName = picked.name
     }
     val availableTags = remember(state.tagCatalog, state.wallpapers) { state.availableTags }
     // Las sugerencias recorren títulos y autores: se calculan una vez por
@@ -312,6 +359,17 @@ fun HomeScreen(
     val plainFeed = state.query.isBlank() && state.category == null &&
         state.tags.isEmpty() && state.color == null
     val showHero = plainFeed && featured.isNotEmpty()
+    // Fila de recién llegados: los primeros del feed, sin repetir lo que ya
+    // está arriba en el hero o en la tarjeta del día.
+    val heroIds = remember(featured) { featured.map { it.id }.toHashSet() }
+    val dailyId = state.dailyWallpaper?.id
+    val newWallpapers = remember(state.wallpapers, heroIds, dailyId) {
+        state.wallpapers.asSequence()
+            .filterNot { it.isDeleted }
+            .filterNot { it.id in heroIds || it.id == dailyId }
+            .take(NEW_ROW_COUNT)
+            .toList()
+    }
     val categories = remember(state.wallpapers, state.categories) {
         val names = state.categories.map { it.name }
             .ifEmpty { state.categoryNames.ifEmpty { DefaultCategories } }
@@ -763,7 +821,7 @@ fun HomeScreen(
 
             if (showHero) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(6.dp))
                         HorizontalMultiBrowseCarousel(
                             state = carouselState,
@@ -811,7 +869,24 @@ fun HomeScreen(
                                     },
                             )
                         }
+                        HeroPageIndicator(
+                            state = carouselState,
+                            count = featured.size,
+                            reduceMotion = reduceMotion,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
+                }
+            }
+
+            if (plainFeed && newWallpapers.size >= 2) {
+                item(key = "new", span = { GridItemSpan(maxLineSpan) }) {
+                    HomeNewRow(
+                        wallpapers = newWallpapers,
+                        favorites = favorites,
+                        onOpen = onOpenWallpaper,
+                        onToggleFavorite = onToggleFavorite,
+                    )
                 }
             }
 
@@ -819,27 +894,37 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.Bottom,
+                        .padding(top = 14.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = if (state.query.isBlank() && state.color == null) {
-                            stringResource(R.string.home_section_explore)
-                        } else {
-                            stringResource(R.string.home_section_results)
-                        },
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.wallpapers_count,
-                            filtered.size,
-                            filtered.size,
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = if (state.query.isBlank() && state.color == null) {
+                                stringResource(R.string.home_section_explore)
+                            } else {
+                                stringResource(R.string.home_section_results)
+                            },
+                            style = MaterialTheme.typography.headlineSmallEmphasized,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.wallpapers_count,
+                                filtered.size,
+                                filtered.size,
+                            ),
+                            style = MaterialTheme.typography.labelMediumEmphasized,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (displayed.isNotEmpty()) {
+                        Spacer(Modifier.width(12.dp))
+                        HomeOrderButton(
+                            order = homeOrder,
+                            onPick = onPickOrder,
+                        )
+                    }
                 }
             }
 
@@ -922,9 +1007,9 @@ fun HomeScreen(
                 }
             }
 
-            if (filtered.isNotEmpty()) {
+            if (displayed.isNotEmpty()) {
                 itemsIndexed(
-                    items = filtered,
+                    items = displayed,
                     key = { _, wallpaper -> wallpaper.id },
                     contentType = { _, _ -> "wall" },
                 ) { index, wallpaper ->
@@ -1021,7 +1106,7 @@ private fun HomeDailyCard(
     val context = LocalContext.current
     val lite = LocalLiteMode.current
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         onClick = onTap,
         modifier = Modifier.fillMaxWidth(),
@@ -1038,21 +1123,243 @@ private fun HomeDailyCard(
                     .aspectRatio(16f / 9f),
             )
             Surface(
-                shape = MaterialTheme.shapes.small,
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(12.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.home_daily_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.home_daily_title),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Fila de recién llegados: una vista rápida de lo último del feed antes de la
+ * grilla completa. Usa las mismas miniaturas que ya se precargan, así no pide
+ * ninguna imagen extra al abrir el inicio.
+ */
+@Composable
+private fun HomeNewRow(
+    wallpapers: List<Wallpaper>,
+    favorites: Set<String>,
+    onOpen: (Wallpaper) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.home_section_new),
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(end = 4.dp),
+        ) {
+            items(items = wallpapers, key = { it.id }) { wallpaper ->
+                WallpaperCard(
+                    wallpaper = wallpaper,
+                    isFavorite = wallpaper.id in favorites,
+                    onClick = { onOpen(wallpaper) },
+                    onToggleFavorite = { onToggleFavorite(wallpaper.id) },
+                    modifier = Modifier
+                        .width(132.dp)
+                        .aspectRatio(9f / 16f),
+                    compact = true,
                 )
             }
         }
     }
+}
+
+/**
+ * Indicador de páginas del hero. El punto activo se estira y cada punto lleva
+ * a su página; con muchos destacados se reemplaza por un contador compacto
+ * para no llenar la pantalla de bolitas.
+ */
+@Composable
+private fun HeroPageIndicator(
+    state: CarouselState,
+    count: Int,
+    reduceMotion: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (count <= 1) return
+    val current = state.currentItem.coerceIn(0, count - 1)
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val label = stringResource(R.string.home_hero_page, current + 1, count)
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = label
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (count <= HERO_INDICATOR_MAX_DOTS) {
+                repeat(count) { index ->
+                    val active = index == current
+                    val dotWidth by animateDpAsState(
+                        targetValue = if (active) 18.dp else 6.dp,
+                        animationSpec = Motion.spatial(reduceMotion),
+                        label = "heroDotWidth",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                scope.launch {
+                                    state.animateScrollToItem(
+                                        index,
+                                        Motion.spatial(reduceMotion),
+                                    )
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(dotWidth, 6.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                            alpha = 0.35f,
+                                        )
+                                    },
+                                ),
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = "${current + 1} / $count",
+                    style = MaterialTheme.typography.labelMediumEmphasized,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Botón del orden de la grilla. Muestra el orden activo y abre un menú con las
+ * tres opciones; el menú usa el mismo vidrio que las hojas del resto de la app.
+ */
+@Composable
+private fun HomeOrderButton(
+    order: HomeOrder,
+    onPick: (HomeOrder) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Box {
+        FilledTonalButton(
+            onClick = { expanded = true },
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Sort,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(order.labelRes),
+                style = MaterialTheme.typography.labelLargeEmphasized,
+            )
+        }
+        BackdropGlass(enabled = expanded) {
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                HomeOrder.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(option.labelRes),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onPick(option)
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = option.icon(),
+                                contentDescription = null,
+                            )
+                        },
+                        trailingIcon = if (option == order) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = stringResource(
+                                        R.string.home_order_selected,
+                                    ),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun HomeOrder.icon(): ImageVector = when (this) {
+    HomeOrder.RECENT -> Icons.Rounded.Schedule
+    HomeOrder.FEATURED -> Icons.Rounded.Star
+    HomeOrder.RANDOM -> Icons.Rounded.Shuffle
 }
 
 /**

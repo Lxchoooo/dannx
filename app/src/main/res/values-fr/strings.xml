@@ -129,6 +129,12 @@
     <string name="home_demo_hint">Enregistrez les fonds d\'écran que vous préférez et créez votre première collection.</string>
     <string name="home_section_explore">Explorer</string>
     <string name="home_section_results">Résultats</string>
+    <string name="home_section_new">Nouveautés</string>
+    <string name="home_order_recent">Récents</string>
+    <string name="home_order_featured">À la une</string>
+    <string name="home_order_random">Aléatoire</string>
+    <string name="home_order_selected">Sélectionné</string>
+    <string name="home_hero_page">Page %1$d sur %2$d</string>
     <plurals name="wallpapers_count">
         <item quantity="one">%d fond d\'écran</item>
         <item quantity="other">%d fonds d\'écran</item>

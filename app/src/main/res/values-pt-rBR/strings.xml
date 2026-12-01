@@ -129,6 +129,12 @@
     <string name="home_demo_hint">Salve os papéis de parede de que mais gosta e crie sua primeira coleção.</string>
     <string name="home_section_explore">Explorar</string>
     <string name="home_section_results">Resultados</string>
+    <string name="home_section_new">Novos</string>
+    <string name="home_order_recent">Recentes</string>
+    <string name="home_order_featured">Destaques</string>
+    <string name="home_order_random">Aleatório</string>
+    <string name="home_order_selected">Selecionado</string>
+    <string name="home_hero_page">Página %1$d de %2$d</string>
     <plurals name="wallpapers_count">
         <item quantity="one">%d papel de parede</item>
         <item quantity="other">%d papéis de parede</item>
