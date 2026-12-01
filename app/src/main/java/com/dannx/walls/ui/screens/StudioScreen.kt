@@ -32,15 +32,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dannx.walls.R
 import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
-import com.dannx.walls.data.allTags
 
 internal enum class StudioSection(
     @StringRes val labelRes: Int,
@@ -407,10 +404,9 @@ fun StudioScreen(
     }
 
     editWallpaper?.let { wallpaper ->
-        WallpaperEditorSheet(
+        StudioEditWallpaperSheet(
             wallpaper = wallpaper,
-            categories = state.categories,
-            rules = state.tagCategories,
+            state = state,
             onSave = onUpdateWallpaperNow,
             onDismiss = { editWallpaper = null },
         )
@@ -426,48 +422,30 @@ fun StudioScreen(
         )
     }
     categoryEditor?.let { category ->
-        CategoryEditDialog(
+        StudioCategoryEditorDialog(
             category = category,
-            isNew = category.id.isBlank(),
             onDismiss = { categoryEditor = null },
-            onSave = { name ->
-                if (category.id.isBlank()) {
-                    onCreateCategory(name)
-                } else {
-                    onUpdateCategory(category.id, name)
-                }
-                categoryEditor = null
-            },
+            onCreate = onCreateCategory,
+            onUpdate = onUpdateCategory,
         )
     }
     categoryToDelete?.let { category ->
-        val affected = remember(category.id, state.studioWallpapers) {
-            state.studioWallpapers.count { it.categoryId == category.id }
-        }
-        CategoryDeleteDialog(
+        StudioCategoryDeleteDialog(
             category = category,
-            categories = state.categories,
-            count = affected,
+            state = state,
             onDismiss = { categoryToDelete = null },
-            onConfirm = { reassignTo ->
-                onDeleteCategory(category.id, reassignTo)
+            onDelete = { id, reassignTo ->
+                onDeleteCategory(id, reassignTo)
                 categoryToDelete = null
             },
         )
     }
     collectionEditor?.let { collection ->
-        CollectionEditDialog(
+        StudioCollectionEditorDialog(
             collection = collection,
-            isNew = collection.id.isBlank(),
             onDismiss = { collectionEditor = null },
-            onSave = { name, description, isPublic ->
-                if (collection.id.isBlank()) {
-                    onCreateCollection(name, description, isPublic)
-                } else {
-                    onUpdateCollection(collection.id, name, description, isPublic)
-                }
-                collectionEditor = null
-            },
+            onCreate = onCreateCollection,
+            onUpdate = onUpdateCollection,
         )
     }
     collectionToDelete?.let { collection ->
@@ -481,18 +459,18 @@ fun StudioScreen(
         )
     }
     collectionWalls?.let { collection ->
-        CollectionWallsDialog(
+        StudioCollectionWallsDialog(
             collection = collection,
             wallpapers = state.studioWallpapers,
             onDismiss = { collectionWalls = null },
-            onSave = { selectedIds ->
-                onSetCollectionWallpapers(collection.id, selectedIds.toList())
+            onSave = { ids ->
+                onSetCollectionWallpapers(collection.id, ids.toList())
                 collectionWalls = null
             },
         )
     }
     collectionOrder?.let { collection ->
-        CollectionOrderDialog(
+        StudioCollectionOrderDialog(
             collection = collection,
             wallpapers = state.studioWallpapers,
             onDismiss = { collectionOrder = null },
@@ -503,7 +481,7 @@ fun StudioScreen(
         )
     }
     if (bulkCategoryDialog) {
-        BulkCategoryDialog(
+        StudioBulkCategoryDialog(
             categories = state.categories,
             onDismiss = { bulkCategoryDialog = false },
             onSelect = { categoryId ->
@@ -527,7 +505,7 @@ fun StudioScreen(
         )
     }
     if (bulkTagsDialog) {
-        BulkTagsDialog(
+        StudioBulkTagsDialog(
             state = state,
             selectedIds = selectedIds.toList(),
             onDismiss = { bulkTagsDialog = false },
@@ -574,11 +552,9 @@ fun StudioScreen(
         )
     }
     tagEdit?.let { tag ->
-        TagEditDialog(
+        StudioTagEditDialog(
             tag = tag,
-            wallpapers = state.studioWallpapers,
-            categories = state.categories,
-            rule = state.tagCategory(tag),
+            state = state,
             onDismiss = { tagEdit = null },
             onSave = { next, categoryId ->
                 onUpdateTagGroup(tag, next, categoryId)
@@ -591,24 +567,18 @@ fun StudioScreen(
         )
     }
     tagToDelete?.let { tag ->
-        val affected = remember(tag, state.studioWallpapers) {
-            state.studioWallpapers.count { wallpaper ->
-                allTags(wallpaper.tags).any { it.equals(tag, ignoreCase = true) }
-            }
-        }
-        ConfirmDialog(
-            title = stringResource(R.string.studio_tag_delete_title),
-            text = pluralStringResource(R.plurals.studio_tag_delete_body_count, affected, tag, affected),
-            confirm = stringResource(R.string.studio_delete_confirm),
+        StudioTagDeleteDialog(
+            tag = tag,
+            wallpapers = state.studioWallpapers,
             onDismiss = { tagToDelete = null },
-            onConfirm = {
-                onDeleteTag(tag)
+            onDelete = { deletedTag ->
+                onDeleteTag(deletedTag)
                 tagToDelete = null
             },
         )
     }
     if (showTagCreate) {
-        TagCreateDialog(
+        StudioTagCreateDialog(
             wallpapers = state.studioWallpapers,
             onDismiss = { showTagCreate = false },
             onSave = { tag, ids ->
