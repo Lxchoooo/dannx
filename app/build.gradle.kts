@@ -49,7 +49,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = configValue("VERSION_CODE").toIntOrNull() ?: run {
-            if (configValue("VERSION_NAME").isNotBlank() || System.getenv("CI") != null) {
+            if (configValue("VERSION_NAME").isNotBlank()) {
                 throw GradleException("VERSION_CODE inválido o ausente: define VERSION_CODE (entero).")
             }
             2
