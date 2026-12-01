@@ -140,28 +140,15 @@ fun StudioScreen(
         wallsSort,
         state.categories,
     ) {
-        val term = wallsQuery.trim()
-        studioWalls
-            .filter { it.isArchived == showArchivedWalls }
-            .filter { wallsCategoryId == null || it.categoryId == wallsCategoryId }
-            .filter { !wallsFeaturedOnly || it.featured }
-            .filter { wallpaper ->
-                term.isBlank() ||
-                    wallpaper.title.contains(term, ignoreCase = true) ||
-                    wallpaper.tags.any { tag -> tag.contains(term, ignoreCase = true) }
-            }
-            .let { filtered ->
-                when (wallsSort) {
-                    StudioWallSort.TITLE -> filtered.sortedBy { it.title.lowercase() }
-                    StudioWallSort.CATEGORY -> filtered.sortedWith(
-                        compareBy<Wallpaper> { state.categoryNameFor(it).lowercase() }
-                            .thenBy { it.title.lowercase() },
-                    )
-                    StudioWallSort.RECENT -> filtered.sortedByDescending {
-                        it.createdAt.ifBlank { it.id }
-                    }
-                }
-            }
+        filterStudioWalls(
+            walls = studioWalls,
+            showArchived = showArchivedWalls,
+            categoryId = wallsCategoryId,
+            featuredOnly = wallsFeaturedOnly,
+            query = wallsQuery,
+            sort = wallsSort,
+            categoryName = state::categoryNameFor,
+        )
     }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
