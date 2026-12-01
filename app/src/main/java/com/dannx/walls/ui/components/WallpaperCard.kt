@@ -38,11 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -110,18 +110,8 @@ internal fun screenImageSize(height: androidx.compose.ui.unit.Dp): IntSize {
  */
 private fun Modifier.cardClip(shape: Shape): Modifier = drawWithContent {
     val outline = shape.createOutline(size, layoutDirection, this)
-    val path = when (outline) {
-        is Outline.Rectangle -> null
-        is Outline.Rounded -> Path().apply {
-            val r = outline.roundRect
-            addRoundRect(r.left, r.top, r.right, r.bottom, r.cornerRadius.x, r.cornerRadius.y)
-        }
-        is Outline.Generic -> outline.path
-    }
-    if (path == null) {
+    clipPath(Path().apply { addOutline(outline) }) {
         drawContent()
-    } else {
-        clipPath(path) { drawContent() }
     }
 }
 
