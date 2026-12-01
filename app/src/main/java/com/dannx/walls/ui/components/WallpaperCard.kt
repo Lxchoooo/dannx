@@ -111,7 +111,7 @@ internal fun screenImageSize(height: androidx.compose.ui.unit.Dp): IntSize {
 private fun Modifier.cardClip(shape: Shape): Modifier = drawWithContent {
     val outline = shape.createOutline(size, layoutDirection, this)
     clipPath(Path().apply { addOutline(outline) }) {
-        drawContent()
+        this@drawWithContent.drawContent()
     }
 }
 
