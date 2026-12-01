@@ -412,11 +412,7 @@ class MainViewModel(
                 if (reloadMeta) {
                     cache.writeCollections(collections.filterNot { it.isLocal })
                 }
-                val hasMore = if (preserveFeed && current.wallpapers.size > fresh.size) {
-                    current.hasMore
-                } else {
-                    loaded.page.hasMore
-                }
+                val hasMore = loaded.page.hasMore
                 feedOffset = loaded.page.nextOffset
                 _state.update {
                     it.copy(
@@ -1147,8 +1143,10 @@ class MainViewModel(
      */
     private suspend fun cacheFeed(items: List<Wallpaper>) {
         val cached = cache.readWallpapers()
+            .filterNot { it.isArchived || it.isDeleted }
+        val fresh = items.filterNot { it.isArchived || it.isDeleted }
         cache.writeWallpapers(
-            (items + cached).distinctBy { it.id }.take(FeedCache.MAX_WALLPAPERS),
+            (fresh + cached).distinctBy { it.id }.take(FeedCache.MAX_WALLPAPERS),
         )
     }
 
@@ -2245,6 +2243,9 @@ class MainViewModel(
             _state.update { it.copy(studioBusy = true) }
             try {
                 api.archiveWallpaper(wallpaperId, archived)
+                if (archived) {
+                    removeFromWallpaperCache(setOf(wallpaperId))
+                }
                 _state.update {
                     val adminUpdated = it.adminWallpapers.map { w ->
                         if (w.id == wallpaperId) {

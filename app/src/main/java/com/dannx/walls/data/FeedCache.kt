@@ -26,7 +26,10 @@ class FeedCache internal constructor(private val folder: File) : FeedCacheStore 
         if (!file.exists()) return@withContext emptyList()
         runCatching {
             json.decodeFromString<List<CachedWallpaper>>(file.readText())
-                .filter { it.id.isNotBlank() && it.imageUrl.isNotBlank() }
+                .filter {
+                    it.id.isNotBlank() && it.imageUrl.isNotBlank() &&
+                        it.archivedAt.isBlank() && it.deletedAt.isBlank()
+                }
                 .map { it.toWallpaper() }
         }.getOrDefault(emptyList())
     }

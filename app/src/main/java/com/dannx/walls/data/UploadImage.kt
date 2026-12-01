@@ -170,6 +170,17 @@ private fun sampleFor(scale: Float): Int {
 }
 
 private fun readBounds(context: Context, uri: Uri): Pair<Int, Int> {
+    runCatching {
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        var width = 0
+        var height = 0
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            width = info.size.width
+            height = info.size.height
+            decoder.setTargetSize(1, 1)
+        }
+        if (width > 0 && height > 0) return width to height
+    }
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     runCatching {
         context.contentResolver.openInputStream(uri)?.use { stream ->
