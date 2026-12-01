@@ -102,7 +102,7 @@ internal enum class StudioSection(
     FEATURED(R.string.studio_featured_order, Icons.Rounded.Star),
 }
 
-private enum class StudioWallSort(@StringRes val labelRes: Int) {
+internal enum class StudioWallSort(@StringRes val labelRes: Int) {
     RECENT(R.string.studio_sort_recent),
     TITLE(R.string.studio_sort_title),
     CATEGORY(R.string.studio_sort_category),
