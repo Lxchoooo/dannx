@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -158,12 +157,6 @@ fun WallpaperCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val reduceMotion = LocalReduceMotion.current
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
-        animationSpec = Motion.press(reduceMotion),
-        label = "cardPress",
-    )
     // Un solo progreso anima el contorno de selección: ancho y color comparten
     // la misma curva, así se ahorra un `Animatable` por tarjeta.
     val selectionProgress by animateFloatAsState(
@@ -207,9 +200,9 @@ fun WallpaperCard(
             }
         }
     }
-    // Una sola capa por tarjeta: escala y recorte en el mismo `graphicsLayer`.
-    // Antes eran dos (escala + clip) por cada tarjeta visible, y en una grilla
-    // que se desplaza eso se paga en cada frame de dibujo.
+    // Sin `graphicsLayer` de recorte: cada capa con máscara redondeada crea un
+    // RenderNode por tarjeta visible y compite con el scroll. Queda sin escala
+    // al presionar y con esquinas cuadradas durante esta prueba de rendimiento.
     val cardShape = MaterialTheme.shapes.extraLarge
     // El feed no usa pulsación larga: `combinedClickable` monta un detector
     // extra por tarjeta. Cuando no hay `onLongClick`, `clickable` alcanza.
@@ -230,18 +223,10 @@ fun WallpaperCard(
     }
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-                shape = cardShape
-                clip = true
-            }
-            .then(
-                Modifier.border(
-                    width = borderWidth,
-                    color = borderColor,
-                    shape = cardShape,
-                ),
+            .border(
+                width = borderWidth,
+                color = borderColor,
+                shape = cardShape,
             )
             // Una sola frase para TalkBack en cada tarjeta, en vez de leer
             // piezas sueltas.
@@ -324,39 +309,16 @@ fun WallpaperCard(
     }
 }
 
-/** Holgura de la foto del hero para que su desplazamiento no descubra el fondo. */
-private const val HeroParallaxScale = 1.18f
-
-/**
- * Desplazamiento máximo de la foto del hero, como fracción de su ancho. Al
- * ser proporcional, deja siempre el mismo margen con la holgura de arriba
- * sea cual sea el ancho de la tarjeta.
- */
-private const val HeroParallaxShift = 0.06f
-
 @Composable
 fun FeaturedCard(
     wallpaper: Wallpaper,
     isFavorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
-    /**
-     * Qué tan lejos está esta página del centro del carrusel: 0 en reposo y
-     * ±1 al llegar al borde. Se pasa como función para leer los states en la
-     * fase de dibujo: mover el carrusel no recomponde toda la tarjeta.
-     */
-    pageOffset: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     heroHeight: Dp = HeroHeight,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val reduceMotion = LocalReduceMotion.current
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed && !reduceMotion) 0.975f else 1f,
-        animationSpec = Motion.press(reduceMotion),
-        label = "featuredPress",
-    )
     val description = stringResource(
         R.string.wallpaper_featured_description,
         wallpaper.title,
@@ -366,12 +328,6 @@ fun FeaturedCard(
     val cardShape = MaterialTheme.shapes.extraLarge
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-                shape = cardShape
-                clip = true
-            }
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
@@ -385,26 +341,9 @@ fun FeaturedCard(
                 onClick()
             },
     ) {
-        // Parallax: la foto se retrasa respecto al desplazamiento del
-        // carrusel y queda detrás de las capas superpuestas, así la tarjeta
-        // se siente con profundidad en vez de plana. La holgura de escala es
-        // la que evita que el desplazamiento descubra el fondo. Con
-        // "reducir movimiento" la foto se queda quieta.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = if (reduceMotion) {
-                        0f
-                    } else {
-                        -pageOffset() * size.width * HeroParallaxShift
-                    }
-                    scaleX = HeroParallaxScale
-                    scaleY = HeroParallaxScale
-                },
-        ) {
-            WallpaperImage(wallpaper, isHero = true, heroHeight = heroHeight)
-        }
+        // Sin capa de parallax: en el carrusel cada página dibujaba su foto en
+        // un RenderNode ampliado. Se deja plana para medir el scroll.
+        WallpaperImage(wallpaper, isHero = true, heroHeight = heroHeight)
         val scrim = remember {
             Brush.verticalGradient(
                 colors = listOf(
