@@ -38,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -149,6 +148,13 @@ fun WallpaperCard(
     highlightQuery: String? = null,
     /** Tamaño reducido para filas horizontales, como la de relacionados. */
     compact: Boolean = false,
+    /**
+     * Si la foto puede viajar al detalle. Se apaga mientras la grilla se
+     * desplaza: el seguimiento de la transición compartida actualiza límites
+     * en cada frame y compite con el scroll. Al detenerse vuelve a activarse,
+     * así el toque en reposo sigue abriendo el detalle con la animación.
+     */
+    shareImage: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val reduceMotion = LocalReduceMotion.current
@@ -203,19 +209,40 @@ fun WallpaperCard(
             }
         }
     }
+    // Una sola capa por tarjeta: escala y recorte en el mismo `graphicsLayer`.
+    // Antes eran dos (escala + clip) por cada tarjeta visible, y en una grilla
+    // que se desplaza eso se paga en cada frame de dibujo.
+    val cardShape = MaterialTheme.shapes.extraLarge
+    // El feed no usa pulsación larga: `combinedClickable` monta un detector
+    // extra por tarjeta. Cuando no hay `onLongClick`, `clickable` alcanza.
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = longClickLabel,
+        )
+    } else {
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+        )
+    }
     Box(
         modifier = modifier
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
+                shape = cardShape
+                clip = true
             }
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
             .then(
                 Modifier.border(
                     width = borderWidth,
                     color = borderColor,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = cardShape,
                 ),
             )
             // Una sola frase para TalkBack en cada tarjeta, en vez de leer
@@ -226,15 +253,13 @@ fun WallpaperCard(
                 this.selected = selected
             }
             .testTag("wallpaper-${wallpaper.id}")
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onLongClickLabel = longClickLabel,
-            ),
+            .then(clickModifier),
     ) {
-        WallpaperImage(wallpaper, isHero = false, share = !compact)
+        WallpaperImage(
+            wallpaper,
+            isHero = false,
+            share = shareImage && !compact,
+        )
         val scrim = remember {
             Brush.verticalGradient(
                 colors = listOf(
@@ -340,18 +365,19 @@ fun FeaturedCard(
         wallpaper.category,
         wallpaper.author,
     )
+    val cardShape = MaterialTheme.shapes.extraLarge
     Box(
         modifier = modifier
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
+                shape = cardShape
+                clip = true
             }
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = cardShape,
             )
             .semantics(mergeDescendants = true) {
                 contentDescription = description

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CollectionsBookmark
@@ -105,6 +106,7 @@ fun CollectionDetailScreen(
         WindowWidthSizeClass.Medium -> 3
         else -> 4
     }
+    val gridState = rememberLazyGridState()
 
     PullRefreshBox(
         isRefreshing = state.detailCollectionRefreshing,
@@ -114,6 +116,7 @@ fun CollectionDetailScreen(
             .statusBarsPadding(),
     ) {
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(gridColumns),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
@@ -299,6 +302,7 @@ fun CollectionDetailScreen(
                                 },
                                 selected = isSelected,
                                 showFavorite = !selectionMode,
+                                shareImage = !gridState.isScrollInProgress,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(9f / 16f),

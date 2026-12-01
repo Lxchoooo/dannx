@@ -385,6 +385,7 @@ fun FavoritesScreen(
                             },
                             selected = isSelected,
                             showFavorite = !selectionMode,
+                            shareImage = !gridState.isScrollInProgress,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(9f / 16f),

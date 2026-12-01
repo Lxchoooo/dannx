@@ -938,6 +938,11 @@ fun HomeScreen(
                             onClick = { onOpenWallpaper(wallpaper) },
                             onToggleFavorite = { onToggleFavorite(wallpaper.id) },
                             highlightQuery = state.query.takeIf { it.isNotBlank() },
+                            // Mientras la grilla se mueve no se registra la
+                            // transición compartida: su seguimiento de límites
+                            // compite con el scroll. En reposo se reactiva y el
+                            // toque sigue abriendo el detalle con la animación.
+                            shareImage = !gridState.isScrollInProgress,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(9f / 16f),
