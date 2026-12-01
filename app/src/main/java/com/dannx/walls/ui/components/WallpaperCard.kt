@@ -1,8 +1,6 @@
 package com.dannx.walls.ui.components
 
 import android.content.Context
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -41,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -63,6 +62,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp as lerpDp
 import coil.request.ImageRequest
 import com.dannx.walls.R
 import com.dannx.walls.data.Wallpaper
@@ -164,20 +164,18 @@ fun WallpaperCard(
         animationSpec = Motion.press(reduceMotion),
         label = "cardPress",
     )
-    // El contorno de selección crece y se tiñe en vez de saltar.
-    val borderWidth by animateDpAsState(
-        targetValue = if (selected) 3.dp else 1.dp,
+    // Un solo progreso anima el contorno de selección: ancho y color comparten
+    // la misma curva, así se ahorra un `Animatable` por tarjeta.
+    val selectionProgress by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
-        label = "cardBorderWidth",
+        label = "cardSelection",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-        },
-        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
-        label = "cardBorderColor",
+    val borderWidth = lerpDp(1.dp, 3.dp, selectionProgress)
+    val borderColor = lerpColor(
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+        MaterialTheme.colorScheme.primary,
+        selectionProgress,
     )
     val description = stringResource(
         R.string.wallpaper_card_description,
