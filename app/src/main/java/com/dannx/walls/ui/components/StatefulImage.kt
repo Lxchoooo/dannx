@@ -12,6 +12,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,32 +77,47 @@ fun StatefulImage(
             contentScale = contentScale,
             modifier = Modifier.fillMaxSize(),
         )
-        when (painter.state) {
-            is AsyncImagePainter.State.Loading -> if (animateLoading) {
-                Box(
+        if (animateLoading) {
+            // Solo una imagen grande (el hero): sí conviene ver el giro y el
+            // error mientras carga en primer plano.
+            when (painter.state) {
+                is AsyncImagePainter.State.Loading -> Box(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
                     LoadingIndicator(Modifier.size(25.dp))
                 }
-            }
 
-            is AsyncImagePainter.State.Error -> Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Image,
-                    contentDescription = stringResource(
-                        R.string.image_load_error_description,
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                is AsyncImagePainter.State.Error -> ImageError()
+                else -> Unit
             }
-
-            else -> Unit
+        } else {
+            // En la grilla no hace falta recomponer la tarjeta cuando la
+            // miniatura pasa de "cargando" a "lista": `Image` ya se redibuja
+            // sola. Con `derivedStateOf` la composición solo se invalida si
+            // aparece un error.
+            val failed by remember(painter) {
+                derivedStateOf { painter.state is AsyncImagePainter.State.Error }
+            }
+            if (failed) ImageError()
         }
+    }
+}
+
+@Composable
+private fun ImageError() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Image,
+            contentDescription = stringResource(
+                R.string.image_load_error_description,
+            ),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
