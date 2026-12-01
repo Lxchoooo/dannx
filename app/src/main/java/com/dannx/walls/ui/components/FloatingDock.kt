@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -92,11 +93,20 @@ fun FloatingDock(
     // Pestaña que el dedo lleva tomada mientras arrastra; se pinta pulsada.
     var dragRoute by remember { mutableStateOf<String?>(null) }
     Surface(
-        modifier = modifier,
+        // Sombra tintada con el color primario en vez de gris: el mismo recurso
+        // de las superficies flotantes de la referencia, adaptado al color
+        // dinámico. En versiones sin sombras de color cae a la neutral.
+        modifier = modifier.shadow(
+            elevation = 16.dp,
+            shape = CircleShape,
+            clip = false,
+            ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+        ),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 10.dp,
+        shadowElevation = 0.dp,
         border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),

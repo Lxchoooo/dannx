@@ -27,6 +27,9 @@ the repository history.
   type scale and expressive pills.
 - Settings icons and the empty/error states now sit inside Material 3 Expressive
   scalloped badges instead of flat rounded squares.
+- The floating dock casts a soft shadow tinted with the primary colour instead of
+  a neutral grey one, so it follows dynamic colour and reads as a floating
+  surface rather than a hard edge.
 - “Surprise me” is a tonal pill, visually separate from the category filters it
   shares a row with.
 
