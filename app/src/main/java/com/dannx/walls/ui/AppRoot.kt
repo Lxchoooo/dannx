@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1036,6 +1037,12 @@ private fun TopLevelScaffold(
             )
         }
     }
+    // La capa de entrada solo hace falta mientras dura la animación. En
+    // reposo, dejar el feed entero dentro de un `graphicsLayer` de pantalla
+    // completa suma un RenderNode que se actualiza en cada frame de scroll.
+    // `derivedStateOf` cambia una sola vez al empezar y otra al terminar, así
+    // que la animación sigue leyendo el valor en la fase de dibujo.
+    val entering by remember { derivedStateOf { appear.value < 1f } }
     // El espacio de la píldora no se reserva con un bottomBar: eso dejaba una
     // franja pintada abajo que tapaba el contenido. Cada pestaña suma este
     // valor al final de su lista, así el último elemento queda por encima de la
@@ -1057,11 +1064,18 @@ private fun TopLevelScaffold(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            val remaining = 1f - appear.value
-                            translationX = enterFrom * size.width * 0.08f * remaining
-                            alpha = 0.82f + 0.18f * appear.value
-                        },
+                        .then(
+                            if (entering) {
+                                Modifier.graphicsLayer {
+                                    val remaining = 1f - appear.value
+                                    translationX =
+                                        enterFrom * size.width * 0.08f * remaining
+                                    alpha = 0.82f + 0.18f * appear.value
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
                 ) {
                     content()
                 }

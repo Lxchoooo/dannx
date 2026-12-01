@@ -103,5 +103,10 @@ fun Modifier.backdropGlass(
     val effect = remember(steppedRadius) {
         if (steppedRadius > 0.5f) BlurEffect(steppedRadius, steppedRadius) else null
     }
+    // Sin hojas abiertas no hace falta la capa: el NavHost entero (con el feed
+    // adentro) se dibujaría en un RenderNode de pantalla completa sin efecto.
+    // Se mantiene mientras el radio animado no llega a cero para no cortar el
+    // difuminado al cerrar.
+    if (effect == null) return this
     return graphicsLayer { renderEffect = effect }
 }
