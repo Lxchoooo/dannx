@@ -35,9 +35,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -96,6 +101,28 @@ internal fun screenImageSize(height: androidx.compose.ui.unit.Dp): IntSize {
     val widthPx = LocalWindowInfo.current.containerSize.width
     val heightPx = with(LocalDensity.current) { height.toPx() }
     return IntSize(widthPx, heightPx.toInt())
+}
+
+/**
+ * Recorta la tarjeta en la fase de dibujo, sin crear un `RenderNode` con
+ * máscara por cada una (eso era lo que frenaba el scroll). La forma se
+ * transforma en un `Path` una sola vez por frame y se usa como clip al dibujar.
+ */
+private fun Modifier.cardClip(shape: Shape): Modifier = drawWithContent {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val path = when (outline) {
+        is Outline.Rectangle -> null
+        is Outline.Rounded -> Path().apply {
+            val r = outline.roundRect
+            addRoundRect(r.left, r.top, r.right, r.bottom, r.cornerRadius.x, r.cornerRadius.y)
+        }
+        is Outline.Generic -> outline.path
+    }
+    if (path == null) {
+        drawContent()
+    } else {
+        clipPath(path) { drawContent() }
+    }
 }
 
 /**
@@ -200,9 +227,8 @@ fun WallpaperCard(
             }
         }
     }
-    // Sin `graphicsLayer` de recorte: cada capa con máscara redondeada crea un
-    // RenderNode por tarjeta visible y compite con el scroll. Queda sin escala
-    // al presionar y con esquinas cuadradas durante esta prueba de rendimiento.
+    // El recorte va en el dibujo, no en un `graphicsLayer`: mantiene las
+    // esquinas redondeadas sin crear un RenderNode por tarjeta visible.
     val cardShape = MaterialTheme.shapes.extraLarge
     // El feed no usa pulsación larga: `combinedClickable` monta un detector
     // extra por tarjeta. Cuando no hay `onLongClick`, `clickable` alcanza.
@@ -223,6 +249,7 @@ fun WallpaperCard(
     }
     Box(
         modifier = modifier
+            .cardClip(cardShape)
             .border(
                 width = borderWidth,
                 color = borderColor,
@@ -328,6 +355,7 @@ fun FeaturedCard(
     val cardShape = MaterialTheme.shapes.extraLarge
     Box(
         modifier = modifier
+            .cardClip(cardShape)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
