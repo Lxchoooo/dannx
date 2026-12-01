@@ -43,14 +43,19 @@ def version_key(path: Path) -> tuple[int, int, int]:
 def changelog_notes(version: str) -> str:
     if not CHANGELOG.exists():
         return ""
-    targets = ["## unreleased", "## unrelease", "## sin publicar"]
+    # La sección de la versión pedida manda sobre la genérica: se busca por
+    # prioridad y no por el orden en que aparecen los encabezados.
+    targets = ["## unreleased", "## sin publicar"]
     if version:
         targets.insert(0, f"## v{version.lstrip('v')}".lower())
     lines = CHANGELOG.read_text(encoding="utf-8").splitlines()
     start = None
-    for index, line in enumerate(lines):
-        if line.strip().lower() in targets:
-            start = index + 1
+    for target in targets:
+        for index, line in enumerate(lines):
+            if line.strip().lower() == target:
+                start = index + 1
+                break
+        if start is not None:
             break
     if start is None:
         return ""

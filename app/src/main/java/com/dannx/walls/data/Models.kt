@@ -264,7 +264,13 @@ fun filterWallpapers(
     tags: List<String> = emptyList(),
 ): List<Wallpaper> {
     val term = normalizeSearch(query)
-    val wantedTags = tags.filter { it.isNotBlank() }
+    // Las chips guardan el valor completo de la etiqueta (que en datos viejos
+    // puede juntar varios hashtags). Se compara por su etiqueta principal,
+    // igual que se muestra en Inicio, para que ese filtro siga encontrando el
+    // fondo en vez de descartarlo.
+    val wantedTags = tags
+        .mapNotNull { primaryTag(listOf(it)) }
+        .filter { it.isNotBlank() }
     return items.filter { wallpaper ->
         val matchesCategory = when (category) {
             null, CategoryAll, "Todos" -> true

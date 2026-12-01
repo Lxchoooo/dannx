@@ -95,4 +95,24 @@ class FilterWallpapersTest {
 
         assertEquals(listOf(items[3]), filtered)
     }
+
+    @Test
+    fun `a composite tag selected as one value matches its label`() {
+        val wallpaper = Wallpaper(
+            "5",
+            "Cleopatra",
+            "Abstracto",
+            "https://example.com/5.jpg",
+            tags = listOf("#Cleopatra #queen #4k"),
+        )
+
+        val filtered = filterWallpapers(
+            items = listOf(wallpaper),
+            query = "",
+            category = null,
+            tags = listOf("#Cleopatra #queen #4k"),
+        )
+
+        assertEquals(listOf(wallpaper), filtered)
+    }
 }
