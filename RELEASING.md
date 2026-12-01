@@ -15,6 +15,10 @@ Actions; nothing has to be built on the phone.
 a fallback otherwise. Set the fallback to the version being prepared, so builds
 from `main` report the same number as the release.
 
+`VERSION_CODE` comes from the GitHub Actions run number. The build fails if a
+release-like build sets `VERSION_NAME` without `VERSION_CODE`, so a local build
+that wants a release version must set both.
+
 ## 3. Validate on `main`
 
 Push the changes and wait for the Android CI run to go green (lint, unit tests,
