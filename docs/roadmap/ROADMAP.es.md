@@ -13,6 +13,14 @@ están probados y cuando hay tiempo para mantenerlos.
 - **Planeado**: aceptado, pero sin empezar.
 - **Explorando**: necesita una decisión de diseño primero.
 
+## 1.9.0
+
+- [x] **Cartel de actualización al abrir**, con Descargar, Más tarde y un
+      acceso a Ajustes, además de un interruptor para desactivarlo.
+- [x] Correcciones de caché offline para fondos archivados y de paginación al
+      arrancar con contenido guardado.
+- [x] Tag y publicación de `v1.9.0`.
+
 ## 1.8.0
 
 - [x] **Vista previa de pantalla de bloqueo** en el detalle, con la hora, la
@@ -23,7 +31,7 @@ están probados y cuando hay tiempo para mantenerlos.
       primera medición de referencia.
 - [x] Correcciones de paginación del feed, del User-Agent de descargas y del
       bucket de Storage en las migraciones.
-- [ ] Tag y publicación de `v1.8.0`.
+- [x] Tag y publicación de `v1.8.0`.
 
 ## 1.7.0
 
@@ -99,8 +107,7 @@ están probados y cuando hay tiempo para mantenerlos.
 - [x] Tests de RLS que demuestren que un usuario anónimo no puede escribir.
 - [x] Políticas de Storage y limpieza de imágenes huérfanas de la papelera.
 - [x] Rate limiting: sin limitador de escrituras (solo el admin puede
-      escribir) y con `statement_timeout` + medición `pg_stat_statements`
-      ([diseño y decisión](../designs/rate-limiting.md)).
+      escribir) y con `statement_timeout` + medición `pg_stat_statements`.
 - [x] Guía de configuración del backend actualizada
       ([`docs/backend/README.md`](../backend/README.md)).
 - [x] Secret scanning, push protection y reporte privado de vulnerabilidades

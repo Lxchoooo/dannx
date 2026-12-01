@@ -13,6 +13,14 @@ maintain them.
 - **Planned**: accepted, but not started.
 - **Exploring**: needs a design decision first.
 
+## 1.9.0
+
+- [x] **Update banner on launch**, with Download, Later and a shortcut to
+      Settings, plus a setting to turn it off.
+- [x] Offline cache fixes for archived wallpapers and pagination after a
+      cached start.
+- [x] Tag and publish `v1.9.0`.
+
 ## 1.8.0
 
 - [x] **Lock screen preview** on the detail screen, with the time, the date and
@@ -23,7 +31,7 @@ maintain them.
       first reference measurement.
 - [x] Fixes for feed pagination, the download User-Agent and the Storage bucket
       in the migrations.
-- [ ] Tag and publish `v1.8.0`.
+- [x] Tag and publish `v1.8.0`.
 
 ## 1.7.0
 
@@ -98,8 +106,7 @@ maintain them.
 - [x] RLS tests that prove anonymous users cannot write.
 - [x] Storage policies and cleanup of orphaned images from the trash.
 - [x] Rate limiting: no write limiter (only the admin can write) and
-      `statement_timeout` plus `pg_stat_statements` measurement
-      ([design and decision](../designs/rate-limiting.md)).
+      `statement_timeout` plus `pg_stat_statements` measurement.
 - [x] Backend setup guide updated
       ([`docs/backend/README.md`](../backend/README.md)).
 - [x] Secret scanning, push protection and private vulnerability reporting

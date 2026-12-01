@@ -6,7 +6,7 @@
 --
 -- Es idempotente: la extensión se crea con `if not exists` y los límites de
 -- rol se reafirman en cada corrida. Los valores salen del diseño de
--- rate-limiting (docs/designs/rate-limiting.md) y se ajustan con lo que mida
+-- rate-limiting y se ajustan con lo que mida
 -- pg_stat_statements, que también se habilita acá.
 
 create extension if not exists pg_stat_statements;
