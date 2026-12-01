@@ -6,6 +6,14 @@ the repository history.
 
 ## Unreleased
 
+### Feed
+
+- The featured carousel moves the photo with a soft parallax again and cards
+  respond when pressed. Both effects are drawn in the same pass, so idle cards
+  no longer keep a graphics layer and scrolling does not recompose them.
+- The rounded card clip is cached per size instead of rebuilding its path on
+  every frame.
+
 ### Fixes
 
 - Offline cache no longer keeps archived or deleted wallpapers, and archiving

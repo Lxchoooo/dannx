@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,6 +44,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -105,13 +109,47 @@ internal fun screenImageSize(height: androidx.compose.ui.unit.Dp): IntSize {
 
 /**
  * Recorta la tarjeta en la fase de dibujo, sin crear un `RenderNode` con
- * máscara por cada una (eso era lo que frenaba el scroll). La forma se
- * transforma en un `Path` una sola vez por frame y se usa como clip al dibujar.
+ * máscara por cada una (eso era lo que frenaba el scroll). El `Path` se
+ * calcula una vez por tamaño y forma, no en cada frame.
  */
-private fun Modifier.cardClip(shape: Shape): Modifier = drawWithContent {
-    val outline = shape.createOutline(size, layoutDirection, this)
-    clipPath(Path().apply { addOutline(outline) }) {
-        this@drawWithContent.drawContent()
+private fun Modifier.cardClip(shape: Shape): Modifier = drawWithCache {
+    val clip = Path().apply {
+        addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
+    }
+    onDrawWithContent {
+        clipPath(clip) {
+            this@onDrawWithContent.drawContent()
+        }
+    }
+}
+
+/**
+ * Encoge la tarjeta mientras se la presiona. La escala se lee en la fase de
+ * dibujo: no recompone la grilla cuando el dedo baja o sube y, al no usar
+ * `graphicsLayer`, las tarjetas quietas tampoco dejan una capa por tarjeta.
+ */
+private fun Modifier.cardPress(pressedScale: () -> Float): Modifier = drawWithContent {
+    val value = pressedScale()
+    if (value == 1f) {
+        drawContent()
+    } else {
+        scale(value, value) {
+            this@drawWithContent.drawContent()
+        }
+    }
+}
+
+/**
+ * Mueve la foto del hero detrás de su contenido mientras se desliza el
+ * carrusel. También se resuelve en la fase de dibujo: una página en reposo no
+ * deja una capa extra y el desplazamiento no recompone la tarjeta.
+ */
+private fun Modifier.heroParallax(offset: () -> Float): Modifier = drawWithContent {
+    val shift = -offset() * size.width * HeroParallaxShift
+    translate(left = shift) {
+        scale(HeroParallaxScale, HeroParallaxScale) {
+            this@drawWithContent.drawContent()
+        }
     }
 }
 
@@ -174,6 +212,12 @@ fun WallpaperCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val reduceMotion = LocalReduceMotion.current
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
+        animationSpec = Motion.press(reduceMotion),
+        label = "cardPress",
+    )
     // Un solo progreso anima el contorno de selección: ancho y color comparten
     // la misma curva, así se ahorra un `Animatable` por tarjeta.
     val selectionProgress by animateFloatAsState(
@@ -217,8 +261,9 @@ fun WallpaperCard(
             }
         }
     }
-    // El recorte va en el dibujo, no en un `graphicsLayer`: mantiene las
-    // esquinas redondeadas sin crear un RenderNode por tarjeta visible.
+    // El recorte y la escala van en el dibujo, no en un `graphicsLayer`:
+    // mantienen las esquinas redondeadas y la respuesta al tacto sin crear un
+    // RenderNode por tarjeta visible.
     val cardShape = MaterialTheme.shapes.extraLarge
     // El feed no usa pulsación larga: `combinedClickable` monta un detector
     // extra por tarjeta. Cuando no hay `onLongClick`, `clickable` alcanza.
@@ -239,6 +284,7 @@ fun WallpaperCard(
     }
     Box(
         modifier = modifier
+            .cardPress { pressScale }
             .cardClip(cardShape)
             .border(
                 width = borderWidth,
@@ -332,10 +378,23 @@ fun FeaturedCard(
     isFavorite: Boolean,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    /**
+     * Qué tan lejos está esta página del centro del carrusel: 0 en reposo y
+     * ±1 al llegar al borde. Se pasa como función para leer el estado en la
+     * fase de dibujo: mover el carrusel no recompone toda la tarjeta.
+     */
+    pageOffset: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     heroHeight: Dp = HeroHeight,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val reduceMotion = LocalReduceMotion.current
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.975f else 1f,
+        animationSpec = Motion.press(reduceMotion),
+        label = "featuredPress",
+    )
     val description = stringResource(
         R.string.wallpaper_featured_description,
         wallpaper.title,
@@ -345,6 +404,7 @@ fun FeaturedCard(
     val cardShape = MaterialTheme.shapes.extraLarge
     Box(
         modifier = modifier
+            .cardPress { pressScale }
             .cardClip(cardShape)
             .border(
                 width = 1.dp,
@@ -359,9 +419,16 @@ fun FeaturedCard(
                 onClick()
             },
     ) {
-        // Sin capa de parallax: en el carrusel cada página dibujaba su foto en
-        // un RenderNode ampliado. Se deja plana para medir el scroll.
-        WallpaperImage(wallpaper, isHero = true, heroHeight = heroHeight)
+        // Parallax: la foto se retrasa respecto al desplazamiento del carrusel
+        // y queda detrás de las capas superpuestas. La transformación se
+        // dibuja en la misma pasada, sin un RenderNode por página.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (reduceMotion) Modifier else Modifier.heroParallax(pageOffset)),
+        ) {
+            WallpaperImage(wallpaper, isHero = true, heroHeight = heroHeight)
+        }
         val scrim = remember {
             Brush.verticalGradient(
                 colors = listOf(
