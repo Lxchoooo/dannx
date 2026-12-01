@@ -21,17 +21,6 @@ DannX es una app de fondos de pantalla para Android con un feed curado,
 favoritos, colecciones y un editor integrado. Incluye un feed de ejemplo, así
 que podés probarla apenas la instalás.
 
-## 🎬 Demo
-
-<!-- Reemplazar con el GIF real -->
-<p align="center">
-  <img src="docs/screenshots/demo-placeholder.svg" alt="Demo de DannX" width="720">
-</p>
-
-El GIF de demo y las capturas todavía están pendientes. Mientras no existan, el
-README muestra un placeholder en vez de enlaces rotos; la tabla de capturas vive
-en [`docs/screenshots/`](docs/screenshots/).
-
 ## ✨ Características
 
 ### 🎨 Experiencia de usuario

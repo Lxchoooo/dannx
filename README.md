@@ -21,17 +21,6 @@ DannX is a wallpaper app for Android with a curated feed, favourites, collection
 and a built-in editor. It ships with a demo feed, so you can try it right after
 installing.
 
-## 🎬 Demo
-
-<!-- Reemplazar con el GIF real -->
-<p align="center">
-  <img src="docs/screenshots/demo-placeholder.svg" alt="DannX demo placeholder" width="720">
-</p>
-
-A short demo GIF and the screenshots are still pending. Until they exist, the
-README shows a placeholder instead of broken links; the table of shots lives in
-[`docs/screenshots/`](docs/screenshots/).
-
 ## ✨ Features
 
 ### 🎨 User experience
