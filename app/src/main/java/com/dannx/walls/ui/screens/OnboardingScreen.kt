@@ -486,6 +486,7 @@ private fun PageBadge(icon: ImageVector?, accent: Color, liteMode: Boolean) {
         )
     }
 
+    val badgeShape = scallopedBadgeShape()
     Box(
         modifier = Modifier
             .size(112.dp)
@@ -496,11 +497,11 @@ private fun PageBadge(icon: ImageVector?, accent: Color, liteMode: Boolean) {
             }
             .shadow(
                 elevation = 18.dp,
-                shape = RoundedCornerShape(42.dp),
+                shape = badgeShape,
                 ambientColor = accent.copy(alpha = 0.5f),
                 spotColor = accent.copy(alpha = 0.7f),
             )
-            .clip(RoundedCornerShape(42.dp))
+            .clip(badgeShape)
             .background(
                 Brush.linearGradient(
                     listOf(
@@ -518,7 +519,7 @@ private fun PageBadge(icon: ImageVector?, accent: Color, liteMode: Boolean) {
                         accent.copy(alpha = 0.22f),
                     ),
                 ),
-                shape = RoundedCornerShape(42.dp),
+                shape = badgeShape,
             ),
         contentAlignment = Alignment.Center,
     ) {

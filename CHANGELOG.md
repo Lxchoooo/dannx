@@ -25,8 +25,8 @@ the repository history.
   already was, so the same word no longer appears twice.
 - Section titles, counts and the wallpaper-of-the-day badge use the emphasized
   type scale and expressive pills.
-- Settings icons and the empty/error states now sit inside Material 3 Expressive
-  scalloped badges instead of flat rounded squares.
+- Settings icons, the empty/error states and the onboarding page badge now sit
+  inside Material 3 Expressive scalloped badges instead of flat rounded boxes.
 - The floating dock casts a soft shadow tinted with the primary colour instead of
   a neutral grey one, so it follows dynamic colour and reads as a floating
   surface rather than a hard edge.
