@@ -165,11 +165,10 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         EmptyStateStage(index = 0) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(42.dp),
-                tint = MaterialTheme.colorScheme.primary,
+            ExpressiveIconBadge(
+                icon = icon,
+                size = 64.dp,
+                iconSize = 30.dp,
             )
         }
         EmptyStateStage(index = 1) {
@@ -177,7 +176,7 @@ fun EmptyState(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -261,11 +260,12 @@ fun ErrorState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         EmptyStateStage(index = 0) {
-            Icon(
-                imageVector = Icons.Rounded.CloudOff,
-                contentDescription = null,
-                modifier = Modifier.size(42.dp),
-                tint = MaterialTheme.colorScheme.error,
+            ExpressiveIconBadge(
+                icon = Icons.Rounded.CloudOff,
+                size = 64.dp,
+                iconSize = 30.dp,
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
             )
         }
         EmptyStateStage(index = 1) {
@@ -273,7 +273,7 @@ fun ErrorState(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.state_error_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() },
                 )

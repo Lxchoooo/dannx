@@ -128,6 +128,7 @@ fun SettingsScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.settings_title),
+                        style = MaterialTheme.typography.titleLargeEmphasized,
                         modifier = Modifier.semantics { heading() },
                     )
                 },

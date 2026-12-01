@@ -56,7 +56,7 @@ import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
@@ -733,8 +733,13 @@ fun HomeScreen(
                 ) {
                     if (filtered.isNotEmpty()) {
                         item(key = "random-wallpaper") {
-                            AssistChip(
+                            // Acción, no filtro: va como píldora tonal para que
+                            // se distinga de los chips de categoría que la siguen.
+                            FilledTonalButton(
                                 onClick = {
+                                    haptics.performHapticFeedback(
+                                        HapticFeedbackType.TextHandleMove,
+                                    )
                                     val candidates = filtered
                                         .filterNot { it.id == lastRandomId }
                                         .ifEmpty { filtered }
@@ -742,18 +747,29 @@ fun HomeScreen(
                                     lastRandomId = picked.id
                                     onRandomWallpaper(picked)
                                 },
-                                label = { Text(stringResource(R.string.action_random_wallpaper)) },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Rounded.Casino,
-                                        contentDescription = null,
-                                        modifier = Modifier.graphicsLayer {
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(
+                                    horizontal = 16.dp,
+                                    vertical = 8.dp,
+                                ),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Casino,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer {
                                             rotationZ = surpriseWiggle?.value ?: 0f
                                         },
-                                    )
-                                },
-                                shape = CircleShape,
-                            )
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.action_random_wallpaper,
+                                    ),
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
+                                )
+                            }
                         }
                     }
                     items(
@@ -1358,7 +1374,7 @@ private fun HomeOrderButton(
 
 private fun HomeOrder.icon(): ImageVector = when (this) {
     HomeOrder.RECENT -> Icons.Rounded.Schedule
-    HomeOrder.FEATURED -> Icons.Rounded.Star
+    HomeOrder.TITLE -> Icons.Rounded.SortByAlpha
     HomeOrder.RANDOM -> Icons.Rounded.Shuffle
 }
 

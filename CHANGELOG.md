@@ -19,11 +19,16 @@ the repository history.
 - A “New” row above the grid previews the latest wallpapers with the thumbnails
   that are already precached, skipping the ones shown in the hero and the
   wallpaper of the day.
-- The explore grid can be ordered by newest, featured-first or shuffled from a
-  menu in the section header. The shuffle is stable, so loading another page
-  does not rearrange what is already on screen.
+- The explore grid can be ordered by newest, name or shuffled from a menu in the
+  section header. The shuffle is stable, so loading another page does not
+  rearrange what is already on screen. “Featured” stays as the category chip it
+  already was, so the same word no longer appears twice.
 - Section titles, counts and the wallpaper-of-the-day badge use the emphasized
   type scale and expressive pills.
+- Settings icons and the empty/error states now sit inside Material 3 Expressive
+  scalloped badges instead of flat rounded squares.
+- “Surprise me” is a tonal pill, visually separate from the category filters it
+  shares a row with.
 
 ### Fixes
 

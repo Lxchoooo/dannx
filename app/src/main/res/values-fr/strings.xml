@@ -131,7 +131,6 @@
     <string name="home_section_results">Résultats</string>
     <string name="home_section_new">Nouveautés</string>
     <string name="home_order_recent">Récents</string>
-    <string name="home_order_featured">À la une</string>
     <string name="home_order_random">Aléatoire</string>
     <string name="home_order_selected">Sélectionné</string>
     <string name="home_hero_page">Page %1$d sur %2$d</string>

@@ -3,14 +3,19 @@ package com.dannx.walls.ui.components
 import androidx.annotation.StringRes
 import com.dannx.walls.R
 import com.dannx.walls.data.Wallpaper
+import java.util.Locale
 
 /**
  * Orden de la grilla del inicio. No cambia lo que se pide al servidor: trabaja
  * sobre los fondos que ya están cargados para que el orden se sienta inmediato.
+ *
+ * “Destacados” no aparece acá a propósito: ya vive como chip de filtro en la
+ * fila de categorías, así que repetirlo como orden confundía dos acciones
+ * distintas. En su lugar está el orden alfabético, que sí suma.
  */
 internal enum class HomeOrder(@StringRes val labelRes: Int) {
     RECENT(R.string.home_order_recent),
-    FEATURED(R.string.home_order_featured),
+    TITLE(R.string.favorites_sort_name),
     RANDOM(R.string.home_order_random),
 }
 
@@ -18,8 +23,7 @@ internal enum class HomeOrder(@StringRes val labelRes: Int) {
  * Acomoda la lista del feed sin pedir otra página.
  *
  * - [HomeOrder.RECENT] conserva el orden del servidor (`created_at.desc`).
- * - [HomeOrder.FEATURED] pone primero los destacados por su posición y deja el
- *   resto por fecha.
+ * - [HomeOrder.TITLE] ordena por título con las reglas del idioma del sistema.
  * - [HomeOrder.RANDOM] mezcla de forma estable con el id y una semilla. Al
  *   llegar una página nueva no se desordena lo que ya se estaba viendo: cada
  *   fondo cae siempre en el mismo lugar para esa semilla.
@@ -30,11 +34,7 @@ internal fun orderHomeWallpapers(
     seed: Int,
 ): List<Wallpaper> = when (order) {
     HomeOrder.RECENT -> items
-    HomeOrder.FEATURED -> items.sortedWith(
-        compareByDescending<Wallpaper> { it.featured }
-            .thenBy { it.featuredPosition }
-            .thenByDescending { it.createdAt },
-    )
+    HomeOrder.TITLE -> items.sortedBy { it.title.lowercase(Locale.ROOT) }
     HomeOrder.RANDOM -> items.sortedBy { item -> shuffleKey(item.id.hashCode(), seed) }
 }
 

@@ -67,6 +67,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = {
                     Text(
                         text = stringResource(R.string.about_title),
+                        style = MaterialTheme.typography.titleLargeEmphasized,
                         modifier = Modifier.semantics { heading() },
                     )
                 },
@@ -183,7 +184,7 @@ fun AboutScreen(onBack: () -> Unit) {
 private fun AboutSectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelLargeEmphasized,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
             .padding(top = 8.dp, start = 4.dp)
