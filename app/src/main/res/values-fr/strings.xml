@@ -308,7 +308,7 @@
     <string name="about_description">DannX est une application de fonds d\'écran écrite en Kotlin et Jetpack Compose. Explorez le flux, constituez des collections et appliquez ou téléchargez n\'importe quelle image en deux touches.</string>
     <string name="about_project">Projet</string>
     <string name="about_repository">Code sur GitHub</string>
-    <string name="about_releases">Releases</string>
+    <string name="about_releases">Versions</string>
     <string name="about_privacy">Politique de confidentialité</string>
     <string name="about_share">Partager DannX</string>
     <string name="about_share_text">DannX : des fonds d\'écran sans pubs ni pistage. %1$s</string>

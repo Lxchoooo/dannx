@@ -273,7 +273,7 @@
     <string name="settings_reset_body">O tema, as cores e o movimento voltam ao padrão do app. Seus favoritos e coleções não são afetados.</string>
     <string name="settings_sign_out">Sair da conta</string>
     <string name="settings_sign_out_title">Sair da conta?</string>
-    <string name="settings_sign_out_body">Você precisará desta conta de novo para publicar ou gerenciar seus wallpapers.</string>
+    <string name="settings_sign_out_body">Você precisará desta conta de novo para publicar ou gerenciar seus papéis de parede.</string>
     <string name="settings_about">Sobre</string>
     <string name="settings_privacy">Privacidade</string>
 
@@ -308,11 +308,11 @@
     <string name="about_description">DannX é um app de papéis de parede feito em Kotlin e Jetpack Compose. Explore o feed, monte coleções e aplique ou baixe qualquer imagem com dois toques.</string>
     <string name="about_project">Projeto</string>
     <string name="about_repository">Código no GitHub</string>
-    <string name="about_releases">Releases</string>
+    <string name="about_releases">Versões</string>
     <string name="about_privacy">Política de privacidade</string>
     <string name="about_share">Compartilhar o DannX</string>
     <string name="about_share_text">DannX: papéis de parede sem anúncios nem rastreamento. %1$s</string>
-    <string name="about_legal">Legal</string>
+    <string name="about_legal">Avisos legais</string>
     <string name="about_license">Licença MIT</string>
     <string name="about_license_hint">O código do DannX é distribuído sob a licença MIT.</string>
     <string name="about_licenses">Licenças de terceiros</string>
