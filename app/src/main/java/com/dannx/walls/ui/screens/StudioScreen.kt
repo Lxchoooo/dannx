@@ -7,20 +7,16 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Delete
@@ -28,17 +24,10 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LocalOffer
-import androidx.compose.material.icons.rounded.Logout
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,14 +35,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dannx.walls.R
 import com.dannx.walls.UiState
@@ -216,61 +203,12 @@ fun StudioScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     ) {
         item(key = "studio-header") {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_back), style = MaterialTheme.typography.labelLarge)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (session != null) {
-                        Text(
-                            text = session.email,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                        FilledTonalIconButton(onClick = onLoadStudio) {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                contentDescription = stringResource(R.string.studio_refresh),
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        FilledTonalIconButton(onClick = { confirmSignOut = true }) {
-                            Icon(
-                                Icons.Rounded.Logout,
-                                contentDescription = stringResource(R.string.settings_sign_out),
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.studio_title),
-                    style = MaterialTheme.typography.displayMediumEmphasized,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = if (session == null) {
-                        stringResource(R.string.studio_subtitle)
-                    } else {
-                        stringResource(R.string.studio_subtitle_admin)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(18.dp))
-            }
+            StudioHeader(
+                state = state,
+                onBack = onBack,
+                onRefresh = onLoadStudio,
+                onSignOutRequest = { confirmSignOut = true },
+            )
         }
 
         when {
@@ -283,65 +221,36 @@ fun StudioScreen(
             }
 
             else -> {
-                item(key = "studio-overview") {
-                    Column {
-                        StudioOverview(
-                            state = state,
-                            onOpenPublish = { sectionName = StudioSection.PUBLISH.name },
-                            onOpenArchived = {
-                                showArchivedWalls = true
-                                wallsQuery = ""
-                                wallsCategoryId = null
-                                wallsFeaturedOnly = false
-                                sectionName = StudioSection.WALLS.name
-                            },
-                            onOpenFeatured = {
-                                showArchivedWalls = false
-                                wallsQuery = ""
-                                wallsCategoryId = null
-                                wallsFeaturedOnly = true
-                                sectionName = StudioSection.WALLS.name
-                            },
-                            onOpenFeaturedOrder = {
-                                sectionName = StudioSection.FEATURED.name
-                            },
-                            onOpenTrash = {
-                                sectionName = StudioSection.TRASH.name
-                            },
-                        )
-                        Spacer(Modifier.height(14.dp))
-                    }
-                }
-                item(key = "studio-tabs") {
-                    Column {
-                        StudioTabs(
-                            selected = section,
-                            onSelect = { sectionName = it.name },
-                        )
-                        Spacer(Modifier.height(16.dp))
-                    }
-                }
+                studioOverviewItem(
+                    state = state,
+                    onOpenPublish = { sectionName = StudioSection.PUBLISH.name },
+                    onOpenArchived = {
+                        showArchivedWalls = true
+                        wallsQuery = ""
+                        wallsCategoryId = null
+                        wallsFeaturedOnly = false
+                        sectionName = StudioSection.WALLS.name
+                    },
+                    onOpenFeatured = {
+                        showArchivedWalls = false
+                        wallsQuery = ""
+                        wallsCategoryId = null
+                        wallsFeaturedOnly = true
+                        sectionName = StudioSection.WALLS.name
+                    },
+                    onOpenFeaturedOrder = {
+                        sectionName = StudioSection.FEATURED.name
+                    },
+                    onOpenTrash = {
+                        sectionName = StudioSection.TRASH.name
+                    },
+                )
+                studioTabsItem(
+                    selected = section,
+                    onSelect = { sectionName = it.name },
+                )
                 if (state.studioBusy) {
-                    item(key = "studio-busy") {
-                        Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = stringResource(R.string.studio_saving),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.height(10.dp))
-                        }
-                    }
+                    studioBusyItem()
                 }
                 when (section) {
                     StudioSection.PUBLISH -> item(key = "studio-publish") {
