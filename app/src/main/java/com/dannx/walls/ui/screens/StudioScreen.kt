@@ -5,11 +5,9 @@ import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
@@ -25,9 +23,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,8 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.dannx.walls.R
 import com.dannx.walls.UiState
@@ -404,12 +397,9 @@ fun StudioScreen(
     }
 
     if (confirmSignOut) {
-        ConfirmDialog(
-            title = stringResource(R.string.settings_sign_out_title),
-            text = stringResource(R.string.settings_sign_out_body),
-            confirm = stringResource(R.string.settings_sign_out),
+        StudioSignOutDialog(
             onDismiss = { confirmSignOut = false },
-            onConfirm = {
+            onSignOut = {
                 confirmSignOut = false
                 onSignOut()
             },
@@ -426,13 +416,11 @@ fun StudioScreen(
         )
     }
     deleteWallpaper?.let { wallpaper ->
-        ConfirmDialog(
-            title = stringResource(R.string.studio_wallpaper_delete_title),
-            text = stringResource(R.string.studio_wallpaper_delete_body, wallpaper.title),
-            confirm = stringResource(R.string.studio_delete_confirm),
+        StudioWallpaperDeleteDialog(
+            wallpaper = wallpaper,
             onDismiss = { deleteWallpaper = null },
-            onConfirm = {
-                onDeleteWallpaper(wallpaper.id)
+            onDelete = { id ->
+                onDeleteWallpaper(id)
                 deleteWallpaper = null
             },
         )
@@ -483,13 +471,11 @@ fun StudioScreen(
         )
     }
     collectionToDelete?.let { collection ->
-        ConfirmDialog(
-            title = stringResource(R.string.studio_collection_delete_title),
-            text = stringResource(R.string.studio_collection_delete_body, collection.name),
-            confirm = stringResource(R.string.studio_delete_confirm),
+        StudioCollectionDeleteDialog(
+            collection = collection,
             onDismiss = { collectionToDelete = null },
-            onConfirm = {
-                onDeleteCollection(collection.id)
+            onDelete = { id ->
+                onDeleteCollection(id)
                 collectionToDelete = null
             },
         )
@@ -529,15 +515,10 @@ fun StudioScreen(
         )
     }
     if (bulkDeleteConfirm) {
-        ConfirmDialog(
-            title = stringResource(R.string.studio_bulk_delete_title),
-            text = stringResource(
-                R.string.studio_bulk_delete_body,
-                selectedIds.size,
-            ),
-            confirm = stringResource(R.string.studio_delete_confirm),
+        StudioBulkDeleteDialog(
+            count = selectedIds.size,
             onDismiss = { bulkDeleteConfirm = false },
-            onConfirm = {
+            onDelete = {
                 onBulkDeleteWallpapers(selectedIds)
                 bulkDeleteConfirm = false
                 selectionMode = false
@@ -561,22 +542,7 @@ fun StudioScreen(
         )
     }
     state.bulkProgress?.let { (done, total) ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.studio_bulk_edit_title), modifier = Modifier.semantics { heading() }) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.studio_bulk_progress, done, total))
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { done.toFloat() / total.toFloat() },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {},
-        )
+        StudioBulkProgressDialog(done = done, total = total)
     }
     state.bulkResult?.let { result ->
         BulkTagsResultDialog(
@@ -589,22 +555,17 @@ fun StudioScreen(
         )
     }
     wallpaperToPurge?.let { wallpaper ->
-        ConfirmDialog(
-            title = stringResource(R.string.studio_trash_purge_title),
-            text = stringResource(R.string.studio_trash_purge_body, wallpaper.title),
-            confirm = stringResource(R.string.studio_trash_purge_confirm),
+        StudioPurgeWallpaperDialog(
+            wallpaper = wallpaper,
             onDismiss = { wallpaperToPurge = null },
-            onConfirm = {
-                onPurgeWallpaper(wallpaper.id)
+            onPurge = { id ->
+                onPurgeWallpaper(id)
                 wallpaperToPurge = null
             },
         )
     }
     if (emptyTrashConfirm) {
-        ConfirmDialog(
-            title = stringResource(R.string.studio_trash_empty_title),
-            text = stringResource(R.string.studio_trash_empty_body),
-            confirm = stringResource(R.string.studio_trash_empty_confirm),
+        StudioEmptyTrashDialog(
             onDismiss = { emptyTrashConfirm = false },
             onConfirm = {
                 onEmptyTrash()
