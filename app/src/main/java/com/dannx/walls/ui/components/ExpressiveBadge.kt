@@ -22,9 +22,13 @@ import androidx.compose.ui.unit.dp
  * Forma festoneada de doce lóbulos que usa Material 3 Expressive para los
  * íconos de énfasis. Es la misma “cookie” que ya aparece en el onboarding,
  * centralizada para que el resto de la app la comparta.
+ *
+ * `toShape()` es una función composable que recuerda la ruta según el polígono,
+ * así que la forma se pide dentro de la composición, no en una constante.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-val ScallopedBadgeShape: Shape = MaterialShapes.Cookie12Sided.toShape()
+@Composable
+fun scallopedBadgeShape(): Shape = MaterialShapes.Cookie12Sided.toShape()
 
 /**
  * Ícono dentro de una insignia festoneada con color tonal. Reemplaza el cuadro
@@ -43,7 +47,7 @@ fun ExpressiveIconBadge(
     Box(
         modifier = modifier
             .size(size)
-            .clip(ScallopedBadgeShape)
+            .clip(scallopedBadgeShape())
             .background(containerColor),
         contentAlignment = Alignment.Center,
     ) {

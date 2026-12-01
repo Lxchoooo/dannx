@@ -53,11 +53,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +87,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.dannx.walls.R
+import com.dannx.walls.ui.components.scallopedBadgeShape
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.delay
@@ -827,7 +826,7 @@ private fun BackdropShapes(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(MaterialShapes.Cookie12Sided.toShape())
+                .clip(scallopedBadgeShape())
                 .background(accent.copy(alpha = 0.18f)),
         )
 
