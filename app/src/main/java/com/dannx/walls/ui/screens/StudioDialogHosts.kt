@@ -212,7 +212,7 @@ internal fun StudioCollectionWallsDialog(
     collection: WallpaperCollection,
     wallpapers: List<Wallpaper>,
     onDismiss: () -> Unit,
-    onSave: (List<String>) -> Unit,
+    onSave: (Set<String>) -> Unit,
 ) {
     CollectionWallsDialog(
         collection = collection,

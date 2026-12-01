@@ -463,8 +463,8 @@ fun StudioScreen(
             collection = collection,
             wallpapers = state.studioWallpapers,
             onDismiss = { collectionWalls = null },
-            onSave = { ids ->
-                onSetCollectionWallpapers(collection.id, ids.toList())
+            onSave = { selectedIds ->
+                onSetCollectionWallpapers(collection.id, selectedIds.toList())
                 collectionWalls = null
             },
         )
