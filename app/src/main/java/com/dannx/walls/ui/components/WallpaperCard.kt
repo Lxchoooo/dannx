@@ -498,6 +498,10 @@ private fun WallpaperImage(
         // El tile ya describe el contenido por el texto superpuesto.
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        // En la grilla se muestran muchas tarjetas cargando a la vez: el giro
+        // y el fundido se reservan para el hero, que es una sola imagen grande.
+        animateLoading = isHero,
+        crossfadeMillis = if (isHero) 220 else 0,
         modifier = sharedModifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceVariant),

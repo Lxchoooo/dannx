@@ -1,10 +1,10 @@
 package com.dannx.walls.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,12 +41,19 @@ fun StaggeredAppear(
 ) {
     val reduceMotion = LocalReduceMotion.current
     // Solo la primera pantalla de tarjetas entra escalonada. Animar también las
-    // que aparecen al scrollear corta el desplazamiento y no aporta nada.
+    // que aparecen al scrollear corta el desplazamiento y no aporta nada. Las
+    // demás ni siquiera pasan por `AnimatedVisibility`: así no pagan su estado,
+    // su corrutina ni su nodo de layout en cada tarjeta del feed.
     val animated = index < StaggerItemLimit
+    if (!animated) {
+        Box(modifier = modifier) { content() }
+        return
+    }
+
     var visible by rememberSaveable(resetKey) { mutableStateOf(false) }
 
     LaunchedEffect(resetKey) {
-        if (!reduceMotion && animated) {
+        if (!reduceMotion) {
             delay(min(index * StaggerStepMillis, StaggerMaxMillis))
         }
         visible = true
@@ -55,10 +62,10 @@ fun StaggeredAppear(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = when {
-            !animated -> EnterTransition.None
-            reduceMotion -> fadeIn(animationSpec = tween(MotionDuration.Fast))
-            else -> fadeIn(animationSpec = tween(MotionDuration.Medium, easing = StandardEasing)) +
+        enter = if (reduceMotion) {
+            fadeIn(animationSpec = tween(MotionDuration.Fast))
+        } else {
+            fadeIn(animationSpec = tween(MotionDuration.Medium, easing = StandardEasing)) +
                 slideInVertically(
                     animationSpec = tween(
                         durationMillis = MotionDuration.Slow,

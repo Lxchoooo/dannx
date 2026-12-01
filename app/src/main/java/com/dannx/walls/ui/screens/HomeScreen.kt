@@ -205,6 +205,11 @@ fun HomeScreen(
     val searchSuggestions = remember(state.query, state.wallpapers, availableTags) {
         state.searchSuggestions
     }
+    // Clave de la animación de entrada: se arma una vez y no por cada tarjeta
+    // que se compone al scrollear.
+    val staggerResetKey = remember(state.query, state.category, state.tags, state.color) {
+        "${state.query}|${state.category}|${state.tags.joinToString(",")}|${state.color?.key}"
+    }
     val context = LocalContext.current
     val liteMode = LocalLiteMode.current
     val reduceMotion = LocalReduceMotion.current
@@ -259,8 +264,13 @@ fun HomeScreen(
     // la pestaña no se relanza, para no competir con las imagenes visibles.
     // En modo lite no se precarga nada: el ahorro de datos y memoria es el
     // punto del modo.
-    var precached by rememberSaveable(state.wallpapers) { mutableStateOf(false) }
-    LaunchedEffect(state.wallpapers, liteMode) {
+    //
+    // La clave es el primer fondo, no la lista entera: al "cargar más" solo
+    // cambia la cola y no tiene sentido volver a encolar las primeras ocho
+    // miniaturas mientras la persona sigue scrolleando.
+    val precacheKey = state.wallpapers.firstOrNull()?.id
+    var precached by rememberSaveable(precacheKey) { mutableStateOf(false) }
+    LaunchedEffect(precacheKey, liteMode) {
         if (precached) return@LaunchedEffect
         if (liteMode) {
             precached = true
@@ -280,11 +290,16 @@ fun HomeScreen(
         if (state.color != null) return@LaunchedEffect
         snapshotFlow {
             val info = gridState.layoutInfo
-            (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val total = info.totalItemsCount
+            total > 0 && last >= total - 4
         }
             .distinctUntilChanged()
-            .collect { (last, total) ->
-                if (total > 0 && last >= total - 4) onLoadMore()
+            .collect { nearEnd ->
+                // Antes se emitía en cada fila que entraba en pantalla aunque
+                // faltara media lista por scrollear; ahora solo al cruzar el
+                // borde de la última página.
+                if (nearEnd) onLoadMore()
             }
     }
 
@@ -915,7 +930,7 @@ fun HomeScreen(
                     StaggeredAppear(
                         index = index,
                         modifier = animateItemMotion(),
-                        resetKey = "${state.query}|${state.category}|${state.tags.joinToString(",")}|${state.color?.key}",
+                        resetKey = staggerResetKey,
                     ) {
                         WallpaperCard(
                             wallpaper = wallpaper,

@@ -42,11 +42,23 @@ fun StatefulImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    /**
+     * Si el indicador de carga gira. En una grilla que se desplaza puede haber
+     * muchas miniaturas cargando a la vez y cada indicador anima sin parar;
+     * ahí conviene un fondo quieto y dejar el giro para imágenes grandes.
+     */
+    animateLoading: Boolean = true,
+    /**
+     * Duración del fundido al aparecer la imagen. En miniaturas de una grilla
+     * conviene 0: al scrollear terminan varias cargas juntas y cada fundido
+     * suma frames que compiten con el desplazamiento.
+     */
+    crossfadeMillis: Int = 220,
 ) {
     val context = LocalContext.current
     val lite = LocalLiteMode.current
-    val fade = if (lite) 0 else 220
-    val request = remember(model, lite) {
+    val fade = if (lite) 0 else crossfadeMillis
+    val request = remember(model, lite, fade) {
         when (model) {
             is ImageRequest -> model.newBuilder().crossfade(fade).build()
             else -> ImageRequest.Builder(context)
@@ -64,11 +76,13 @@ fun StatefulImage(
             modifier = Modifier.fillMaxSize(),
         )
         when (painter.state) {
-            is AsyncImagePainter.State.Loading -> Box(
-                Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                LoadingIndicator(Modifier.size(25.dp))
+            is AsyncImagePainter.State.Loading -> if (animateLoading) {
+                Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingIndicator(Modifier.size(25.dp))
+                }
             }
 
             is AsyncImagePainter.State.Error -> Box(
