@@ -33,6 +33,17 @@ the repository history.
 - “Surprise me” is a tonal pill, visually separate from the category filters it
   shares a row with.
 
+### Detail
+
+- The apply button grows and shrinks with its label as it moves between Apply,
+  Applying and Applied, instead of sitting at a fixed half-row width.
+
+### Sheets
+
+- The apply, colour and editor sheets use a compact 32 dp drag handle. Material
+  keeps the full-width touch target, the tooltip and the expand, collapse and
+  close actions.
+
 ### Fixes
 
 - Offline cache no longer keeps archived or deleted wallpapers, and archiving

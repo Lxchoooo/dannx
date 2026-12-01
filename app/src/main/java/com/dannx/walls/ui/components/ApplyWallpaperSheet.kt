@@ -49,6 +49,7 @@ fun ApplyWallpaperSheet(
                 alpha = GlassSheetAlpha,
             ),
             contentColor = MaterialTheme.colorScheme.onSurface,
+            dragHandle = { ExpressiveSheetDragHandle() },
         ) {
             val reduceMotion = LocalReduceMotion.current
             Column(

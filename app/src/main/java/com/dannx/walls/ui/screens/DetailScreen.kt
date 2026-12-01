@@ -727,7 +727,6 @@ fun DetailScreen(
                             }
                         },
                         modifier = Modifier
-                            .weight(1f)
                             .animateContentSize(
                                 animationSpec = Motion.spatial(reduceMotion),
                             ),

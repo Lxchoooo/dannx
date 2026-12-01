@@ -363,6 +363,7 @@ private fun ColorStyleSheet(
                 alpha = GlassSheetAlpha,
             ),
             contentColor = MaterialTheme.colorScheme.onSurface,
+            dragHandle = { ExpressiveSheetDragHandle() },
         ) {
             Column(
                 modifier = Modifier

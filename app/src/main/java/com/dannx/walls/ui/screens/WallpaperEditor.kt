@@ -84,6 +84,7 @@ import com.dannx.walls.data.parseTags
 import com.dannx.walls.data.primaryTag
 import com.dannx.walls.kind
 import com.dannx.walls.ui.components.BackdropGlass
+import com.dannx.walls.ui.components.ExpressiveSheetDragHandle
 import com.dannx.walls.ui.components.GlassSheetAlpha
 import com.dannx.walls.ui.components.StatefulImage
 import com.dannx.walls.ui.components.wallpaperThumbRequest
@@ -293,6 +294,7 @@ internal fun WallpaperEditorSheet(
                 alpha = GlassSheetAlpha,
             ),
             contentColor = MaterialTheme.colorScheme.onSurface,
+            dragHandle = { ExpressiveSheetDragHandle() },
         ) {
             Column(
                 modifier = Modifier
