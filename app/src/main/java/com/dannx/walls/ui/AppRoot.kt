@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -163,6 +164,9 @@ fun AppRoot(
 ) {
     // El estado llega desde MainActivity, que ya lo colecciona para el tema:
     // una sola suscripción alcanza y evita recomponer dos veces por emisión.
+    // Las acciones se guardan una vez por ViewModel: las referencias de método
+    // se recreaban en cada emisión y rompían el skipping.
+    val actions = remember(viewModel) { AppActions(viewModel) }
     AnimatedContent(
         targetState = state.onboardingDone,
         transitionSpec = {
@@ -176,11 +180,11 @@ fun AppRoot(
         label = "appRoot",
     ) { done ->
         if (done) {
-            MainApp(viewModel = viewModel, state = state, startTab = startTab)
+            MainApp(viewModel = viewModel, state = state, startTab = startTab, actions = actions)
         } else {
             OnboardingScreen(
                 liteMode = state.liteMode,
-                onFinish = viewModel::completeOnboarding,
+                onFinish = actions.completeOnboarding,
             )
         }
     }
@@ -192,6 +196,7 @@ private fun MainApp(
     viewModel: MainViewModel,
     state: UiState,
     startTab: String,
+    actions: AppActions,
 ) {
     val actionState by viewModel.actionState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -248,7 +253,13 @@ private fun MainApp(
     // actual y el gesto de arrastre navega por su cuenta.
     val tabScroll = remember { TabScrollBus() }
     val currentRouteState = rememberUpdatedState(currentRoute)
-    val dockLabels = tabs.map { stringResource(it.labelRes) }
+    // Resolver las etiquetas con la configuración actual una vez por cambio de
+    // recursos: antes se pedía un `stringResource` por pestaña en cada
+    // recomposición del root.
+    val resources = LocalResources.current
+    val dockLabels = remember(resources) {
+        tabs.map { resources.getString(it.labelRes) }
+    }
     val dockItems = remember(dockLabels) {
         tabs.mapIndexed { index, tab ->
             DockItem(
@@ -257,6 +268,16 @@ private fun MainApp(
                 selectedIcon = tab.selectedIcon,
                 label = dockLabels[index],
             )
+        }
+    }
+    // Limpiar filtros se dispara desde Inicio, pero la lambda vive en el root:
+    // recordarla evita rearmar la pantalla cuando solo cambió el estado.
+    val clearFilters: () -> Unit = remember(actions) {
+        {
+            actions.setQuery("")
+            actions.setCategory(null)
+            actions.toggleTag(null)
+            actions.setColor(null)
         }
     }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -527,30 +548,25 @@ private fun MainApp(
                             ) {
                                 HomeScreen(
                                     state = state,
-                                    onClearFilters = {
-                                        viewModel.setQuery("")
-                                        viewModel.setCategory(null)
-                                        viewModel.toggleTag(null)
-                                        viewModel.setColor(null)
-                                    },
-                                    onQueryChange = viewModel::setQuery,
-                                    onCategoryChange = viewModel::setCategory,
-                                    onTagChange = viewModel::toggleTag,
-                                    onColorChange = viewModel::setColor,
-                                    onRefresh = viewModel::refresh,
+                                    onClearFilters = clearFilters,
+                                    onQueryChange = actions.setQuery,
+                                    onCategoryChange = actions.setCategory,
+                                    onTagChange = actions.toggleTag,
+                                    onColorChange = actions.setColor,
+                                    onRefresh = actions.refresh,
                                     onOpenWallpaper = { wallpaper ->
-                                        viewModel.rememberCurrentSearch()
+                                        actions.rememberCurrentSearch()
                                         navController.navigate("detail/${wallpaper.id}") {
                                             launchSingleTop = true
                                         }
                                     },
                                     onRandomWallpaper = { wallpaper ->
-                                        viewModel.rememberCurrentSearch()
+                                        actions.rememberCurrentSearch()
                                         navController.navigate("detail/${wallpaper.id}?random=true") {
                                             launchSingleTop = true
                                         }
                                     },
-                                    onToggleFavorite = viewModel::toggleFavorite,
+                                    onToggleFavorite = actions.toggleFavorite,
                                     onOpenStudio = {
                                         if (state.session != null || state.isDemo) {
                                             navController.navigateTopLevel("studio")
@@ -567,9 +583,9 @@ private fun MainApp(
                                     onDownloadUpdate = downloadUpdate,
                                     onLaterUpdate = postponeUpdate,
                                     onOpenUpdateSettings = openUpdateSettings,
-                                    onSearchSubmit = viewModel::rememberCurrentSearch,
-                                    onClearRecentSearches = viewModel::clearRecentSearches,
-                                    onLoadMore = viewModel::loadMore,
+                                    onSearchSubmit = actions.rememberCurrentSearch,
+                                    onClearRecentSearches = actions.clearRecentSearches,
+                                    onLoadMore = actions.loadMore,
                                 )
                             }
                         }
@@ -587,18 +603,18 @@ private fun MainApp(
                             ) {
                                 FavoritesScreen(
                                     state = state,
-                                    onRefresh = viewModel::refresh,
+                                    onRefresh = actions.refresh,
                                     onOpenWallpaper = { wallpaper ->
                                         navController.navigate("detail/${wallpaper.id}") {
                                             launchSingleTop = true
                                         }
                                     },
-                                    onToggleFavorite = viewModel::toggleFavorite,
+                                    onToggleFavorite = actions.toggleFavorite,
                                     onExplore = { navController.navigateTopLevel("home") },
-                                    onDownloadMany = viewModel::downloadMany,
-                                    onShareMany = viewModel::shareMany,
-                                    onRemoveFavorites = viewModel::removeFavorites,
-                                    onEnsureLoaded = viewModel::loadMissingFavorites,
+                                    onDownloadMany = actions.downloadMany,
+                                    onShareMany = actions.shareMany,
+                                    onRemoveFavorites = actions.removeFavorites,
+                                    onEnsureLoaded = actions.loadMissingFavorites,
                                 )
                             }
                         }
@@ -632,7 +648,7 @@ private fun MainApp(
                                 if (!twoPane) {
                                     CollectionsScreen(
                                         state = state,
-                                        onRefresh = viewModel::refresh,
+                                        onRefresh = actions.refresh,
                                         onOpenCollection = { collection ->
                                             navController.navigate("collection/${collection.id}") {
                                                 launchSingleTop = true
@@ -661,7 +677,7 @@ private fun MainApp(
                                         Box(Modifier.width(listPaneWidth)) {
                                             CollectionsScreen(
                                                 state = state,
-                                                onRefresh = viewModel::refresh,
+                                                onRefresh = actions.refresh,
                                                 columnsOverride = 1,
                                                 onOpenCollection = { collection ->
                                                     paneCollectionId = collection.id
@@ -712,7 +728,7 @@ private fun MainApp(
                                                             }
                                                         },
                                                         onToggleFavorite =
-                                                            viewModel::toggleFavorite,
+                                                            actions.toggleFavorite,
                                                         onRemove = { collection, wallpaperId ->
                                                             viewModel.removeFromCollection(
                                                                 collection.id,
@@ -727,8 +743,8 @@ private fun MainApp(
                                                             closePane()
                                                             navController.navigateTopLevel("home")
                                                         },
-                                                        onDownloadMany = viewModel::downloadMany,
-                                                        onShareMany = viewModel::shareMany,
+                                                        onDownloadMany = actions.downloadMany,
+                                                        onShareMany = actions.shareMany,
                                                         onRemoveMany = { collection, ids ->
                                                             viewModel.setCollectionWallpapers(
                                                                 collection.id,
@@ -768,7 +784,7 @@ private fun MainApp(
                                         launchSingleTop = true
                                     }
                                 },
-                                onToggleFavorite = viewModel::toggleFavorite,
+                                onToggleFavorite = actions.toggleFavorite,
                                 onRemove = { collection, wallpaperId ->
                                     viewModel.removeFromCollection(collection.id, wallpaperId)
                                 },
@@ -779,8 +795,8 @@ private fun MainApp(
                                     viewModel.clearCollectionDetail()
                                     navController.navigateTopLevel("home")
                                 },
-                                onDownloadMany = viewModel::downloadMany,
-                                onShareMany = viewModel::shareMany,
+                                onDownloadMany = actions.downloadMany,
+                                onShareMany = actions.shareMany,
                                 onRemoveMany = { collection, ids ->
                                     viewModel.setCollectionWallpapers(
                                         collection.id,
@@ -795,18 +811,18 @@ private fun MainApp(
                             state = state,
                             updateViewModel = updateViewModel,
                             onBack = popBack,
-                            onThemeModeChange = viewModel::setThemeMode,
-                            onLiteModeChange = viewModel::setLiteMode,
-                            onLiveMotionChange = viewModel::setLiveMotion,
-                            onOpenEditorOnApplyChange = viewModel::setOpenEditorOnApply,
-                            onColorSeedChange = viewModel::setColorSeed,
-                            onPaletteStyleChange = viewModel::setPaletteStyle,
-                            onContrastLevelChange = viewModel::setContrastLevel,
-                            onAmoledChange = viewModel::setAmoled,
-                            onRefreshCacheSize = viewModel::refreshCacheSize,
-                            onClearCache = viewModel::clearCache,
+                            onThemeModeChange = actions.setThemeMode,
+                            onLiteModeChange = actions.setLiteMode,
+                            onLiveMotionChange = actions.setLiveMotion,
+                            onOpenEditorOnApplyChange = actions.setOpenEditorOnApply,
+                            onColorSeedChange = actions.setColorSeed,
+                            onPaletteStyleChange = actions.setPaletteStyle,
+                            onContrastLevelChange = actions.setContrastLevel,
+                            onAmoledChange = actions.setAmoled,
+                            onRefreshCacheSize = actions.refreshCacheSize,
+                            onClearCache = actions.clearCache,
                             onOpenAbout = openAbout,
-                            onResetAppearance = viewModel::resetAppearance,
+                            onResetAppearance = actions.resetAppearance,
                             onSignOut = {
                                 viewModel.signOut()
                                 navController.popBackStack()
@@ -846,18 +862,18 @@ private fun MainApp(
                         } else {
                             StudioScreen(
                                 state = state,
-                                onSignIn = viewModel::signIn,
-                                onSignOut = viewModel::signOut,
-                                onUpload = viewModel::uploadWallpaper,
-                                onRefresh = viewModel::refresh,
+                                onSignIn = actions.signIn,
+                                onSignOut = actions.signOut,
+                                onUpload = actions.uploadWallpaper,
+                                onRefresh = actions.refresh,
                                 onSelectUploadUri = { uri -> viewModel.setSelectedUploadUri(uri?.toString()) },
                                 onBack = popBack,
-                                onLoadStudio = viewModel::loadStudio,
-                                onCreateCategory = viewModel::createCategory,
-                                onUpdateCategory = viewModel::updateCategory,
-                                onMoveCategory = viewModel::moveCategory,
-                                onDeleteCategory = viewModel::deleteCategory,
-                                onUpdateWallpaper = viewModel::updateWallpaper,
+                                onLoadStudio = actions.loadStudio,
+                                onCreateCategory = actions.createCategory,
+                                onUpdateCategory = actions.updateCategory,
+                                onMoveCategory = actions.moveCategory,
+                                onDeleteCategory = actions.deleteCategory,
+                                onUpdateWallpaper = actions.updateWallpaper,
                                 onUpdateWallpaperNow = { wallpaperId, title, category, categoryId, author, tags, featured ->
                                     viewModel.updateWallpaperNow(
                                         wallpaperId = wallpaperId,
@@ -870,31 +886,31 @@ private fun MainApp(
                                     )
                                     Unit
                                 },
-                                onBulkEditTags = viewModel::bulkEditTags,
-                                onClearBulkResult = viewModel::clearBulkResult,
-                                onReplaceImage = viewModel::replaceWallpaperImage,
-                                onArchiveWallpaper = viewModel::archiveWallpaper,
-                                onDeleteWallpaper = viewModel::deleteWallpaper,
-                                onRestoreWallpapers = viewModel::restoreWallpapers,
-                                onPurgeWallpaper = viewModel::purgeWallpaper,
-                                onEmptyTrash = viewModel::emptyTrash,
-                                onBulkSetFeatured = viewModel::bulkSetFeatured,
-                                onBulkSetArchived = viewModel::bulkSetArchived,
-                                onBulkDeleteWallpapers = viewModel::bulkDeleteWallpapers,
-                                onBulkSetCategory = viewModel::bulkSetCategory,
-                                onSaveAppSettings = viewModel::saveAppSettings,
-                                onMoveFeatured = viewModel::moveFeatured,
+                                onBulkEditTags = actions.bulkEditTags,
+                                onClearBulkResult = actions.clearBulkResult,
+                                onReplaceImage = actions.replaceWallpaperImage,
+                                onArchiveWallpaper = actions.archiveWallpaper,
+                                onDeleteWallpaper = actions.deleteWallpaper,
+                                onRestoreWallpapers = actions.restoreWallpapers,
+                                onPurgeWallpaper = actions.purgeWallpaper,
+                                onEmptyTrash = actions.emptyTrash,
+                                onBulkSetFeatured = actions.bulkSetFeatured,
+                                onBulkSetArchived = actions.bulkSetArchived,
+                                onBulkDeleteWallpapers = actions.bulkDeleteWallpapers,
+                                onBulkSetCategory = actions.bulkSetCategory,
+                                onSaveAppSettings = actions.saveAppSettings,
+                                onMoveFeatured = actions.moveFeatured,
                                 onCreateCollection = { name, description, isPublic ->
                                     viewModel.createCollection(name, description, isPublic, onDevice = false)
                                 },
-                                onUpdateCollection = viewModel::updateCollection,
-                                onDeleteCollection = viewModel::deleteCollection,
-                                onSetCollectionWallpapers = viewModel::setCollectionWallpapers,
-                                onReorderCollection = viewModel::reorderCollection,
-                                onAddTag = viewModel::addTag,
-                                onUpdateTagGroup = viewModel::updateTagGroup,
-                                onClearTagRule = viewModel::clearTagRule,
-                                onDeleteTag = viewModel::deleteTag,
+                                onUpdateCollection = actions.updateCollection,
+                                onDeleteCollection = actions.deleteCollection,
+                                onSetCollectionWallpapers = actions.setCollectionWallpapers,
+                                onReorderCollection = actions.reorderCollection,
+                                onAddTag = actions.addTag,
+                                onUpdateTagGroup = actions.updateTagGroup,
+                                onClearTagRule = actions.clearTagRule,
+                                onDeleteTag = actions.deleteTag,
                                 onOpenCollection = { collection ->
                                     navController.navigate("collection/${collection.id}") {
                                         launchSingleTop = true
@@ -983,7 +999,7 @@ private fun MainApp(
                                         },
                                         onSetWallpaper = { target -> viewModel.setWallpaper(wallpaper, target) },
                                         onSetLiveWallpaper = { viewModel.prepareLiveWallpaper(wallpaper) },
-                                        onLiveWallpaperApplied = viewModel::onLiveWallpaperApplied,
+                                        onLiveWallpaperApplied = actions.onLiveWallpaperApplied,
                                         onShare = { viewModel.share(wallpaper) },
                                         onCancelAction = { viewModel.cancelAction() },
                                         onOpenFile = { uri ->

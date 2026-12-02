@@ -121,6 +121,12 @@ the repository history.
 - The home tag row keeps its selection and filter callbacks stable per catalog,
   feed and tag set, so typing in the search box no longer re-arms every visible
   chip when the tags themselves did not change.
+- The root groups every ViewModel callback in a single immutable holder
+  remembered per ViewModel, so each state emission no longer allocates new
+  method references or re-arms screens whose visible data did not change.
+- Dock labels resolve once per configuration and the home clear-filters action
+  is remembered at the root, instead of re-reading strings and rebuilding the
+  lambda on every root recomposition.
 
 ### Feed
 
