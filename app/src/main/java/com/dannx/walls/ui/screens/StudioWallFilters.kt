@@ -13,13 +13,15 @@ internal fun filterStudioWalls(
     categoryName: (Wallpaper) -> String,
 ): List<Wallpaper> {
     val term = query.trim()
+    // `isBlank` se resuelve una vez por consulta, no una vez por fondo.
+    val hasQuery = term.isNotBlank()
     // Una sola pasada: cuatro `filter` encadenados creaban tres listas
     // intermedias por cada tecla del buscador del Estudio.
     val filtered = walls.filter { wallpaper ->
         wallpaper.isArchived == showArchived &&
             (categoryId == null || wallpaper.categoryId == categoryId) &&
             (!featuredOnly || wallpaper.featured) &&
-            (term.isBlank() ||
+            (!hasQuery ||
                 wallpaper.title.contains(term, ignoreCase = true) ||
                 wallpaper.tags.any { tag -> tag.contains(term, ignoreCase = true) })
     }

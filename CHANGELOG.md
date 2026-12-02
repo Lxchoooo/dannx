@@ -127,6 +127,11 @@ the repository history.
 - Dock labels resolve once per configuration and the home clear-filters action
   is remembered at the root, instead of re-reading strings and rebuilding the
   lambda on every root recomposition.
+- Category names and the fallback category options build in a single pass with
+  a normalised map that keeps the first display value, instead of chaining map,
+  filter, `distinctBy` and sort over several intermediate lists.
+- The studio wall filter resolves whether the query is blank once per call
+  instead of once per wallpaper.
 
 ### Feed
 

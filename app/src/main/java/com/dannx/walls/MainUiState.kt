@@ -398,21 +398,36 @@ data class UiState(
 
     val categoryOptions: List<WallpaperCategory> by lazy {
         categories.ifEmpty {
-            wallpapers.map { it.category }
-                .filter { it.isNotBlank() }
-                .distinctBy { it.lowercase(Locale.ROOT) }
-                .mapIndexed { index, name ->
-                    WallpaperCategory(id = "", name = name, position = index)
+            // Un mapa conserva el primer nombre por clave normalizada en una
+            // sola pasada: antes `map`, `filter`, `distinctBy` y `mapIndexed`
+            // recorrían el feed cuatro veces y dejaban tres listas intermedias.
+            val names = LinkedHashMap<String, String>()
+            wallpapers.forEach { wallpaper ->
+                val name = wallpaper.category
+                if (name.isNotBlank()) {
+                    names.putIfAbsent(name.lowercase(Locale.ROOT), name)
                 }
+            }
+            names.values.mapIndexed { index, name ->
+                WallpaperCategory(id = "", name = name, position = index)
+            }
         }
     }
 
     val categoryNames: List<String> by lazy {
-        wallpapers.filterNot { it.isDeleted }
-            .map { categoryNameFor(it) }
-            .filter { it.isNotBlank() }
-            .distinctBy { it.lowercase(Locale.ROOT) }
-            .sorted()
+        // Misma fusión para los nombres visibles: descarte de borrados, mapa y
+        // deduplicación en un recorrido, conservando el primer texto por clave
+        // y ordenando solo el resultado final.
+        val names = LinkedHashMap<String, String>()
+        wallpapers.forEach { wallpaper ->
+            if (!wallpaper.isDeleted) {
+                val name = categoryNameFor(wallpaper)
+                if (name.isNotBlank()) {
+                    names.putIfAbsent(name.lowercase(Locale.ROOT), name)
+                }
+            }
+        }
+        names.values.sorted()
     }
 
     fun categoryNameFor(wallpaper: Wallpaper): String =
