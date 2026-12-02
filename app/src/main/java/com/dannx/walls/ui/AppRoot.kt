@@ -18,6 +18,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Explore
@@ -607,9 +609,10 @@ private fun MainApp(
                         // En tablets la pestaña se parte en dos: la lista queda a
                         // la izquierda y el detalle de la colección a la derecha,
                         // sin perder la barra flotante. En el teléfono se sigue
-                        // navegando a la ruta de detalle de siempre.
-                        val twoPane = LocalWindowSizeClass.current.widthSizeClass ==
-                            WindowWidthSizeClass.Expanded
+                        // navegando a la ruta de detalle de siempre. Medium cubre
+                        // las tablets en vertical y Expanded las apaisadas.
+                        val widthSizeClass = LocalWindowSizeClass.current.widthSizeClass
+                        val twoPane = widthSizeClass != WindowWidthSizeClass.Compact
                         var paneCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
                         val closePane = {
                             paneCollectionId = null
@@ -641,8 +644,17 @@ private fun MainApp(
                                         },
                                     )
                                 } else {
+                                    // La lista conserva un ancho parecido al de un
+                                    // teléfono en lugar de estirarse; el detalle se
+                                    // queda con el resto de la ventana.
+                                    val listPaneWidth =
+                                        if (widthSizeClass == WindowWidthSizeClass.Expanded) {
+                                            360.dp
+                                        } else {
+                                            280.dp
+                                        }
                                     Row(Modifier.fillMaxSize()) {
-                                        Box(Modifier.weight(0.42f)) {
+                                        Box(Modifier.width(listPaneWidth)) {
                                             CollectionsScreen(
                                                 state = state,
                                                 onRefresh = viewModel::refresh,
@@ -665,53 +677,65 @@ private fun MainApp(
                                             color = MaterialTheme.colorScheme.outlineVariant
                                                 .copy(alpha = 0.6f),
                                         )
-                                        Box(Modifier.weight(0.58f)) {
+                                        Box(Modifier.weight(1f)) {
                                             val paneId = paneCollectionId
                                             if (paneId == null) {
                                                 CollectionsPanePlaceholder()
                                             } else {
-                                                CollectionDetailRoute(
-                                                    state = state,
-                                                    id = paneId,
-                                                    load = { force ->
-                                                        viewModel.loadCollectionDetail(paneId, force)
-                                                    },
-                                                    onBack = closePane,
-                                                    onOpenWallpaper = { wallpaper ->
-                                                        navController.navigate(
-                                                            "detail/${wallpaper.id}",
-                                                        ) {
-                                                            launchSingleTop = true
-                                                        }
-                                                    },
-                                                    onToggleFavorite = viewModel::toggleFavorite,
-                                                    onRemove = { collection, wallpaperId ->
-                                                        viewModel.removeFromCollection(
-                                                            collection.id,
-                                                            wallpaperId,
-                                                        )
-                                                    },
-                                                    onDelete = { collection ->
-                                                        viewModel.deleteCollection(collection.id)
-                                                        closePane()
-                                                    },
-                                                    onExplore = {
-                                                        closePane()
-                                                        navController.navigateTopLevel("home")
-                                                    },
-                                                    onDownloadMany = viewModel::downloadMany,
-                                                    onShareMany = viewModel::shareMany,
-                                                    onRemoveMany = { collection, ids ->
-                                                        viewModel.setCollectionWallpapers(
-                                                            collection.id,
-                                                            collection.wallpaperIds.filterNot {
-                                                                it in ids
-                                                            },
-                                                        )
-                                                    },
-                                                    columnsOverride = 3,
-                                                    dockInset = true,
-                                                )
+                                                BoxWithConstraints {
+                                                    // Las columnas dependen del ancho
+                                                    // del panel, no del de la ventana.
+                                                    val paneColumns = when {
+                                                        maxWidth < 520.dp -> 2
+                                                        maxWidth < 760.dp -> 3
+                                                        else -> 4
+                                                    }
+                                                    CollectionDetailRoute(
+                                                        state = state,
+                                                        id = paneId,
+                                                        load = { force ->
+                                                            viewModel.loadCollectionDetail(
+                                                                paneId,
+                                                                force,
+                                                            )
+                                                        },
+                                                        onBack = closePane,
+                                                        onOpenWallpaper = { wallpaper ->
+                                                            navController.navigate(
+                                                                "detail/${wallpaper.id}",
+                                                            ) {
+                                                                launchSingleTop = true
+                                                            }
+                                                        },
+                                                        onToggleFavorite =
+                                                            viewModel::toggleFavorite,
+                                                        onRemove = { collection, wallpaperId ->
+                                                            viewModel.removeFromCollection(
+                                                                collection.id,
+                                                                wallpaperId,
+                                                            )
+                                                        },
+                                                        onDelete = { collection ->
+                                                            viewModel.deleteCollection(collection.id)
+                                                            closePane()
+                                                        },
+                                                        onExplore = {
+                                                            closePane()
+                                                            navController.navigateTopLevel("home")
+                                                        },
+                                                        onDownloadMany = viewModel::downloadMany,
+                                                        onShareMany = viewModel::shareMany,
+                                                        onRemoveMany = { collection, ids ->
+                                                            viewModel.setCollectionWallpapers(
+                                                                collection.id,
+                                                                collection.wallpaperIds
+                                                                    .filterNot { it in ids },
+                                                            )
+                                                        },
+                                                        columnsOverride = paneColumns,
+                                                        dockInset = true,
+                                                    )
+                                                }
                                             }
                                         }
                                     }

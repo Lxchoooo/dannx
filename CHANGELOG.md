@@ -8,12 +8,14 @@ the repository history.
 
 ### Tablets
 
-- Collections uses two panes on expanded widths: the list stays on the left and
-  the selected collection opens on the right, with the floating dock still
-  available and the system back gesture closing the pane before leaving the tab.
-  Phones keep the existing full-screen detail route.
-- Both panes read their column count from the pane width instead of the window
-  width, so cards keep their phone-like proportions instead of growing huge.
+- Collections uses two panes on medium and expanded widths (tablets in portrait
+  and landscape): the list stays on the left at a phone-like width and the
+  selected collection opens on the right, with the floating dock still available
+  and the system back gesture closing the pane before leaving the tab. Phones
+  keep the existing full-screen detail route.
+- The list always uses one column and the detail picks 2, 3 or 4 columns from the
+  pane width instead of the window width, so cards keep their phone-like
+  proportions instead of growing huge.
 
 ### Performance
 
