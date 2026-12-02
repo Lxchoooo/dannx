@@ -19,6 +19,8 @@ the repository history.
 
 ### Performance
 
+- The feed skeleton reuses its shimmer palette and block heights instead of
+  allocating a new colour list for every block on every animation frame.
 - The wallpaper detail caches its accent halo and lock-screen scrim gradients,
   so recompositions from zoom, action progress and the clock no longer allocate
   a new brush each time.

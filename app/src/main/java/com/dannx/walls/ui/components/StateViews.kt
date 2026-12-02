@@ -76,17 +76,11 @@ fun FeedSkeleton(modifier: Modifier = Modifier) {
         val provider: () -> Float = { value.value }
         provider
     }
-    // Alturas desparejas para que se parezca a la grilla real.
-    val heights = listOf(
-        230.dp to 190.dp,
-        200.dp to 240.dp,
-        220.dp to 200.dp,
-    )
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        heights.forEach { (left, right) ->
+        SkeletonHeights.forEach { (left, right) ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SkeletonBlock(
                     modifier = Modifier
@@ -107,6 +101,14 @@ fun FeedSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
+// Alturas desparejas para que el esqueleto se parezca a la grilla real.
+// Viven fuera de la composición: antes se armaba la lista en cada pasada.
+private val SkeletonHeights = listOf(
+    230.dp to 190.dp,
+    200.dp to 240.dp,
+    220.dp to 200.dp,
+)
+
 /**
  * Un bloque del esqueleto. La banda de luz se dibuja con un degradado
  * transparente → claro → transparente que se corre de izquierda a derecha y
@@ -123,6 +125,11 @@ private fun SkeletonBlock(
     } else {
         Color.White.copy(alpha = 0.14f)
     }
+    // La banda se redibuja en cada frame; la paleta del degradado no cambia.
+    // Se guarda una vez para no crear una lista nueva por bloque y por frame.
+    val shimmerColors = remember(highlight) {
+        listOf(Color.Transparent, highlight, Color.Transparent)
+    }
     val shimmer = sweep?.let { progressOf ->
         Modifier.drawBehind {
             val progress = progressOf()
@@ -131,7 +138,7 @@ private fun SkeletonBlock(
             val x = -band + progress * travel
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, highlight, Color.Transparent),
+                    colors = shimmerColors,
                     start = Offset(x - band, 0f),
                     end = Offset(x + band, 0f),
                 ),
