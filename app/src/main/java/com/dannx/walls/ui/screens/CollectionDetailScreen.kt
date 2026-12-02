@@ -95,14 +95,21 @@ fun CollectionDetailScreen(
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // Igual que en Favoritos: la selección se resuelve una vez por cambio y no
-    // en cada recomposición de la cuadrícula.
-    val selectedSet = remember(selectedIds) { selectedIds.toSet() }
+    // en cada recomposición de la cuadrícula. Sin selección no se crea el set
+    // ni se recorre la lista del detalle.
+    val selectedSet = remember(selectedIds) {
+        if (selectedIds.isEmpty()) emptySet<String>() else selectedIds.toSet()
+    }
     val selectedItems = remember(items, selectedSet) {
-        items.filter { it.id in selectedSet }
+        if (selectedSet.isEmpty()) {
+            emptyList<Wallpaper>()
+        } else {
+            items.filter { it.id in selectedSet }
+        }
     }
-    val allSelected = remember(items, selectedSet) {
-        items.isNotEmpty() && items.all { it.id in selectedSet }
-    }
+    // Si el filtro ya tiene el mismo tamaño que la lista, están todos marcados:
+    // se evita otro recorrido completo de la cuadrícula.
+    val allSelected = items.isNotEmpty() && selectedItems.size == items.size
     fun clearSelection() {
         selectionMode = false
         selectedIds = emptyList()
@@ -252,7 +259,7 @@ fun CollectionDetailScreen(
                             },
                             onRemove = if (canEdit && selectedIds.isNotEmpty()) {
                                 {
-                                    onRemoveMany(selectedIds.toSet())
+                                    onRemoveMany(selectedSet)
                                     clearSelection()
                                 }
                             } else {

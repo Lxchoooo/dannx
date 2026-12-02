@@ -142,6 +142,12 @@ the repository history.
 - Collections indexes the feed in a pre-sized `HashMap` for id lookups, since
   no caller iterates the index, instead of paying for the ordered map that
   `associateBy` builds.
+- Collection detail mirrors the favourites selection path: no set or selected
+  item scan while idle, all-selected derived from the already filtered list,
+  and bulk removal reuses the remembered set.
+- The studio overview counts archived and featured wallpapers in one walk,
+  remembers the derived studio list by its source lists so unrelated state
+  copies no longer rebuild the demo merge, and reads the trash count once.
 
 ### Feed
 

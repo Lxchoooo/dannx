@@ -60,10 +60,27 @@ internal fun StudioOverview(
     onOpenFeaturedOrder: () -> Unit,
     onOpenTrash: () -> Unit,
 ) {
-    val studioWalls = state.studioWallpapers
-    val archived = remember(studioWalls) { studioWalls.count { it.isArchived } }
+    // Recordar la lista derivada por sus fuentes evita que cada `copy` del
+    // estado (avisos, progreso, sesión) reconstruya la fusión del modo demo al
+    // leer `studioWallpapers`, aunque el Estudio siga abierto.
+    val studioWalls = remember(
+        state.isDemo,
+        state.wallpapers,
+        state.adminWallpapers,
+    ) { state.studioWallpapers }
+    // Archivados y destacados en un solo recorrido: antes cada contador
+    // recorría la lista completa por separado en cada cambio del Estudio.
+    val (archived, featured) = remember(studioWalls) {
+        var archivedCount = 0
+        var featuredCount = 0
+        studioWalls.forEach { wallpaper ->
+            if (wallpaper.isArchived) archivedCount++
+            if (wallpaper.featured) featuredCount++
+        }
+        archivedCount to featuredCount
+    }
     val published = studioWalls.size - archived
-    val featured = remember(studioWalls) { studioWalls.count { it.featured } }
+    val trashCount = state.trashWallpapers.size
     val collectionsCount = remember(
         state.isDemo,
         state.collectionItems,
@@ -164,7 +181,7 @@ internal fun StudioOverview(
                         Text(
                             stringResource(
                                 R.string.studio_trash_count,
-                                state.trashWallpapers.size,
+                                trashCount,
                             ),
                         )
                     }
