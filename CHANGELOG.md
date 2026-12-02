@@ -132,6 +132,10 @@ the repository history.
   filter, `distinctBy` and sort over several intermediate lists.
 - The studio wall filter resolves whether the query is blank once per call
   instead of once per wallpaper.
+- Home builds the category row and the new-wallpaper row with direct loops:
+  blank removal, deduplication and the prefix happen in one pass with a
+  pre-sized result, and the new row stops at its limit instead of wrapping the
+  feed in a sequence of filters and taking a slice.
 
 ### Feed
 

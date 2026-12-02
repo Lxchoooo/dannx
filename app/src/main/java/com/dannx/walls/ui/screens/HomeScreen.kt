@@ -393,21 +393,43 @@ fun HomeScreen(
     val showHero = plainFeed && featured.isNotEmpty()
     // Fila de recién llegados: los primeros del feed, sin repetir lo que ya
     // está arriba en el hero o en la tarjeta del día.
-    val heroIds = remember(featured) { featured.map { it.id }.toHashSet() }
+    val heroIds = remember(featured) {
+        featured.mapTo(HashSet(featured.size * 2)) { it.id }
+    }
     val dailyId = state.dailyWallpaper?.id
     val newWallpapers = remember(state.wallpapers, heroIds, dailyId) {
-        state.wallpapers.asSequence()
-            .filterNot { it.isDeleted }
-            .filterNot { it.id in heroIds || it.id == dailyId }
-            .take(NEW_ROW_COUNT)
-            .toList()
+        // Un recorrido manual con corte temprano evita la cadena de secuencia
+        // (iteradores y lambdas por fondo) cuando solo hacen falta unas pocas
+        // tarjetas de la cabecera.
+        val result = ArrayList<Wallpaper>(NEW_ROW_COUNT)
+        for (wallpaper in state.wallpapers) {
+            if (wallpaper.isDeleted) continue
+            if (wallpaper.id in heroIds || wallpaper.id == dailyId) continue
+            result.add(wallpaper)
+            if (result.size >= NEW_ROW_COUNT) break
+        }
+        result
     }
     val categories = remember(state.wallpapers, state.categories) {
-        val names = state.categories.map { it.name }
-            .ifEmpty { state.categoryNames.ifEmpty { DefaultCategories } }
-        listOf(CategoryAll, CategoryFeatured) + names.filter { it.isNotBlank() }
-            .distinct()
-            .sorted()
+        // Un solo recorrido sobre la fuente elegida: descarte de vacíos y
+        // deduplicación en el mismo paso, sin `map`, `filter`, `distinct` ni
+        // la lista concatenada del prefijo.
+        val unique = ArrayList<String>()
+        val seen = HashSet<String>()
+        fun addName(name: String) {
+            if (name.isNotBlank() && seen.add(name)) unique.add(name)
+        }
+        when {
+            state.categories.isNotEmpty() -> state.categories.forEach { addName(it.name) }
+            state.categoryNames.isNotEmpty() -> state.categoryNames.forEach(::addName)
+            else -> DefaultCategories.forEach(::addName)
+        }
+        unique.sort()
+        ArrayList<String>(unique.size + 2).apply {
+            add(CategoryAll)
+            add(CategoryFeatured)
+            addAll(unique)
+        }
     }
     // Se recrea cuando cambia la cantidad de destacados para que el carrusel
     // siempre conozca el total actual.
