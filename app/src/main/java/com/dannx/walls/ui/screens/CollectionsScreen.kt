@@ -268,10 +268,24 @@ private fun CollectionCard(
     sessionUserId: String?,
     onClick: () -> Unit,
 ) {
-    val visibleWallpapers = remember(collection.id, collection.wallpaperIds, wallpapersById) {
-        collection.wallpaperIds.mapNotNull { wallpapersById[it] }
+    // La tarjeta solo necesita la portada y cuántos fondos siguen visibles.
+    // Antes se materializaba la lista completa por cada colección en cada
+    // cambio del feed; ahora se resuelve en una pasada y se corta en la
+    // primera coincidencia.
+    val (cover, visibleCount) = remember(
+        collection.id,
+        collection.wallpaperIds,
+        wallpapersById,
+    ) {
+        var visible = 0
+        var first: Wallpaper? = null
+        collection.wallpaperIds.forEach { id ->
+            val wallpaper = wallpapersById[id] ?: return@forEach
+            visible++
+            if (first == null) first = wallpaper
+        }
+        first to visible
     }
-    val cover = visibleWallpapers.firstOrNull()
     // Misma condición que `UiState.canEdit`, sin arrastrar todo el estado.
     val mine = !isDemo &&
         (collection.isLocal || sessionUserId == collection.ownerId)
@@ -341,18 +355,19 @@ private fun CollectionCard(
                     )
                 }
             }
+            val collectionScrim = remember {
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.2f),
+                        Color.Black.copy(alpha = 0.82f),
+                    ),
+                )
+            }
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.2f),
-                                Color.Black.copy(alpha = 0.82f),
-                            ),
-                        ),
-                    ),
+                    .background(collectionScrim),
             )
             Row(
                 modifier = Modifier
@@ -380,7 +395,7 @@ private fun CollectionCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val total = collection.wallpaperIds.size
-                val visible = visibleWallpapers.size
+                val visible = visibleCount
                 val countText = if (visible == total) {
                     pluralStringResource(
                         R.plurals.collection_meta,

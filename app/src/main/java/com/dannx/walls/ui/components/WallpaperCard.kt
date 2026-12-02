@@ -282,22 +282,24 @@ fun WallpaperCard(
     // mantienen las esquinas redondeadas y la respuesta al tacto sin crear un
     // RenderNode por tarjeta visible.
     val cardShape = MaterialTheme.shapes.extraLarge
-    // El feed no usa pulsación larga: `combinedClickable` monta un detector
-    // extra por tarjeta. Cuando no hay `onLongClick`, `clickable` alcanza.
-    val clickModifier = if (onLongClick != null) {
-        Modifier.combinedClickable(
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = onClick,
-            onLongClick = onLongClick,
-            onLongClickLabel = longClickLabel,
-        )
-    } else {
-        Modifier.clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = onClick,
-        )
+    // La cadena de clic se rearma en cada recomposición (por ejemplo al
+    // cambiar el corazón). Se recuerda por callbacks para no rehacerla.
+    val clickModifier = remember(interactionSource, onClick, onLongClick, longClickLabel) {
+        if (onLongClick != null) {
+            Modifier.combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = longClickLabel,
+            )
+        } else {
+            Modifier.clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+        }
     }
     Box(
         modifier = modifier
@@ -550,10 +552,15 @@ private fun WallpaperImage(
     val lite = LocalLiteMode.current
     // La tarjeta normal comparte su foto con el detalle; el hero y las filas
     // compactas no, porque pueden convivir con otra copia del mismo fondo.
-    val sharedModifier = if (isHero || !share) {
-        Modifier
-    } else {
-        Modifier.sharedWallpaperImage(wallpaper.id)
+    // La cadena de modificadores se rearma en cada recomposición de la tarjeta.
+    // Se recuerda por fondo para que el estado de favorito o la animación de
+    // presión no vuelvan a construirla.
+    val sharedModifier = remember(wallpaper.id, isHero, share) {
+        if (isHero || !share) {
+            Modifier
+        } else {
+            Modifier.sharedWallpaperImage(wallpaper.id)
+        }
     }
     val heroSize = if (isHero) heroImageSize(heroWidth, heroHeight) else null
     val model = remember(wallpaper.id, wallpaper.thumbnailUrl, isHero, heroSize, lite) {

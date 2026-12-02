@@ -27,9 +27,12 @@ enum class WallpaperColor(val key: String) {
 
 private val accents = "\\p{M}+".toRegex()
 
-private fun normalizeColorText(value: String): String =
-    Normalizer.normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(accents, "")
+private fun normalizeColorText(value: String): String {
+    val lower = value.trim().lowercase(Locale.ROOT)
+    // Los tags suelen ser ASCII; se evita NFD + regex salvo que haya acentos.
+    if (lower.all { it.code < 0x80 }) return lower
+    return Normalizer.normalize(lower, Normalizer.Form.NFD).replace(accents, "")
+}
 
 private val tagColors = mapOf(
     "rojo" to WallpaperColor.RED,

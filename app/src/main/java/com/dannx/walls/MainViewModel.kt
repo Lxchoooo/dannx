@@ -822,10 +822,9 @@ class MainViewModel(
         candidates: List<Wallpaper>,
         limit: Int = RELATED_LIMIT,
     ): List<Wallpaper> {
-        val currentTags = allTags(current.tags)
-            .map { it.lowercase(Locale.ROOT) }
-            .toSet()
+        val currentTags = current.lowerTags.toSet()
         val category = current.category.trim()
+        val categoryKey = category.lowercase(Locale.ROOT)
         return candidates.asSequence()
             .filter { it.id != current.id && !it.isDeleted && !it.isArchived }
             .distinctBy { it.id }
@@ -833,12 +832,10 @@ class MainViewModel(
                 val shared = if (currentTags.isEmpty()) {
                     0
                 } else {
-                    allTags(candidate.tags).count {
-                        it.lowercase(Locale.ROOT) in currentTags
-                    }
+                    candidate.lowerTags.count { it in currentTags }
                 }
-                val sameCategory = category.isNotEmpty() &&
-                    candidate.category.trim().equals(category, ignoreCase = true)
+                val sameCategory = categoryKey.isNotEmpty() &&
+                    candidate.lowerCategory == categoryKey
                 candidate to (shared * 2 + if (sameCategory) 1 else 0)
             }
             .filter { it.second > 0 }
@@ -2821,7 +2818,7 @@ class MainViewModel(
                 rule.displayTag.equals(old, ignoreCase = true)
         }
         val targets = _state.value.studioWallpapers.filter { wallpaper ->
-            allTags(wallpaper.tags).any { it.equals(old, ignoreCase = true) }
+            wallpaper.allTagValues.any { it.equals(old, ignoreCase = true) }
         }
         // Un cambio solo de mayúsculas también se aplica: así se fusionan dos
         // etiquetas que se diferenciaban únicamente por cómo estaban escritas.
@@ -2847,7 +2844,7 @@ class MainViewModel(
                 }
         }
         val update: (Wallpaper) -> Wallpaper = { wallpaper ->
-            val tags = allTags(wallpaper.tags)
+            val tags = wallpaper.allTagValues
                 .map { if (it.equals(old, ignoreCase = true)) new else it }
                 .distinctBy { it.lowercase(Locale.ROOT) }
                 .take(TagsLimit)
@@ -2886,7 +2883,7 @@ class MainViewModel(
                 }
                 // Los valores guardados como varios hashtags no coinciden con
                 // el renombre exacto del servidor: se normalizan y se guardan.
-                targets.filter { allTags(it.tags) != it.tags }.forEach { wallpaper ->
+                targets.filter { it.allTagValues != it.tags }.forEach { wallpaper ->
                     val next = update(wallpaper)
                     api.updateWallpaper(
                         wallpaperId = wallpaper.id,

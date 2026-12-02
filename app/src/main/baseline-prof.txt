@@ -22562,7 +22562,6 @@ HSPLcom/dannx/walls/ui/components/WallpaperCardKt;->WallpaperCard$lambda$7$0(Lja
 HSPLcom/dannx/walls/ui/components/WallpaperCardKt;->WallpaperCard(Lcom/dannx/walls/data/Wallpaper;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;ZLjava/lang/String;ZLandroidx/compose/runtime/Composer;II)V
 HSPLcom/dannx/walls/ui/components/WallpaperCardKt;->WallpaperImage--jt2gSs(Lcom/dannx/walls/data/Wallpaper;ZZFLandroidx/compose/runtime/Composer;II)V
 HSPLcom/dannx/walls/ui/components/WallpaperCardKt;->getHeroHeight()F
-HSPLcom/dannx/walls/ui/components/WallpaperCardKt;->screenImageSize-8Feqmps(FLandroidx/compose/runtime/Composer;I)J
 HSPLcom/dannx/walls/ui/components/WallpaperCardKt;->wallpaperThumbRequest$default(Landroid/content/Context;Lcom/dannx/walls/data/Wallpaper;ZILjava/lang/Object;)Lcoil/request/ImageRequest;
 HSPLcom/dannx/walls/ui/components/WallpaperCardKt;->wallpaperThumbRequest(Landroid/content/Context;Lcom/dannx/walls/data/Wallpaper;Z)Lcoil/request/ImageRequest;
 Lcom/dannx/walls/ui/components/WallpaperCardKt$$ExternalSyntheticLambda0;

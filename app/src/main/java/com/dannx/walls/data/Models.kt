@@ -63,9 +63,17 @@ data class Wallpaper(
         }
     }
 
+    /** Etiquetas ya separadas (los valores compuestos se abren una sola vez). */
+    internal val allTagValues: List<String> by lazy { allTags(tags) }
+
     /** Etiquetas separadas y en minúsculas, listas para comparar filtros. */
     internal val lowerTags: List<String> by lazy {
-        allTags(tags).map { it.lowercase(Locale.ROOT) }
+        allTagValues.map { it.lowercase(Locale.ROOT) }
+    }
+
+    /** Categoría normalizada, para comparar filtros sin `equals(ignoreCase)`. */
+    internal val lowerCategory: String by lazy {
+        category.trim().lowercase(Locale.ROOT)
     }
 
     /**
@@ -154,9 +162,14 @@ val DefaultCategories = listOf(
 
 private val accents = "\\p{M}+".toRegex()
 
-internal fun normalizeSearch(value: String): String =
-    Normalizer.normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(accents, "")
+internal fun normalizeSearch(value: String): String {
+    val lower = value.trim().lowercase(Locale.ROOT)
+    // La mayoría de títulos, autores y etiquetas son ASCII. NFD + regex solo
+    // cuando hace falta: en el caso común esto corre al construir la caché de
+    // cada fondo y al teclear en el buscador.
+    if (lower.all { it.code < 0x80 }) return lower
+    return Normalizer.normalize(lower, Normalizer.Form.NFD).replace(accents, "")
+}
 
 private val adjacentHashtags = Regex("\\s+(?=#)")
 
@@ -164,10 +177,16 @@ private val adjacentHashtags = Regex("\\s+(?=#)")
  * Separa un valor guardado que junta varios hashtags ("#playa #sol") en
  * etiquetas individuales. No corta nombres con espacios que no son hashtags.
  */
-fun splitTagValue(value: String): List<String> =
-    value.split(adjacentHashtags)
+fun splitTagValue(value: String): List<String> {
+    val cleaned = value.trim().trimStart('#').trim()
+    if (cleaned.isEmpty()) return emptyList()
+    // El caso común es un solo hashtag. Sin otro '#' no hay nada que separar,
+    // así que se evita el regex (esto corre por cada etiqueta de cada fondo).
+    if (cleaned.indexOf('#') < 0) return listOf(cleaned)
+    return value.split(adjacentHashtags)
         .map { it.trim().trimStart('#').trim() }
         .filter { it.isNotEmpty() }
+}
 
 /** Todas las etiquetas de un fondo, con los valores compuestos ya separados. */
 fun allTags(tags: List<String>): List<String> =
@@ -192,8 +211,14 @@ fun primaryTag(tags: List<String>): String? {
         .map { it.trim() }
         .firstOrNull { it.isNotEmpty() }
         ?: return null
-    val boundary = nextHashtag.find(first)
-    val value = if (boundary == null) first else first.take(boundary.range.first)
+    // Casi todas las etiquetas son un solo valor. Si no hay otro '#' después
+    // del primero, el regex no puede encontrar nada: se evita el escaneo.
+    val value = if (first.indexOf('#', startIndex = 1) < 0) {
+        first
+    } else {
+        val boundary = nextHashtag.find(first)
+        if (boundary == null) first else first.take(boundary.range.first)
+    }
     return value.trimStart('#').trim().takeIf { it.isNotEmpty() }
 }
 
@@ -215,12 +240,14 @@ fun collectTags(items: List<Wallpaper>): List<String> {
             previous.first to previous.second + 1
         }
     }
-    return counts.values
+    return counts.entries
         .sortedWith(
-            compareByDescending<Pair<String, Int>> { it.second }
-                .thenBy { it.first.lowercase(Locale.ROOT) },
+            // La clave del mapa ya está en minúsculas: ordenar por ella evita
+            // repetir `lowercase` en cada comparación.
+            compareByDescending<Map.Entry<String, Pair<String, Int>>> { it.value.second }
+                .thenBy { it.key },
         )
-        .map { it.first }
+        .map { it.value.first }
 }
 
 /**
@@ -244,12 +271,12 @@ fun collectTagValues(items: List<Wallpaper>): List<String> {
             previous.first to previous.second + 1
         }
     }
-    return counts.values
+    return counts.entries
         .sortedWith(
-            compareByDescending<Pair<String, Int>> { it.second }
-                .thenBy { it.first.lowercase(Locale.ROOT) },
+            compareByDescending<Map.Entry<String, Pair<String, Int>>> { it.value.second }
+                .thenBy { it.key },
         )
-        .map { it.first }
+        .map { it.value.first }
 }
 
 /**
@@ -273,7 +300,7 @@ fun mergeTagCatalog(catalog: List<String>, items: List<Wallpaper>): List<String>
 fun collectAllTags(items: List<Wallpaper>): List<Pair<String, Int>> {
     val counts = linkedMapOf<String, Pair<String, Int>>()
     items.forEach { wallpaper ->
-        allTags(wallpaper.tags).forEach { tag ->
+        wallpaper.allTagValues.forEach { tag ->
             val key = tag.lowercase(Locale.ROOT)
             val previous = counts[key]
             counts[key] = if (previous == null) {
@@ -283,11 +310,12 @@ fun collectAllTags(items: List<Wallpaper>): List<Pair<String, Int>> {
             }
         }
     }
-    return counts.values
+    return counts.entries
         .sortedWith(
-            compareByDescending<Pair<String, Int>> { it.second }
-                .thenBy { it.first.lowercase(Locale.ROOT) },
+            compareByDescending<Map.Entry<String, Pair<String, Int>>> { it.value.second }
+                .thenBy { it.key },
         )
+        .map { it.value }
 }
 
 fun filterWallpapers(
@@ -305,15 +333,20 @@ fun filterWallpapers(
     val wantedTags = tags
         .mapNotNull { primaryTag(listOf(it))?.lowercase(Locale.ROOT) }
         .filter { it.isNotBlank() }
+        .toSet()
+    // La categoría se normaliza una vez; antes cada fondo pagaba un
+    // `equals(ignoreCase = true)` carácter por carácter.
+    val wantedCategory = category?.trim()?.lowercase(Locale.ROOT)
     return items.filter { wallpaper ->
         val matchesCategory = when (category) {
             null, CategoryAll, "Todos" -> true
             CategoryFeatured, "Destacados" -> wallpaper.featured
-            else -> wallpaper.category.equals(category, ignoreCase = true)
+            else -> wallpaper.lowerCategory == wantedCategory
         }
         if (!matchesCategory) return@filter false
         // Las etiquetas de cada fondo se separan y normalizan una sola vez por
-        // instancia; el filtro solo compara valores ya en minúsculas.
+        // instancia; el filtro solo compara valores ya en minúsculas. El
+        // conjunto evita recorrer la lista de etiquetas elegidas por cada tag.
         val matchesTag = if (wantedTags.isNotEmpty()) {
             wallpaper.lowerTags.any { it in wantedTags }
         } else {

@@ -96,7 +96,10 @@ fun FavoritesScreen(
             filterWallpapers(items, searchQuery, null)
         }
         if (sortByName) {
-            matched.sortedBy { it.title.lowercase(Locale.ROOT) }
+            matched
+                .map { it to it.title.lowercase(Locale.ROOT) }
+                .sortedBy { it.second }
+                .map { it.first }
         } else {
             matched
         }

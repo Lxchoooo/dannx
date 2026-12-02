@@ -56,7 +56,6 @@ import com.dannx.walls.data.TagCategory
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
-import com.dannx.walls.data.allTags
 import com.dannx.walls.ui.components.BackdropGlass
 
 @Composable
@@ -722,7 +721,7 @@ internal fun TagEditDialog(
     var next by remember(tag) { mutableStateOf(tag) }
     val matching = remember(tag, wallpapers) {
         wallpapers.filter { wallpaper ->
-            allTags(wallpaper.tags).any { it.equals(tag, ignoreCase = true) }
+            wallpaper.allTagValues.any { it.equals(tag, ignoreCase = true) }
         }
     }
     val commonCategoryId = remember(matching) {
@@ -808,7 +807,7 @@ internal fun TagEditDialog(
                         null
                     } else {
                         wallpapers.asSequence()
-                            .flatMap { allTags(it.tags).asSequence() }
+                            .flatMap { it.allTagValues.asSequence() }
                             .firstOrNull { label ->
                                 label.equals(wanted, ignoreCase = true) &&
                                     !label.equals(tag, ignoreCase = true)

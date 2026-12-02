@@ -268,9 +268,13 @@ internal fun TagsPanel(
     // El filtro y el orden se resuelven una vez por consulta: antes se
     // ordenaba la lista completa dentro del `forEach` en cada recomposición.
     val visibleTags = remember(counts, tagQuery) {
-        counts.filter { (tag, _) ->
-            tagQuery.isBlank() || tag.contains(tagQuery.trim(), ignoreCase = true)
-        }.sortedBy { it.first.lowercase(Locale.ROOT) }
+        val term = tagQuery.trim()
+        counts.asSequence()
+            .filter { term.isBlank() || it.first.contains(term, ignoreCase = true) }
+            .map { it to it.first.lowercase(Locale.ROOT) }
+            .sortedBy { it.second }
+            .map { it.first }
+            .toList()
     }
     OutlinedTextField(
         value = tagQuery,

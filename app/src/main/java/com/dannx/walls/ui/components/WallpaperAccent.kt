@@ -35,6 +35,26 @@ import kotlin.math.max
 val LocalLastAccent = staticCompositionLocalOf<MutableState<Color?>> { mutableStateOf(null) }
 
 /**
+ * Últimos acentos resueltos, por URL. Volver a un fondo (detalle -> atrás ->
+ * detalle, o abrir un relacionado y regresar) ya no vuelve a decodificar la
+ * miniatura ni a promediar sus píxeles. Son colores, no bitmaps: 64 entradas
+ * ocupan unos pocos KB y el tope mantiene el costo acotado.
+ */
+private const val ACCENT_CACHE_SIZE = 64
+private val accentCache = object : LinkedHashMap<String, Color>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Color>): Boolean =
+        size > ACCENT_CACHE_SIZE
+}
+
+private fun cachedAccent(url: String): Color? = synchronized(accentCache) {
+    accentCache[url]
+}
+
+private fun storeAccent(url: String, color: Color) {
+    synchronized(accentCache) { accentCache[url] = color }
+}
+
+/**
  * Saca un color representativo de la pared para teñir detalles de la pantalla.
  * Se calcula una sola vez por imagen y el resultado se anima, así el botón, el
  * favorito y el degradado cambian de color junto con el fondo y no de golpe.
@@ -45,8 +65,11 @@ fun rememberWallpaperAccent(url: String, fallback: Color): Color {
     val lite = LocalLiteMode.current
     val reduceMotion = LocalReduceMotion.current
     val lastAccent = LocalLastAccent.current
+    // Un acierto de caché arranca con el color correcto: sin destello del
+    // acento anterior al volver a una pantalla ya visitada.
     var accent by remember(url) {
-        mutableStateOf(if (lite) fallback else (lastAccent.value ?: fallback))
+        val cached = if (lite) null else cachedAccent(url)
+        mutableStateOf(cached ?: if (lite) fallback else (lastAccent.value ?: fallback))
     }
     LaunchedEffect(url, lite) {
         // En lite no se decodifica la imagen solo para sacar un color: es
@@ -55,11 +78,19 @@ fun rememberWallpaperAccent(url: String, fallback: Color): Color {
             accent = fallback
             return@LaunchedEffect
         }
+        cachedAccent(url)?.let { cached ->
+            accent = cached
+            lastAccent.value = cached
+            return@LaunchedEffect
+        }
         // Si la foto no se puede analizar se conserva el color anterior: el
         // acento nunca debe caer al del tema en medio de un cambio.
-        val extracted = extractAccent(context, url) ?: accent
-        accent = extracted
-        lastAccent.value = extracted
+        val resolved = extractAccent(context, url)
+        if (resolved != null) {
+            storeAccent(url, resolved)
+            accent = resolved
+            lastAccent.value = resolved
+        }
     }
     return animateColorAsState(
         targetValue = accent,

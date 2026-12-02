@@ -34,7 +34,13 @@ internal fun orderHomeWallpapers(
     seed: Int,
 ): List<Wallpaper> = when (order) {
     HomeOrder.RECENT -> items
-    HomeOrder.TITLE -> items.sortedBy { it.title.lowercase(Locale.ROOT) }
+    // Se calcula la clave una vez por fondo: el comparador solo compara
+    // strings ya listos en vez de repetir `lowercase` en cada comparación.
+    HomeOrder.TITLE -> items
+        .map { it to it.title.lowercase(Locale.ROOT) }
+        .sortedBy { it.second }
+        .map { it.first }
+
     HomeOrder.RANDOM -> items.sortedBy { item -> shuffleKey(item.id.hashCode(), seed) }
 }
 

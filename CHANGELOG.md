@@ -55,6 +55,21 @@ the repository history.
 - The studio collection order dialog indexes wallpapers once, and the tag panel
   checks orphan rules against a prepared set instead of comparing every rule
   with every tag.
+- Search normalisation takes a fast path for plain ASCII text, and tag splitting
+  and the primary tag skip their regex when there is nothing to cut, so building
+  the caches no longer pays for accent stripping on every title or hashtag.
+- Home remembers the normalised tag and author groups while the catalogue and
+  feed are unchanged: typing only compares ready strings instead of re-running
+  Unicode normalisation and deduplication on each keystroke.
+- Sorting by title, category or tag name precomputes each lowercase key once
+  instead of rebuilding it inside every comparator call, and tag filters use a
+  set for the selected values instead of scanning the list per wallpaper.
+- The detail screen remembers the previous and next wallpaper per feed snapshot,
+  the collection cover counts visible wallpapers in one pass, and the card click
+  and shared-image modifier chains are reused across recompositions.
+- Resolved wallpaper accents are cached per URL, so returning to a wallpaper
+  reuses the colour without decoding its thumbnail again and without flashing
+  the previous screen's accent.
 
 ### Feed
 

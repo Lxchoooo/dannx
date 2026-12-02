@@ -20,7 +20,6 @@ import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
-import com.dannx.walls.data.allTags
 
 @Composable
 internal fun StudioSignOutDialog(
@@ -295,7 +294,7 @@ internal fun StudioTagDeleteDialog(
 ) {
     val affected = remember(tag, wallpapers) {
         wallpapers.count { wallpaper ->
-            allTags(wallpaper.tags).any { it.equals(tag, ignoreCase = true) }
+            wallpaper.allTagValues.any { it.equals(tag, ignoreCase = true) }
         }
     }
     ConfirmDialog(

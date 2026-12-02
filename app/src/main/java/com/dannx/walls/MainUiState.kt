@@ -277,24 +277,6 @@ data class UiState(
         index
     }
 
-    private val searchableTags: List<Pair<String, String>> by lazy {
-        availableTags.map { normalizeSearch(it) to it }
-    }
-
-    private val searchableAuthors: List<Pair<String, String>> by lazy {
-        val seen = hashSetOf<String>()
-        wallpapers.mapNotNull { wallpaper ->
-            val author = wallpaper.author.trim()
-            if (author.isBlank() || !seen.add(author.lowercase(Locale.ROOT))) {
-                null
-            } else {
-                // `searchAuthor` vive en el fondo y sobrevive a los `copy` del
-                // estado, así que teclear no repite la normalización NFD.
-                wallpaper.searchAuthor to author
-            }
-        }
-    }
-
     /** Si una etiqueta del inicio está dentro del filtro actual. */
     fun isTagSelected(label: String): Boolean {
         val key = primaryTag(listOf(label))?.lowercase(Locale.ROOT) ?: return false
@@ -325,21 +307,6 @@ data class UiState(
             .firstOrNull()
             ?: return null
         return categoriesById[rule.categoryId]
-    }
-
-    /** Etiquetas y autores que coinciden con lo que se está escribiendo. */
-    val searchSuggestions: List<String> by lazy {
-        val term = normalizeSearch(query)
-        if (term.length < 2) {
-            emptyList()
-        } else {
-            val tags = searchableTags.filter { it.first.contains(term) }
-            val authors = searchableAuthors.filter { it.first.contains(term) }
-            (tags + authors)
-                .distinctBy { it.second.lowercase(Locale.ROOT) }
-                .take(6)
-                .map { it.second }
-        }
     }
 
     val myCollections: List<WallpaperCollection> by lazy {
@@ -389,4 +356,45 @@ data class UiState(
         isDemo || collection.isLocal ||
             (session != null && session.userId == collection.ownerId)
 
+}
+
+/**
+ * Etiquetas listas para sugerencias: par (texto normalizado, texto visible).
+ * Inicio las recuerda mientras el catálogo no cambie, así teclear solo compara
+ * strings ya normalizados y no repite NFD sobre cada etiqueta.
+ */
+internal fun normalizedTagSuggestions(tags: List<String>): List<Pair<String, String>> =
+    tags.map { normalizeSearch(it) to it }
+
+/**
+ * Autores únicos listos para sugerencias. `Wallpaper.searchAuthor` cachea la
+ * normalización en el propio fondo, que sobrevive a los `copy` del estado, así
+ * escribir no vuelve a pasar cientos de autores por NFD.
+ */
+internal fun normalizedAuthorSuggestions(items: List<Wallpaper>): List<Pair<String, String>> {
+    val seen = hashSetOf<String>()
+    return items.mapNotNull { wallpaper ->
+        val author = wallpaper.author.trim()
+        if (author.isBlank() || !seen.add(wallpaper.searchAuthor)) {
+            null
+        } else {
+            wallpaper.searchAuthor to author
+        }
+    }
+}
+
+/** Cruza los grupos ya normalizados con la consulta actual y deja seis ideas. */
+internal fun matchingSearchSuggestions(
+    query: String,
+    tags: List<Pair<String, String>>,
+    authors: List<Pair<String, String>>,
+): List<String> {
+    val term = normalizeSearch(query)
+    if (term.length < 2) return emptyList()
+    return (tags.asSequence().filter { it.first.contains(term) } +
+        authors.asSequence().filter { it.first.contains(term) })
+        .distinctBy { it.first }
+        .take(6)
+        .map { it.second }
+        .toList()
 }

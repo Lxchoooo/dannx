@@ -130,6 +130,9 @@ import com.dannx.walls.ErrorKind
 import com.dannx.walls.R
 import com.dannx.walls.LoadState
 import com.dannx.walls.UiState
+import com.dannx.walls.matchingSearchSuggestions
+import com.dannx.walls.normalizedAuthorSuggestions
+import com.dannx.walls.normalizedTagSuggestions
 import com.dannx.walls.ui.components.DebugRecompositionCounters
 import com.dannx.walls.data.CategoryAll
 import com.dannx.walls.data.CategoryFeatured
@@ -259,10 +262,18 @@ fun HomeScreen(
         homeOrderName = picked.name
     }
     val availableTags = remember(state.tagCatalog, state.wallpapers) { state.availableTags }
-    // Las sugerencias recorren etiquetas y autores ya normalizados: se
-    // calculan una vez por consulta y no en cada composición del campo.
-    val searchSuggestions = remember(state.query, state.wallpapers, availableTags) {
-        state.searchSuggestions
+    // Las sugerencias comparan grupos ya normalizados. Se recuerdan mientras no
+    // cambien el catálogo o el feed: teclear solo recorre listas listas, sin
+    // repetir NFD ni deduplicar cientos de autores en cada tecla.
+    val searching = state.query.trim().length >= 2
+    val tagSuggestions = remember(searching, availableTags) {
+        if (searching) normalizedTagSuggestions(availableTags) else emptyList()
+    }
+    val authorSuggestions = remember(searching, state.wallpapers) {
+        if (searching) normalizedAuthorSuggestions(state.wallpapers) else emptyList()
+    }
+    val searchSuggestions = remember(state.query, tagSuggestions, authorSuggestions) {
+        matchingSearchSuggestions(state.query, tagSuggestions, authorSuggestions)
     }
     // Clave de la animación de entrada: se arma una vez y no por cada tarjeta
     // que se compone al scrollear.

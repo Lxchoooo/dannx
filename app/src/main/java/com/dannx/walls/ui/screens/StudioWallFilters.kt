@@ -13,7 +13,7 @@ internal fun filterStudioWalls(
     categoryName: (Wallpaper) -> String,
 ): List<Wallpaper> {
     val term = query.trim()
-    return walls
+    val filtered = walls
         .filter { it.isArchived == showArchived }
         .filter { categoryId == null || it.categoryId == categoryId }
         .filter { !featuredOnly || it.featured }
@@ -22,16 +22,31 @@ internal fun filterStudioWalls(
                 wallpaper.title.contains(term, ignoreCase = true) ||
                 wallpaper.tags.any { tag -> tag.contains(term, ignoreCase = true) }
         }
-        .let { filtered ->
-            when (sort) {
-                StudioWallSort.TITLE -> filtered.sortedBy { it.title.lowercase(Locale.ROOT) }
-                StudioWallSort.CATEGORY -> filtered.sortedWith(
-                    compareBy<Wallpaper> { categoryName(it).lowercase(Locale.ROOT) }
-                        .thenBy { it.title.lowercase(Locale.ROOT) },
+    // Antes cada comparación del orden volvía a pasar título y categoría a
+    // minúsculas (O(n log n) asignaciones por tecla). Ahora se calcula cada
+    // clave una sola vez y el comparador solo compara strings ya listos.
+    return when (sort) {
+        StudioWallSort.TITLE -> filtered
+            .map { it to it.title.lowercase(Locale.ROOT) }
+            .sortedBy { it.second }
+            .map { it.first }
+
+        StudioWallSort.CATEGORY -> filtered
+            .map {
+                Triple(
+                    it,
+                    categoryName(it).lowercase(Locale.ROOT),
+                    it.title.lowercase(Locale.ROOT),
                 )
-                StudioWallSort.RECENT -> filtered.sortedByDescending {
-                    it.createdAt.ifBlank { it.id }
-                }
             }
+            .sortedWith(
+                compareBy<Triple<Wallpaper, String, String>> { it.second }
+                    .thenBy { it.third },
+            )
+            .map { it.first }
+
+        StudioWallSort.RECENT -> filtered.sortedByDescending {
+            it.createdAt.ifBlank { it.id }
         }
+    }
 }

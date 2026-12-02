@@ -937,9 +937,18 @@ private fun MainApp(
                                     LaunchedEffect(wallpaper.id) {
                                         viewModel.loadRelatedWallpapers(wallpaper)
                                     }
-                                    val detailIndex = state.wallpapers.indexOfFirst { it.id == wallpaper.id }
-                                    val previous = state.wallpapers.getOrNull(detailIndex - 1)
-                                    val next = state.wallpapers.getOrNull(detailIndex + 1)
+                                    // Se resuelve una vez por feed y fondo: antes
+                                    // cada recomposición del detalle (favorito,
+                                    // progreso, avisos) recorría el feed entero.
+                                    val (previous, next) = remember(
+                                        state.wallpapers,
+                                        wallpaper.id,
+                                    ) {
+                                        val index = state.wallpapers
+                                            .indexOfFirst { it.id == wallpaper.id }
+                                        state.wallpapers.getOrNull(index - 1) to
+                                            state.wallpapers.getOrNull(index + 1)
+                                    }
                                     val detailDestinationId = entry.destination.id
                                     val detailCollections = remember(
                                         state.isDemo,
