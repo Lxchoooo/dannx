@@ -556,7 +556,14 @@ internal fun CollectionOrderDialog(
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit,
 ) {
-    val byId = remember(wallpapers) { wallpapers.associateBy { it.id } }
+    val byId = remember(wallpapers) {
+        // Índice de solo consulta: `associateBy` construye un `LinkedHashMap`
+        // ordenado que nadie recorre. Un `HashMap` pre-dimensionado evita esa
+        // reserva extra y conserva el último id repetido, igual que antes.
+        val index = HashMap<String, Wallpaper>(wallpapers.size * 2)
+        wallpapers.forEach { index[it.id] = it }
+        index
+    }
     val initial = remember(collection.id, collection.wallpaperIds, byId) {
         collection.wallpaperIds.filter { it in byId }
     }
@@ -726,9 +733,22 @@ internal fun TagEditDialog(
         }
     }
     val commonCategoryId = remember(matching) {
-        matching.mapNotNull { it.categoryId?.takeIf(String::isNotBlank) }
-            .distinct()
-            .singleOrNull()
+        // Una pasada y sin listas intermedias: `distinct().singleOrNull()`
+        // creaba una lista con todas las categorías no nulas solo para
+        // comprobar si había una sola distinta. Se corta en la primera
+        // discrepancia.
+        var common: String? = null
+        var shared = true
+        for (wallpaper in matching) {
+            val id = wallpaper.categoryId?.takeIf(String::isNotBlank) ?: continue
+            if (common == null) {
+                common = id
+            } else if (common != id) {
+                shared = false
+                break
+            }
+        }
+        if (shared) common else null
     }
     var categoryId by remember(tag, rule) {
         mutableStateOf(rule?.categoryId ?: commonCategoryId)

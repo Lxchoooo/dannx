@@ -190,22 +190,15 @@ internal fun WallpaperEditorSheet(
     val permissionText = stringResource(R.string.error_permission)
     val unexpectedText = stringResource(R.string.error_unexpected)
 
-    val current = listOf(
-        title,
-        author,
-        categoryName,
-        categoryId ?: "",
-        tags.joinToString("%"),
-        featured.toString(),
-    )
-    val dirty = current != listOf(
-        wallpaper.title,
-        wallpaper.author,
-        wallpaper.category,
-        wallpaper.categoryId ?: "",
-        wallpaper.tags.joinToString("%"),
-        wallpaper.featured.toString(),
-    )
+    // Comparaciones directas: antes se armaban dos listas de seis cadenas
+    // (con los tags unidos por `%`) en cada recomposición de la hoja, una por
+    // tecla. Mismo resultado, sin asignaciones ni un recorrido extra.
+    val dirty = title != wallpaper.title ||
+        author != wallpaper.author ||
+        categoryName != wallpaper.category ||
+        categoryId != wallpaper.categoryId ||
+        tags != wallpaper.tags ||
+        featured != wallpaper.featured
 
     fun closeOrAsk() {
         // Mientras el aviso de descarte está abierto, los toques de fondo no
@@ -567,12 +560,23 @@ private fun EditorTagChips(
         )
         Spacer(Modifier.height(4.dp))
         val cleanDraft = draft.trim().trimStart('#').trim().take(TAG_MAX_LENGTH)
-        val additions = parseTags(draft)
-            .map { it.take(TAG_MAX_LENGTH) }
-            .filterNot { candidate ->
-                tags.any { it.equals(candidate, ignoreCase = true) }
-            }
-            .take((TagsLimit - tags.size).coerceAtLeast(0))
+        // El borrador se analiza una vez por texto y no por recomposición: al
+        // escribir el título o tocar otra parte de la hoja, `draft` no cambió
+        // y el regex de `parseTags` se evita por completo. La lista de
+        // agregados también se reutiliza mientras no cambien el borrador ni
+        // los tags ya puestos.
+        val parsedDraft = remember(draft) { parseTags(draft) }
+        val additions = remember(parsedDraft, tags) {
+            parsedDraft
+                .map { it.take(TAG_MAX_LENGTH) }
+                .filterNot { candidate ->
+                    tags.any { it.equals(candidate, ignoreCase = true) }
+                }
+                .take((TagsLimit - tags.size).coerceAtLeast(0))
+        }
+        val hasOverlongTag = remember(parsedDraft) {
+            parsedDraft.any { it.length > TAG_MAX_LENGTH }
+        }
         val duplicate = tags.size < TagsLimit && additions.isEmpty() && cleanDraft.isNotBlank()
         LazyRow(
             state = listState,
@@ -632,7 +636,7 @@ private fun EditorTagChips(
                             Text(stringResource(R.string.editor_tags_limit, TagsLimit))
                         cleanDraft.isNotBlank() && duplicate ->
                             Text(stringResource(R.string.editor_tag_duplicate))
-                        parseTags(draft).any { it.length > TAG_MAX_LENGTH } ->
+                        hasOverlongTag ->
                             Text(stringResource(R.string.editor_tag_length))
                         else -> {}
                     }

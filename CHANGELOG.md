@@ -153,6 +153,15 @@ the repository history.
   keyed by the demo flag, the feed and the admin list, so the demo merge is
   reused across state copies and the published count no longer resolves the
   lazy list inside the lazy row.
+- The wallpaper editor checks for unsaved changes with direct field
+  comparisons instead of building and comparing two six-string lists on every
+  keystroke, and its tag draft is parsed once per text instead of on every
+  recomposition of the sheet.
+- The publish panel parses its tag text once and reuses the result for the
+  category rule and the preview, so typing the title no longer re-runs the tag
+  splitter; the tag editor derives the shared category in one early-exiting
+  pass, and the collection order dialog indexes its wallpapers in a pre-sized
+  `HashMap` since it only looks ids up.
 
 ### Feed
 

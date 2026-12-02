@@ -108,10 +108,14 @@ internal fun PublishPanel(
         }
     }
 
+    // El texto de tags se analiza una sola vez por contenido: antes el mismo
+    // `parseTags` corría en el `remember` de la regla y otra vez en cada
+    // recomposición del panel (por ejemplo, al escribir el título).
+    val parsedTags = remember(tagsText) { parseTags(tagsText) }
     // Si la etiqueta principal ya tiene una categoría asignada y el
     // administrador no eligió otra a mano, se propone esa.
-    val tagRuleCategory = remember(tagsText, state.tagCategories) {
-        state.categoryForTags(parseTags(tagsText))
+    val tagRuleCategory = remember(parsedTags, state.tagCategories) {
+        state.categoryForTags(parsedTags)
     }
     LaunchedEffect(tagRuleCategory?.id, categoryTouched) {
         if (!categoryTouched && tagRuleCategory != null) {
@@ -230,7 +234,7 @@ internal fun PublishPanel(
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium,
             )
-            TagPreviewChips(parseTags(tagsText))
+            TagPreviewChips(parsedTags)
             Spacer(Modifier.height(14.dp))
             Text(
                 stringResource(R.string.studio_collection_optional),
