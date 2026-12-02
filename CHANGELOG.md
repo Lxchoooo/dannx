@@ -30,6 +30,8 @@ the repository history.
 - The floating dock casts a soft shadow tinted with the primary colour instead of
   a neutral grey one, so it follows dynamic colour and reads as a floating
   surface rather than a hard edge.
+- The dock also has a subtle vertical glass gradient and a brighter top edge, so
+  it looks lit instead of flat while keeping its opaque, readable fill.
 - “Surprise me” is a tonal pill, visually separate from the category filters it
   shares a row with.
 

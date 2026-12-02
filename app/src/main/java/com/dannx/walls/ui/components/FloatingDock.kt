@@ -9,7 +9,8 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,8 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -92,6 +96,31 @@ fun FloatingDock(
     var rowOrigin by remember { mutableStateOf(Offset.Zero) }
     // Pestaña que el dedo lleva tomada mientras arrastra; se pinta pulsada.
     var dragRoute by remember { mutableStateOf<String?>(null) }
+    val colors = MaterialTheme.colorScheme
+    val isLight = colors.surface.luminance() > 0.5f
+    // Vidrio: el tinte se aclara en el borde superior y se apaga en el inferior,
+    // así la píldora tiene volumen sin perder legibilidad sobre el contenido.
+    val dockTop = lerp(
+        colors.surfaceContainerHigh,
+        Color.White,
+        if (isLight) 0.16f else 0.10f,
+    )
+    val dockBottom = lerp(
+        colors.surfaceContainerHigh,
+        Color.Black,
+        if (isLight) 0.05f else 0.14f,
+    )
+    val dockFill = remember(dockTop, dockBottom) {
+        Brush.verticalGradient(listOf(dockTop, dockBottom))
+    }
+    val dockEdge = remember(colors.outlineVariant, isLight) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isLight) 0.85f else 0.22f),
+                colors.outlineVariant.copy(alpha = if (isLight) 0.45f else 0.35f),
+            ),
+        )
+    }
     Surface(
         // Sombra tintada con el color primario en vez de gris: el mismo recurso
         // de las superficies flotantes de la referencia, adaptado al color
@@ -100,21 +129,19 @@ fun FloatingDock(
             elevation = 16.dp,
             shape = CircleShape,
             clip = false,
-            ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+            ambientColor = colors.primary.copy(alpha = 0.16f),
+            spotColor = colors.primary.copy(alpha = 0.24f),
         ),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        color = Color.Transparent,
+        contentColor = colors.onSurface,
         shadowElevation = 0.dp,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-        ),
     ) {
         Row(
             modifier = Modifier
                 .height(FloatingDockHeight)
+                .background(dockFill, CircleShape)
+                .border(1.dp, dockEdge, CircleShape)
                 .animateContentSize(animationSpec = Motion.spatial(reduceMotion))
                 .onGloballyPositioned { rowOrigin = it.positionInRoot() }
                 .pointerInput(items) {
