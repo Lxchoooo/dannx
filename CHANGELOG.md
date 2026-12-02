@@ -42,8 +42,7 @@ the repository history.
   reuse the API connection pool with their own dispatcher, avoiding TLS
   handshakes without competing with data calls.
 - The root no longer collects the UI state twice: `MainActivity` passes the
-  already collected state down to the tree, and the window size class is
-  remembered instead of recalculated on every emit.
+  already collected state down to the tree.
 
 ### Feed
 
