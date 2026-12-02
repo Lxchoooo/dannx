@@ -19,6 +19,8 @@ the repository history.
 
 ### Performance
 
+- The wallpaper editor keeps its top scrim gradient between recompositions, so
+  dragging crop and adjustment sliders no longer rebuilds it on every frame.
 - Startup no longer waits for the offline cache to finish decoding before
   requesting the first page: both run at once and whichever paints first wins,
   so a cold start shows content sooner.

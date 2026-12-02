@@ -377,6 +377,16 @@ private fun EditorBody(
     onApply: () -> Unit,
 ) {
     val preview = state.preview ?: return
+    // La franja de arriba solo oscurece los iconos del sistema y no cambia con
+    // los ajustes: se arma una vez aunque el editor recompona en cada desliz.
+    val topScrim = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Black.copy(alpha = 0.42f),
+                Color.Transparent,
+            ),
+        )
+    }
     var toolName by rememberSaveable { mutableStateOf(EditorTool.CROP.name) }
     val tool = EditorTool.entries.firstOrNull { it.name == toolName } ?: EditorTool.CROP
     var panelOpen by rememberSaveable { mutableStateOf(false) }
@@ -481,14 +491,7 @@ private fun EditorBody(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .height(110.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.42f),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
+                .background(topScrim),
         )
 
         AnimatedVisibility(
