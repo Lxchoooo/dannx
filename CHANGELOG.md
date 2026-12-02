@@ -19,6 +19,9 @@ the repository history.
 
 ### Performance
 
+- The wallpaper detail caches its accent halo and lock-screen scrim gradients,
+  so recompositions from zoom, action progress and the clock no longer allocate
+  a new brush each time.
 - The offline cache hydrates its wallpaper and collection files in parallel,
   including the failure fallback, so startup no longer waits for two disk reads
   and JSON parses one after the other.

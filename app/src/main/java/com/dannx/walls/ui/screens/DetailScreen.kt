@@ -597,18 +597,21 @@ fun DetailScreen(
 
             // Halo con el color de la foto detrás de los controles. Es un
             // degradado, no un desenfoque: cuesta una fracción de frame.
+            // El pincel depende solo del acento: se reutiliza mientras el
+            // color no cambie en vez de rearmarlo en cada recomposición.
+            val halo = remember(accent) {
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.55f to accent.copy(alpha = 0.14f),
+                    1f to accent.copy(alpha = 0.32f),
+                )
+            }
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(360.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.55f to accent.copy(alpha = 0.14f),
-                            1f to accent.copy(alpha = 0.32f),
-                        ),
-                    ),
+                    .background(halo),
             )
             Column(
                 modifier = Modifier
@@ -1271,17 +1274,20 @@ private fun LockScreenPreview(
             blurRadius = 14f,
         )
     }
+    // El velo de la simulación de bloqueo es constante, pero el reloj
+    // recompondrá cada cuarto de minuto: se crea una vez y no por tick.
+    val lockScrim = remember {
+        Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.5f),
+            0.3f to Color.Black.copy(alpha = 0.16f),
+            0.7f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.6f),
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.5f),
-                    0.3f to Color.Black.copy(alpha = 0.16f),
-                    0.7f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.6f),
-                ),
-            )
+            .background(lockScrim)
             .clickable(
                 interactionSource = dismissInteraction,
                 indication = null,
