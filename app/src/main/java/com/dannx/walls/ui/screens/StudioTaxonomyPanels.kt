@@ -267,16 +267,22 @@ internal fun TagsPanel(
         return
     }
     var tagQuery by rememberSaveable { mutableStateOf("") }
-    // El filtro y el orden se resuelven una vez por consulta: antes se
-    // ordenaba la lista completa dentro del `forEach` en cada recomposición.
-    val visibleTags = remember(counts, tagQuery) {
+    // El orden alfabético no depende de la consulta: se resuelve una vez por
+    // catálogo y cada tecla solo filtra la lista ya ordenada. Antes cada
+    // consulta armaba una cadena de `Sequence` con pares temporales, pasaba
+    // cada etiqueta a minúsculas y volvía a ordenar todo.
+    val sortedTags = remember(counts) {
+        counts.sortedBy { it.first.lowercase(Locale.ROOT) }
+    }
+    val visibleTags = remember(sortedTags, tagQuery) {
         val term = tagQuery.trim()
-        counts.asSequence()
-            .filter { term.isBlank() || it.first.contains(term, ignoreCase = true) }
-            .map { it to it.first.lowercase(Locale.ROOT) }
-            .sortedBy { it.second }
-            .map { it.first }
-            .toList()
+        if (term.isEmpty()) {
+            sortedTags
+        } else {
+            // `contains(ignoreCase = true)` compara carácter a carácter sin
+            // crear una minúscula nueva por etiqueta y por tecla.
+            sortedTags.filter { it.first.contains(term, ignoreCase = true) }
+        }
     }
     OutlinedTextField(
         value = tagQuery,

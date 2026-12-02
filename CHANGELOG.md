@@ -27,8 +27,12 @@ the repository history.
 - Selection sets and selected items in Favourites and collection detail are
   remembered per selection change, so scrolling and animations no longer rebuild
   them on every recomposition.
-- The studio tag panel filters and sorts its list once per query instead of
-  sorting inside each row of the loop.
+- The studio tag panel sorts the catalogue once per studio list, and each search
+  only filters that already sorted list instead of decorating, lowercasing and
+  re-sorting every tag on each keystroke.
+- The bulk tag editor indexes the selected ids once and counts affected
+  wallpapers in a single pass, instead of scanning the selection per wallpaper
+  and building an intermediate list just to count it.
 - Locale-aware sorting uses `Locale.ROOT` consistently, and uppercase labels and
   category names in cards are cached per wallpaper instead of recomputed when a
   card recomposes.

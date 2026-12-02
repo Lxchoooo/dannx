@@ -168,21 +168,28 @@ internal fun BulkTagsDialog(
     val add = mode == "add"
     val cleanTag = tag.trim().trimStart('#').trim()
     val studioWalls = rememberStudioWallpapers(state)
+    // La selección puede ser grande: se indexa una vez por cambio en lugar de
+    // recorrer la lista de ids por cada fondo del Estudio.
+    val selected = remember(selectedIds) { selectedIds.toSet() }
     val duplicated = remember(
         studioWalls,
-        selectedIds,
+        selected,
         add,
         cleanTag,
     ) {
-        studioWalls
-            .filter { it.id in selectedIds }
-            .count { wall ->
-                if (add) {
-                    wall.tags.any { it.equals(cleanTag, ignoreCase = true) }
-                } else {
-                    wall.tags.firstOrNull()?.equals(cleanTag, ignoreCase = true) == true
-                }
+        // Un solo recorrido decide si el tag ya existe en los fondos elegidos,
+        // sin construir una lista intermedia solo para contarla.
+        var found = 0
+        studioWalls.forEach { wall ->
+            if (wall.id !in selected) return@forEach
+            val matches = if (add) {
+                wall.tags.any { it.equals(cleanTag, ignoreCase = true) }
+            } else {
+                wall.tags.firstOrNull()?.equals(cleanTag, ignoreCase = true) == true
             }
+            if (matches) found++
+        }
+        found
     }
     AlertDialog(
         onDismissRequest = { mode = null },
