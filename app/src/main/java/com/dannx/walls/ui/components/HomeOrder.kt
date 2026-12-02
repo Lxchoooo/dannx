@@ -41,7 +41,13 @@ internal fun orderHomeWallpapers(
         .sortedBy { it.second }
         .map { it.first }
 
-    HomeOrder.RANDOM -> items.sortedBy { item -> shuffleKey(item.id.hashCode(), seed) }
+    // Igual que TITLE: la clave aleatoria se calcula una vez por fondo. Con
+    // `sortedBy` directo el comparador llamaba a `shuffleKey` en cada
+    // comparación, así que mezclar N fondos pagaba N log N mezclas de bits.
+    HomeOrder.RANDOM -> items
+        .map { item -> shuffleKey(item.id.hashCode(), seed) to item }
+        .sortedBy { it.first }
+        .map { it.second }
 }
 
 /**

@@ -188,16 +188,21 @@ data class UiState(
     // nueva aunque los datos no hubieran cambiado. `lazy` mantiene el costo
     // fuera de la composición y lo paga solo quien realmente usa la lista.
     val filtered: List<Wallpaper> by lazy {
-        filterWallpapers(wallpapers, query, category, tag, tags.toList())
-            .filterNot { it.isDeleted }
-            .filter { color == null || wallpaperColors[it.id] == color }
-            .let { items ->
-                if (category == CategoryFeatured) {
-                    items.sortedBy { it.featuredPosition }
-                } else {
-                    items
-                }
-            }
+        val matched = filterWallpapers(wallpapers, query, category, tag, tags.toList())
+        // El descarte de borrados y el filtro de color van en una sola pasada:
+        // antes se materializaba una lista descartando borrados y otra entera
+        // para aplicar el color, incluso cuando no había color elegido.
+        val chosenColor = color
+        val visible = if (chosenColor == null) {
+            matched.filterNot { it.isDeleted }
+        } else {
+            matched.filter { !it.isDeleted && wallpaperColors[it.id] == chosenColor }
+        }
+        if (category == CategoryFeatured) {
+            visible.sortedBy { it.featuredPosition }
+        } else {
+            visible
+        }
     }
 
     val featured: List<Wallpaper> by lazy {

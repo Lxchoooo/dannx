@@ -90,6 +90,11 @@ the repository history.
 - The studio wall filter applies archived, category, featured and text checks in
   a single pass, and each card builds its test tag once instead of on every
   recomposition.
+- The home filter merges the deleted-row check and the optional colour filter
+  into one pass, so selecting a colour no longer builds two intermediate lists
+  and clearing it no longer copies the whole result just to keep it unchanged.
+- Random home order computes each wallpaper's shuffle key once and sorts the
+  decorated pairs, instead of rehashing the id inside every comparison.
 
 ### Feed
 
