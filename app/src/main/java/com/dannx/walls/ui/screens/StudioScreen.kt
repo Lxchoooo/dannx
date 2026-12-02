@@ -129,7 +129,7 @@ fun StudioScreen(
     // El filtrado y la ordenación del panel de paredes son O(n) sobre todo el
     // estudio; se memoizan acá (donde hay `remember`) y no dentro de la
     // extensión de `LazyListScope`, que se re-evalúa en cada recomposición.
-    val studioWalls = state.studioWallpapers
+    val studioWalls = rememberStudioWallpapers(state)
     val archivedCount = remember(studioWalls) { studioWalls.count { it.isArchived } }
     val visibleWalls = remember(
         studioWalls,
@@ -242,6 +242,7 @@ fun StudioScreen(
                         state = state,
                         walls = visibleWalls,
                         archivedCount = archivedCount,
+                        totalWallsCount = studioWalls.size,
                         showArchived = showArchivedWalls,
                         onToggleArchived = {
                             showArchivedWalls = !showArchivedWalls
@@ -448,7 +449,7 @@ fun StudioScreen(
     collectionWalls?.let { collection ->
         StudioCollectionWallsDialog(
             collection = collection,
-            wallpapers = state.studioWallpapers,
+            wallpapers = studioWalls,
             onDismiss = { collectionWalls = null },
             onSave = { selectedIds ->
                 onSetCollectionWallpapers(collection.id, selectedIds.toList())
@@ -459,7 +460,7 @@ fun StudioScreen(
     collectionOrder?.let { collection ->
         StudioCollectionOrderDialog(
             collection = collection,
-            wallpapers = state.studioWallpapers,
+            wallpapers = studioWalls,
             onDismiss = { collectionOrder = null },
             onSave = { ids ->
                 onReorderCollection(collection.id, ids)
@@ -556,7 +557,7 @@ fun StudioScreen(
     tagToDelete?.let { tag ->
         StudioTagDeleteDialog(
             tag = tag,
-            wallpapers = state.studioWallpapers,
+            wallpapers = studioWalls,
             onDismiss = { tagToDelete = null },
             onDelete = { deletedTag ->
                 onDeleteTag(deletedTag)
@@ -566,7 +567,7 @@ fun StudioScreen(
     }
     if (showTagCreate) {
         StudioTagCreateDialog(
-            wallpapers = state.studioWallpapers,
+            wallpapers = studioWalls,
             onDismiss = { showTagCreate = false },
             onSave = { tag, ids ->
                 onAddTag(tag, ids)

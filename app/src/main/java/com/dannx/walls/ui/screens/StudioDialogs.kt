@@ -167,13 +167,14 @@ internal fun BulkTagsDialog(
 
     val add = mode == "add"
     val cleanTag = tag.trim().trimStart('#').trim()
+    val studioWalls = rememberStudioWallpapers(state)
     val duplicated = remember(
-        state.studioWallpapers,
+        studioWalls,
         selectedIds,
         add,
         cleanTag,
     ) {
-        state.studioWallpapers
+        studioWalls
             .filter { it.id in selectedIds }
             .count { wall ->
                 if (add) {

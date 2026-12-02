@@ -65,9 +65,10 @@ internal fun CategoriesPanel(
     onDelete: (WallpaperCategory) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
-    val counts = remember(state.studioWallpapers) {
+    val studioWalls = rememberStudioWallpapers(state)
+    val counts = remember(studioWalls) {
         buildMap<String, Int> {
-            state.studioWallpapers.forEach { wallpaper ->
+            studioWalls.forEach { wallpaper ->
                 val id = wallpaper.categoryId ?: return@forEach
                 this[id] = (this[id] ?: 0) + 1
             }
@@ -222,8 +223,9 @@ internal fun TagsPanel(
     onDelete: (String) -> Unit,
     onClearRule: (String) -> Unit,
 ) {
-    val counts = remember(state.studioWallpapers) {
-        collectAllTags(state.studioWallpapers)
+    val studioWalls = rememberStudioWallpapers(state)
+    val counts = remember(studioWalls) {
+        collectAllTags(studioWalls)
     }
     // Las reglas y los tags huérfanos se dibujan en el mismo panel: un solo
     // índice de nombres evita recorrer `state.categories` por cada fila.

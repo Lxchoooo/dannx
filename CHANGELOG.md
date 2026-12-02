@@ -148,6 +148,11 @@ the repository history.
 - The studio overview counts archived and featured wallpapers in one walk,
   remembers the derived studio list by its source lists so unrelated state
   copies no longer rebuild the demo merge, and reads the trash count once.
+- The whole studio (walls panel, featured order, category and tag panels,
+  dialogs and bulk tag editor) shares one `rememberStudioWallpapers` helper
+  keyed by the demo flag, the feed and the admin list, so the demo merge is
+  reused across state copies and the published count no longer resolves the
+  lazy list inside the lazy row.
 
 ### Feed
 

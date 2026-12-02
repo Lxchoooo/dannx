@@ -80,6 +80,7 @@ internal fun LazyListScope.wallsPanel(
     state: UiState,
     walls: List<Wallpaper>,
     archivedCount: Int,
+    totalWallsCount: Int,
     showArchived: Boolean,
     onToggleArchived: () -> Unit,
     query: String,
@@ -196,7 +197,7 @@ internal fun LazyListScope.wallsPanel(
                         archivedCount,
                     )
                     else -> {
-                        val publishedCount = state.studioWallpapers.size - archivedCount
+                        val publishedCount = totalWallsCount - archivedCount
                         pluralStringResource(
                             R.plurals.studio_published_count,
                             publishedCount,

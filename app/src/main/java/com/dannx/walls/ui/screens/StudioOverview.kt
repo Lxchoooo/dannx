@@ -60,14 +60,9 @@ internal fun StudioOverview(
     onOpenFeaturedOrder: () -> Unit,
     onOpenTrash: () -> Unit,
 ) {
-    // Recordar la lista derivada por sus fuentes evita que cada `copy` del
-    // estado (avisos, progreso, sesión) reconstruya la fusión del modo demo al
-    // leer `studioWallpapers`, aunque el Estudio siga abierto.
-    val studioWalls = remember(
-        state.isDemo,
-        state.wallpapers,
-        state.adminWallpapers,
-    ) { state.studioWallpapers }
+    // La lista del Estudio se recuerda por sus fuentes: cada `copy` del estado
+    // (avisos, progreso, sesión) ya no reconstruye la fusión del modo demo.
+    val studioWalls = rememberStudioWallpapers(state)
     // Archivados y destacados en un solo recorrido: antes cada contador
     // recorría la lista completa por separado en cada cambio del Estudio.
     val (archived, featured) = remember(studioWalls) {

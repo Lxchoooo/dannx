@@ -188,8 +188,9 @@ internal fun FeaturedOrderPanel(
     state: UiState,
     onMove: (String, Int) -> Unit,
 ) {
-    val featured = remember(state.studioWallpapers) {
-        state.studioWallpapers
+    val studioWalls = rememberStudioWallpapers(state)
+    val featured = remember(studioWalls) {
+        studioWalls
             .filter { it.featured && !it.isArchived }
             .sortedBy { it.featuredPosition }
     }

@@ -173,8 +173,9 @@ internal fun StudioCategoryDeleteDialog(
     onDismiss: () -> Unit,
     onDelete: (String, String?) -> Unit,
 ) {
-    val affected = remember(category.id, state.studioWallpapers) {
-        state.studioWallpapers.count { it.categoryId == category.id }
+    val studioWalls = rememberStudioWallpapers(state)
+    val affected = remember(category.id, studioWalls) {
+        studioWalls.count { it.categoryId == category.id }
     }
     CategoryDeleteDialog(
         category = category,
@@ -274,9 +275,10 @@ internal fun StudioTagEditDialog(
     onSave: (String, String?) -> Unit,
     onClearRule: () -> Unit,
 ) {
+    val studioWalls = rememberStudioWallpapers(state)
     TagEditDialog(
         tag = tag,
-        wallpapers = state.studioWallpapers,
+        wallpapers = studioWalls,
         categories = state.categories,
         rule = state.tagCategory(tag),
         onDismiss = onDismiss,
