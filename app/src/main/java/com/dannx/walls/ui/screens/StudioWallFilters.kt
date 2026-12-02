@@ -27,7 +27,9 @@ internal fun filterStudioWalls(
     }
     // Antes cada comparación del orden volvía a pasar título y categoría a
     // minúsculas (O(n log n) asignaciones por tecla). Ahora se calcula cada
-    // clave una sola vez y el comparador solo compara strings ya listos.
+    // clave una sola vez y el comparador solo compara strings ya listos. Lo
+    // mismo vale para la fecha: el selector de `sortedByDescending` se evalúa
+    // en cada comparación, no una vez por fondo.
     return when (sort) {
         StudioWallSort.TITLE -> filtered
             .map { it to it.title.lowercase(Locale.ROOT) }
@@ -48,8 +50,9 @@ internal fun filterStudioWalls(
             )
             .map { it.first }
 
-        StudioWallSort.RECENT -> filtered.sortedByDescending {
-            it.createdAt.ifBlank { it.id }
-        }
+        StudioWallSort.RECENT -> filtered
+            .map { it to it.createdAt.ifBlank { it.id } }
+            .sortedByDescending { it.second }
+            .map { it.first }
     }
 }

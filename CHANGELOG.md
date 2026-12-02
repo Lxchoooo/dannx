@@ -19,6 +19,8 @@ the repository history.
 
 ### Performance
 
+- Studio's recent order resolves each wallpaper's sort key once instead of on
+  every comparison, matching the title and category orders.
 - The wallpaper editor keeps its top scrim gradient between recompositions, so
   dragging crop and adjustment sliders no longer rebuilds it on every frame.
 - Startup no longer waits for the offline cache to finish decoding before
