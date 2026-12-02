@@ -32,6 +32,18 @@ the repository history.
 - Locale-aware sorting uses `Locale.ROOT` consistently, and uppercase labels and
   category names in cards are cached per wallpaper instead of recomputed when a
   card recomposes.
+- Search precomputes and caches the normalised text (title, category, author and
+  tags) and the lowercased tags per wallpaper, so each keystroke only compares
+  strings instead of running accent stripping and regex splitting again. This
+  also covers tag filtering, which now compares pre-lowercased values.
+- Coil keeps an explicit memory cache capped at 20% of the app heap and a disk
+  cache capped at 256 MB in the existing `image_cache` folder, so storage use no
+  longer grows without bound on devices with lots of free space. Image requests
+  reuse the API connection pool with their own dispatcher, avoiding TLS
+  handshakes without competing with data calls.
+- The root no longer collects the UI state twice: `MainActivity` passes the
+  already collected state down to the tree, and the window size class is
+  remembered instead of recalculated on every emit.
 
 ### Feed
 

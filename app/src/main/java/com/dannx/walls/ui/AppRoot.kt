@@ -156,9 +156,13 @@ private val tabs = listOf(
 private val topTabRoutes: Set<String?> = tabs.map { it.route }.toSet()
 
 @Composable
-fun AppRoot(viewModel: MainViewModel, startTab: String = "home") {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-
+fun AppRoot(
+    viewModel: MainViewModel,
+    state: UiState,
+    startTab: String = "home",
+) {
+    // El estado llega desde MainActivity, que ya lo colecciona para el tema:
+    // una sola suscripción alcanza y evita recomponer dos veces por emisión.
     AnimatedContent(
         targetState = state.onboardingDone,
         transitionSpec = {

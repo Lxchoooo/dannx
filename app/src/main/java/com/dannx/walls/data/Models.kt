@@ -40,6 +40,33 @@ data class Wallpaper(
 
     val isDeleted: Boolean
         get() = deletedAt.isNotBlank()
+
+    /**
+     * Texto ya normalizado para las búsquedas locales. Se calcula una sola vez
+     * por fondo: escribir en el buscador vuelve a filtrar toda la lista en cada
+     * tecla y normalizar título, categoría, autor y etiquetas es lo más caro.
+     */
+    internal val searchBlob: String by lazy {
+        buildString {
+            // Separar los campos con NUL conserva el comportamiento anterior
+            // (la consulta nunca cruza de un campo a otro), cosa que un espacio
+            // no garantiza.
+            append(normalizeSearch(title))
+            append('\u0000')
+            append(normalizeSearch(category))
+            append('\u0000')
+            append(normalizeSearch(author))
+            tags.forEach { tag ->
+                append('\u0000')
+                append(normalizeSearch(tag))
+            }
+        }
+    }
+
+    /** Etiquetas separadas y en minúsculas, listas para comparar filtros. */
+    internal val lowerTags: List<String> by lazy {
+        allTags(tags).map { it.lowercase(Locale.ROOT) }
+    }
 }
 
 @Immutable
@@ -269,7 +296,7 @@ fun filterWallpapers(
     // igual que se muestra en Inicio, para que ese filtro siga encontrando el
     // fondo en vez de descartarlo.
     val wantedTags = tags
-        .mapNotNull { primaryTag(listOf(it)) }
+        .mapNotNull { primaryTag(listOf(it))?.lowercase(Locale.ROOT) }
         .filter { it.isNotBlank() }
     return items.filter { wallpaper ->
         val matchesCategory = when (category) {
@@ -278,24 +305,17 @@ fun filterWallpapers(
             else -> wallpaper.category.equals(category, ignoreCase = true)
         }
         if (!matchesCategory) return@filter false
-        // `allTags` reparte y deduplica las etiquetas de cada fondo: solo hace
-        // falta cuando hay filtro de etiquetas, que es lo menos común.
+        // Las etiquetas de cada fondo se separan y normalizan una sola vez por
+        // instancia; el filtro solo compara valores ya en minúsculas.
         val matchesTag = if (wantedTags.isNotEmpty()) {
-            allTags(wallpaper.tags).any { value ->
-                wantedTags.any { it.equals(value, ignoreCase = true) }
-            }
+            wallpaper.lowerTags.any { it in wantedTags }
         } else {
             tag == null ||
                 wallpaper.tags.firstOrNull()?.equals(tag, ignoreCase = true) == true
         }
         if (!matchesTag) return@filter false
-        // Normalizar título, categoría, autor y etiquetas (NFD + regex) es lo
-        // caro de la búsqueda: se hace solo para los fondos que ya pasaron los
-        // filtros anteriores.
-        term.isBlank() ||
-            normalizeSearch(wallpaper.title).contains(term) ||
-            normalizeSearch(wallpaper.category).contains(term) ||
-            normalizeSearch(wallpaper.author).contains(term) ||
-            wallpaper.tags.any { normalizeSearch(it).contains(term) }
+        // El texto de búsqueda también vive cacheado en el fondo, así las
+        // teclas siguientes no repiten NFD + regex sobre la misma lista.
+        term.isBlank() || wallpaper.searchBlob.contains(term)
     }
 }
