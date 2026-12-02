@@ -136,6 +136,12 @@ the repository history.
   blank removal, deduplication and the prefix happen in one pass with a
   pre-sized result, and the new row stops at its limit instead of wrapping the
   feed in a sequence of filters and taking a slice.
+- Favourites skip the selection set and the selected-item filter while nothing
+  is selected, answer "all selected" from the already filtered items instead of
+  scanning the grid again, and reuse that remembered set when removing.
+- Collections indexes the feed in a pre-sized `HashMap` for id lookups, since
+  no caller iterates the index, instead of paying for the ordered map that
+  `associateBy` builds.
 
 ### Feed
 

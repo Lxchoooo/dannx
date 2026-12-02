@@ -107,7 +107,12 @@ fun CollectionsScreen(
     // lambda los datos que no cambian seguido, para que una emisión de estado
     // ajena (avisos, progreso, sesión) no recomponga cada tarjeta visible.
     val wallpapersById = remember(state.wallpapers) {
-        state.wallpapers.associateBy { it.id }
+        // Índice pre-dimensionado y sin orden: solo se consulta por id, y con
+        // HashMap se evita el LinkedHashMap que `associateBy` reserva por si
+        // alguien itera el resultado.
+        val index = HashMap<String, Wallpaper>(state.wallpapers.size * 2)
+        state.wallpapers.forEach { index[it.id] = it }
+        index
     }
     val isDemo = state.isDemo
     val sessionUserId = state.session?.userId

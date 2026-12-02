@@ -105,14 +105,22 @@ fun FavoritesScreen(
         }
     }
     // El conjunto y sus derivados se recalculan solo al cambiar la selección,
-    // no en cada recomposición de la grilla (scroll, foco, animaciones).
-    val selectedSet = remember(selectedIds) { selectedIds.toSet() }
+    // no en cada recomposición de la grilla (scroll, foco, animaciones). Sin
+    // selección no hace falta crear un set ni recorrer los favoritos visibles.
+    val selectedSet = remember(selectedIds) {
+        if (selectedIds.isEmpty()) emptySet<String>() else selectedIds.toSet()
+    }
     val selectedItems = remember(visibleItems, selectedSet) {
-        visibleItems.filter { it.id in selectedSet }
+        if (selectedSet.isEmpty()) {
+            emptyList<Wallpaper>()
+        } else {
+            visibleItems.filter { it.id in selectedSet }
+        }
     }
-    val allSelected = remember(visibleItems, selectedSet) {
-        visibleItems.isNotEmpty() && visibleItems.all { it.id in selectedSet }
-    }
+    // Si todos los visibles están en `selectedItems`, ya están todos marcados:
+    // se reutiliza el filtro anterior en vez de recorrer la grilla otra vez.
+    val allSelected = visibleItems.isNotEmpty() &&
+        selectedItems.size == visibleItems.size
     fun clearSelection() {
         selectionMode = false
         selectedIds = emptyList()
@@ -230,7 +238,7 @@ fun FavoritesScreen(
                             },
                             onRemove = if (selectedIds.isNotEmpty()) {
                                 {
-                                    onRemoveFavorites(selectedIds.toSet())
+                                    onRemoveFavorites(selectedSet)
                                     clearSelection()
                                 }
                             } else {
