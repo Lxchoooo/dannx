@@ -66,10 +66,14 @@ class Prefs(context: Context) : LocalStore {
     }
 
     override fun recentSearches(): List<String> {
-        val raw = prefs.getString(KEY_RECENT_SEARCHES, null) ?: return emptyList()
-        return runCatching {
-            json.decodeFromString<List<String>>(raw)
-        }.getOrDefault(emptyList())
+        recentSearchesCache?.let { return it }
+        val raw = prefs.getString(KEY_RECENT_SEARCHES, null)
+        val loaded = raw?.let { stored ->
+            runCatching { json.decodeFromString<List<String>>(stored) }
+                .getOrDefault(emptyList())
+        } ?: emptyList()
+        recentSearchesCache = loaded
+        return loaded
     }
 
     override fun rememberSearch(query: String) {
@@ -78,10 +82,14 @@ class Prefs(context: Context) : LocalStore {
         val updated = (listOf(normalized) + recentSearches()
             .filterNot { it.equals(normalized, ignoreCase = true) })
             .take(MAX_RECENT_SEARCHES)
+        recentSearchesCache = updated
         prefs.edit { putString(KEY_RECENT_SEARCHES, json.encodeToString(updated)) }
     }
 
     override fun clearRecentSearches() {
+        // También se descarta la copia en memoria: si no, el próximo
+        // `recentSearches()` devolvería búsquedas que el usuario ya borró.
+        recentSearchesCache = emptyList()
         prefs.edit { remove(KEY_RECENT_SEARCHES) }
     }
 
@@ -151,6 +159,12 @@ class Prefs(context: Context) : LocalStore {
     // cuando la app los guarda. Las escrituras mantienen la copia al día.
     @Volatile private var localCollectionsCache: List<WallpaperCollection>? = null
     @Volatile private var downloadsCache: Map<String, String>? = null
+    @Volatile private var recentSearchesCache: List<String>? = null
+    // El fondo del día se consulta al arrancar y al reanudar; se guarda con la
+    // fecha que lo respalda para no reutilizarlo cuando cambia el día.
+    @Volatile private var dailyWallpaperCache: Wallpaper? = null
+    @Volatile private var dailyWallpaperDate: String? = null
+    @Volatile private var dailyWallpaperLoaded: Boolean = false
 
     override fun localCollections(): List<WallpaperCollection> {
         localCollectionsCache?.let { return it }
@@ -187,12 +201,29 @@ class Prefs(context: Context) : LocalStore {
     }
 
     override fun dailyWallpaper(date: String): Wallpaper? {
-        if (prefs.getString(KEY_DAILY_DATE, null) != date) return null
-        val raw = prefs.getString(KEY_DAILY_WALLPAPER, null) ?: return null
-        return runCatching { json.decodeFromString<Wallpaper>(raw) }.getOrNull()
+        // La copia vale solo para la fecha consultada: al cambiar el día se
+        // vuelve a leer, así no se sirve el fondo de ayer.
+        if (dailyWallpaperLoaded && dailyWallpaperDate == date) {
+            return dailyWallpaperCache
+        }
+        val stored = prefs.getString(KEY_DAILY_DATE, null)
+        val loaded = if (stored == date) {
+            prefs.getString(KEY_DAILY_WALLPAPER, null)?.let { raw ->
+                runCatching { json.decodeFromString<Wallpaper>(raw) }.getOrNull()
+            }
+        } else {
+            null
+        }
+        dailyWallpaperDate = date
+        dailyWallpaperCache = loaded
+        dailyWallpaperLoaded = true
+        return loaded
     }
 
     override fun rememberDailyWallpaper(date: String, wallpaper: Wallpaper) {
+        dailyWallpaperDate = date
+        dailyWallpaperCache = wallpaper
+        dailyWallpaperLoaded = true
         prefs.edit {
             putString(KEY_DAILY_DATE, date)
             putString(KEY_DAILY_WALLPAPER, json.encodeToString(wallpaper))

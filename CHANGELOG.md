@@ -80,6 +80,9 @@ the repository history.
 - Local collections and downloaded paths keep a decoded copy in `Prefs`, so the
   feed merge and startup no longer re-parse the same JSON on every read; saving
   keeps that snapshot up to date.
+- Recent searches and the wallpaper of the day use the same in-memory snapshot:
+  the daily copy is tied to its date, so a new day re-reads instead of reusing
+  yesterday's pick, and clearing the history drops the cached list too.
 - Feed and detail-page responses discard archived, deleted and path-less rows at
   the DTO before building `Wallpaper` objects, so rows that would be filtered
   out no longer pay mapping and tag cleanup.
