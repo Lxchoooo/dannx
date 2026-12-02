@@ -262,6 +262,16 @@ fun HomeScreen(
         homeOrderName = picked.name
     }
     val availableTags = remember(state.tagCatalog, state.wallpapers) { state.availableTags }
+    // Referencias estables para la fila de etiquetas: Home se recompone en
+    // cada tecla y antes `state::isTagSelected`/`state::tagFilterValue` se
+    // recreaban aunque el catálogo y el feed no hubieran cambiado, lo que
+    // rearmaba cada chip visible.
+    val isTagSelected = remember(state.tags, state.tagCatalog, state.wallpapers) {
+        state::isTagSelected
+    }
+    val tagFilterValue = remember(state.tagCatalog, state.wallpapers) {
+        state::tagFilterValue
+    }
     // Las sugerencias comparan grupos ya normalizados. Se recuerdan mientras no
     // cambien el catálogo o el feed: teclear solo recorre listas listas, sin
     // repetir NFD ni deduplicar cientos de autores en cada tecla.
@@ -826,8 +836,8 @@ fun HomeScreen(
                     HomeTagFilterRow(
                         tags = availableTags,
                         allSelected = state.tags.isEmpty(),
-                        isSelected = state::isTagSelected,
-                        filterValue = state::tagFilterValue,
+                        isSelected = isTagSelected,
+                        filterValue = tagFilterValue,
                         onTagChange = onTagChange,
                     )
                 }

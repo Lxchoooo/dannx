@@ -194,10 +194,14 @@ data class UiState(
         // antes se materializaba una lista descartando borrados y otra entera
         // para aplicar el color, incluso cuando no había color elegido.
         val chosenColor = color
-        val visible = if (chosenColor == null) {
-            matched.filterNot { it.isDeleted }
-        } else {
-            matched.filter { !it.isDeleted && wallpaperColors[it.id] == chosenColor }
+        val visible = when {
+            chosenColor != null ->
+                matched.filter { !it.isDeleted && wallpaperColors[it.id] == chosenColor }
+            // `filterWallpapers` devuelve el mismo feed cuando no hay consulta
+            // ni filtros; si además no quedó ningún borrado se reutiliza tal
+            // cual, sin una segunda copia de toda la lista.
+            matched === wallpapers && wallpapers.none { it.isDeleted } -> wallpapers
+            else -> matched.filterNot { it.isDeleted }
         }
         if (category == CategoryFeatured) {
             visible.sortedBy { it.featuredPosition }

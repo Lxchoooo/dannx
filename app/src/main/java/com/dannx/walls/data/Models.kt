@@ -345,6 +345,14 @@ fun filterWallpapers(
     // La categoría se normaliza una vez; antes cada fondo pagaba un
     // `equals(ignoreCase = true)` carácter por carácter.
     val wantedCategory = category?.trim()?.lowercase(Locale.ROOT)
+    // Sin consulta ni filtros el resultado es la misma lista: devolverla sin
+    // copiarla evita recorrer y asignar el feed completo en cada arranque y al
+    // limpiar la búsqueda. Los llamadores no mutan el resultado.
+    val unfiltered = term.isBlank() &&
+        wantedTags.isEmpty() &&
+        tag == null &&
+        (category == null || category == CategoryAll || category == "Todos")
+    if (unfiltered) return items
     return items.filter { wallpaper ->
         val matchesCategory = when (category) {
             null, CategoryAll, "Todos" -> true

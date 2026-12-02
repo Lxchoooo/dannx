@@ -114,6 +114,13 @@ the repository history.
 - Ranking related wallpapers skips candidates with no shared tag or category
   before allocating their sort triple, instead of building and then discarding
   every zero-score entry.
+- The unfiltered feed is returned as-is instead of copied: `filterWallpapers`
+  short-circuits when there is no query, category or tag, and the home filter
+  reuses that list when nothing is deleted, so loading and clearing the search
+  no longer walk and allocate the whole feed twice.
+- The home tag row keeps its selection and filter callbacks stable per catalog,
+  feed and tag set, so typing in the search box no longer re-arms every visible
+  chip when the tags themselves did not change.
 
 ### Feed
 
