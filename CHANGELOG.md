@@ -19,6 +19,9 @@ the repository history.
 
 ### Performance
 
+- Startup no longer waits for the offline cache to finish decoding before
+  requesting the first page: both run at once and whichever paints first wins,
+  so a cold start shows content sooner.
 - Onboarding badges, logo cards, halos and the palette swatch now keep their
   gradient brushes across recompositions instead of rebuilding them on every
   pass.

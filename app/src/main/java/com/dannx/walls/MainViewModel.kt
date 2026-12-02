@@ -190,18 +190,23 @@ class MainViewModel(
             if (_state.value.color != null) classifyPendingColors()
         }
         viewModelScope.launch {
-            // Lo guardado se pinta primero y la red llega después: en un
-            // arranque normal no hay esqueleto de por medio.
-            val hydrated = try {
+            // Lo guardado se pinta en cuanto está listo: en un arranque normal
+            // no hay esqueleto de por medio.
+            try {
                 loadFromCache()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                false
+                // Sin caché legible el arranque sigue por la red.
             }
+        }
+        viewModelScope.launch {
+            // La primera página no espera a que termine de decodificarse el
+            // caché: ambos compiten y gana lo que llegue antes. Si la red
+            // responde primero, `loadFromCache` ve contenido y no lo pisa.
             loadDailyWallpaper()
             if (isOnline()) {
-                loadFeed(reloadMeta = true, preserveFeed = true, silent = hydrated)
+                loadFeed(reloadMeta = true, preserveFeed = true, silent = true)
             }
         }
     }
