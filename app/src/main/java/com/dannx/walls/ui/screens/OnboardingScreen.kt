@@ -487,6 +487,25 @@ private fun PageBadge(icon: ImageVector?, accent: Color, liteMode: Boolean) {
     }
 
     val badgeShape = scallopedBadgeShape()
+    // Los dos degradados dependen solo del acento de la página: se reutilizan
+    // entre recomposiciones en vez de reconstruirse con cada una.
+    val badgeFill = remember(accent) {
+        Brush.linearGradient(
+            listOf(
+                accent.copy(alpha = 0.26f),
+                accent.copy(alpha = 0.08f),
+            ),
+        )
+    }
+    val badgeBorder = remember(accent) {
+        Brush.linearGradient(
+            listOf(
+                accent.copy(alpha = 0.55f),
+                Color.Transparent,
+                accent.copy(alpha = 0.22f),
+            ),
+        )
+    }
     Box(
         modifier = Modifier
             .size(112.dp)
@@ -502,23 +521,10 @@ private fun PageBadge(icon: ImageVector?, accent: Color, liteMode: Boolean) {
                 spotColor = accent.copy(alpha = 0.7f),
             )
             .clip(badgeShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        accent.copy(alpha = 0.26f),
-                        accent.copy(alpha = 0.08f),
-                    ),
-                ),
-            )
+            .background(badgeFill)
             .border(
                 width = 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        accent.copy(alpha = 0.55f),
-                        Color.Transparent,
-                        accent.copy(alpha = 0.22f),
-                    ),
-                ),
+                brush = badgeBorder,
                 shape = badgeShape,
             ),
         contentAlignment = Alignment.Center,
@@ -626,6 +632,14 @@ private fun WordmarkContent(accent: Color, drift: State<Float>?) {
  */
 @Composable
 private fun LogoCard(color: Color, modifier: Modifier = Modifier) {
+    val cardFill = remember(color) {
+        Brush.verticalGradient(
+            listOf(
+                lerp(color, Color.White, 0.22f),
+                lerp(color, Color.Black, 0.05f),
+            ),
+        )
+    }
     Box(
         modifier
             .shadow(
@@ -635,14 +649,7 @@ private fun LogoCard(color: Color, modifier: Modifier = Modifier) {
                 spotColor = color.copy(alpha = 0.6f),
             )
             .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        lerp(color, Color.White, 0.22f),
-                        lerp(color, Color.Black, 0.05f),
-                    ),
-                ),
-            )
+            .background(cardFill)
             .border(
                 width = 1.dp,
                 color = Color.White.copy(alpha = 0.24f),
@@ -666,6 +673,11 @@ private fun FinishStage(accent: Color) {
         ),
         label = "finishStage",
     )
+    val halo = remember(accent) {
+        Brush.radialGradient(
+            listOf(accent.copy(alpha = 0.3f), Color.Transparent),
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -683,11 +695,7 @@ private fun FinishStage(accent: Color) {
                     scaleX = scale
                     scaleY = scale
                 }
-                .background(
-                    Brush.radialGradient(
-                        listOf(accent.copy(alpha = 0.3f), Color.Transparent),
-                    ),
-                ),
+                .background(halo),
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -799,17 +807,20 @@ private fun BackdropShapes(
     driftB: State<Float>?,
     breathe: State<Float>?,
 ) {
+    // El velo cambia con el acento de la página, no con las animaciones: se
+    // guarda por color para no recrear el pincel en cada pasada.
+    val veil = remember(accent) {
+        Brush.radialGradient(
+            listOf(accent.copy(alpha = 0.12f), Color.Transparent),
+        )
+    }
     Box(Modifier.fillMaxSize()) {
         // Velo del acento de la página: el fondo cambia de temperatura al
         // deslizar, sin competir con el texto.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        listOf(accent.copy(alpha = 0.12f), Color.Transparent),
-                    ),
-                ),
+                .background(veil),
         )
 
         // Cookie grande arriba a la derecha.

@@ -19,6 +19,9 @@ the repository history.
 
 ### Performance
 
+- Onboarding badges, logo cards, halos and the palette swatch now keep their
+  gradient brushes across recompositions instead of rebuilding them on every
+  pass.
 - The feed skeleton reuses its shimmer palette and block heights instead of
   allocating a new colour list for every block on every animation frame.
 - The wallpaper detail caches its accent halo and lock-screen scrim gradients,

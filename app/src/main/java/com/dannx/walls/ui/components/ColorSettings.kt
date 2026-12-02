@@ -269,16 +269,22 @@ private fun ColorSwatch(
                 amoled = false,
             )
         }
-        Brush.sweepGradient(
-            listOf(
-                scheme.primary,
-                scheme.tertiary,
-                scheme.secondary,
-                scheme.primaryContainer,
-            ),
-        )
+        // El esquema se memoriza arriba, pero el pincel de la muestra se
+        // rearmaba en cada pasada: ahora se deriva del esquema ya cacheado.
+        remember(scheme) {
+            Brush.sweepGradient(
+                listOf(
+                    scheme.primary,
+                    scheme.tertiary,
+                    scheme.secondary,
+                    scheme.primaryContainer,
+                ),
+            )
+        }
     } else {
-        Brush.linearGradient(listOf(preset.color, preset.color))
+        remember(preset.color) {
+            Brush.linearGradient(listOf(preset.color, preset.color))
+        }
     }
     Column(
         modifier = Modifier.width(60.dp),
