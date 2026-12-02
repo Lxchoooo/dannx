@@ -153,6 +153,7 @@
     <!-- Collections -->
     <string name="collections_title">Collections</string>
     <string name="collections_subtitle">Group wallpapers by edition, series, or whatever you imagine.</string>
+    <string name="collections_pane_placeholder">Choose a collection to see its wallpapers</string>
     <string name="collections_create">Create collection</string>
     <string name="collection_private_badge">Private</string>
     <string name="collection_yours_badge">Yours</string>

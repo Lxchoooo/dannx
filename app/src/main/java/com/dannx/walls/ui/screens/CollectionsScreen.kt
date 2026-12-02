@@ -96,6 +96,8 @@ fun CollectionsScreen(
     onOpenCollection: (WallpaperCollection) -> Unit,
     onCreateCollection: (String, String, Boolean, Boolean) -> Unit,
     onRefresh: () -> Unit = {},
+    /** Una sola columna cuando la lista vive en el panel izquierdo de una tablet. */
+    columnsOverride: Int? = null,
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -110,7 +112,7 @@ fun CollectionsScreen(
 
     // En pantallas anchas las colecciones van en dos columnas; en celulares,
     // una lista. El ancho de la tarjeta se adapta sola por fillMaxWidth.
-    val gridColumns = when (LocalWindowSizeClass.current.widthSizeClass) {
+    val gridColumns = columnsOverride ?: when (LocalWindowSizeClass.current.widthSizeClass) {
         WindowWidthSizeClass.Compact -> 1
         else -> 2
     }

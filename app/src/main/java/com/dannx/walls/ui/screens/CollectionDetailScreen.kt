@@ -37,6 +37,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import com.dannx.walls.R
 import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCollection
+import com.dannx.walls.ui.LocalDockBottomSpace
 import com.dannx.walls.ui.LocalWindowSizeClass
 import com.dannx.walls.ui.components.EmptyState
 import com.dannx.walls.ui.components.OfflineBanner
@@ -79,15 +81,25 @@ fun CollectionDetailScreen(
     onShareMany: (List<Wallpaper>) -> Unit = {},
     onRemoveMany: (Set<String>) -> Unit = {},
     onRefresh: () -> Unit = {},
+    /** Columnas fijas cuando la pantalla vive en el panel derecho de una tablet. */
+    columnsOverride: Int? = null,
+    /** Deja libre el alto de la barra flotante cuando comparte pantalla. */
+    dockInset: Boolean = false,
 ) {
     val total = collection.wallpaperIds.size
     val canEdit = state.canEdit(collection)
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val selectedSet = selectedIds.toSet()
-    val selectedItems = items.filter { it.id in selectedSet }
-    val allSelected = items.isNotEmpty() && items.all { it.id in selectedSet }
+    // Igual que en Favoritos: la selección se resuelve una vez por cambio y no
+    // en cada recomposición de la cuadrícula.
+    val selectedSet = remember(selectedIds) { selectedIds.toSet() }
+    val selectedItems = remember(items, selectedSet) {
+        items.filter { it.id in selectedSet }
+    }
+    val allSelected = remember(items, selectedSet) {
+        items.isNotEmpty() && items.all { it.id in selectedSet }
+    }
     fun clearSelection() {
         selectionMode = false
         selectedIds = emptyList()
@@ -100,12 +112,14 @@ fun CollectionDetailScreen(
         if (updated.isEmpty()) selectionMode = false
     }
 
-    // Más columnas en pantallas anchas, igual que en portada y favoritos.
-    val gridColumns = when (LocalWindowSizeClass.current.widthSizeClass) {
+    // Más columnas en pantallas anchas, igual que en portada y favoritos. En
+    // el panel de una tablet manda el ancho del panel, no el de la ventana.
+    val gridColumns = columnsOverride ?: when (LocalWindowSizeClass.current.widthSizeClass) {
         WindowWidthSizeClass.Compact -> 2
         WindowWidthSizeClass.Medium -> 3
         else -> 4
     }
+    val bottomInset = if (dockInset) LocalDockBottomSpace.current else 0.dp
     val gridState = rememberLazyGridState()
 
     PullRefreshBox(
@@ -119,7 +133,12 @@ fun CollectionDetailScreen(
             state = gridState,
             columns = GridCells.Fixed(gridColumns),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 10.dp,
+                bottom = 28.dp + bottomInset,
+            ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

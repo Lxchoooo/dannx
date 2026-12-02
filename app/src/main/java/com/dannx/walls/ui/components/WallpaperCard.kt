@@ -238,6 +238,12 @@ fun WallpaperCard(
         wallpaper.author,
     )
     val longClickLabel = stringResource(R.string.selection_long_press)
+    // `uppercase` recorre la cadena y depende del locale: se cachea por
+    // categoría para no repetirlo cuando la tarjeta recomponse por el estado
+    // de favorito o la animación de presión.
+    val categoryLabel = remember(wallpaper.category) {
+        wallpaper.category.uppercase(Locale.ROOT)
+    }
     val title = remember(wallpaper.title, highlightQuery) {
         buildAnnotatedString {
             val query = highlightQuery?.trim().orEmpty()
@@ -328,7 +334,7 @@ fun WallpaperCard(
                 .padding(if (compact) 8.dp else 12.dp),
         ) {
             Text(
-                text = wallpaper.category.uppercase(Locale.ROOT),
+                text = categoryLabel,
                 style = MaterialTheme.typography.labelSmallEmphasized,
                 color = Color.White.copy(alpha = 0.78f),
             )
@@ -401,6 +407,12 @@ fun FeaturedCard(
         wallpaper.category,
         wallpaper.author,
     )
+    val categoryLabel = remember(wallpaper.category) {
+        wallpaper.category.uppercase(Locale.ROOT)
+    }
+    val authorInitial = remember(wallpaper.author) {
+        wallpaper.author.take(1).uppercase(Locale.ROOT)
+    }
     val cardShape = MaterialTheme.shapes.extraLarge
     Box(
         modifier = modifier
@@ -472,7 +484,7 @@ fun FeaturedCard(
                 .padding(20.dp),
         ) {
             Text(
-                text = wallpaper.category.uppercase(Locale.ROOT),
+                text = categoryLabel,
                 style = MaterialTheme.typography.labelMediumEmphasized,
                 color = Color.White.copy(alpha = 0.8f),
             )
@@ -491,7 +503,7 @@ fun FeaturedCard(
                     color = Color.White.copy(alpha = 0.2f),
                 ) {
                     Text(
-                        text = wallpaper.author.take(1).uppercase(Locale.ROOT),
+                        text = authorInitial,
                         style = MaterialTheme.typography.labelLarge,
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

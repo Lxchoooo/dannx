@@ -1,6 +1,7 @@
 package com.dannx.walls.ui.screens
 
 import com.dannx.walls.data.Wallpaper
+import java.util.Locale
 
 internal fun filterStudioWalls(
     walls: List<Wallpaper>,
@@ -23,10 +24,10 @@ internal fun filterStudioWalls(
         }
         .let { filtered ->
             when (sort) {
-                StudioWallSort.TITLE -> filtered.sortedBy { it.title.lowercase() }
+                StudioWallSort.TITLE -> filtered.sortedBy { it.title.lowercase(Locale.ROOT) }
                 StudioWallSort.CATEGORY -> filtered.sortedWith(
-                    compareBy<Wallpaper> { categoryName(it).lowercase() }
-                        .thenBy { it.title.lowercase() },
+                    compareBy<Wallpaper> { categoryName(it).lowercase(Locale.ROOT) }
+                        .thenBy { it.title.lowercase(Locale.ROOT) },
                 )
                 StudioWallSort.RECENT -> filtered.sortedByDescending {
                     it.createdAt.ifBlank { it.id }

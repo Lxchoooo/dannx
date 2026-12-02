@@ -153,6 +153,7 @@
     <!-- Collections -->
     <string name="collections_title">Coleções</string>
     <string name="collections_subtitle">Agrupe papéis de parede por edição, série ou o que você imaginar.</string>
+    <string name="collections_pane_placeholder">Escolha uma coleção para ver os papéis de parede</string>
     <string name="collections_create">Criar coleção</string>
     <string name="collection_private_badge">Privada</string>
     <string name="collection_yours_badge">Sua</string>

@@ -101,11 +101,15 @@ fun FavoritesScreen(
             matched
         }
     }
-    val selectedSet = selectedIds.toSet()
-    val selectedItems = remember(visibleItems, selectedIds) {
+    // El conjunto y sus derivados se recalculan solo al cambiar la selección,
+    // no en cada recomposición de la grilla (scroll, foco, animaciones).
+    val selectedSet = remember(selectedIds) { selectedIds.toSet() }
+    val selectedItems = remember(visibleItems, selectedSet) {
         visibleItems.filter { it.id in selectedSet }
     }
-    val allSelected = visibleItems.isNotEmpty() && visibleItems.all { it.id in selectedSet }
+    val allSelected = remember(visibleItems, selectedSet) {
+        visibleItems.isNotEmpty() && visibleItems.all { it.id in selectedSet }
+    }
     fun clearSelection() {
         selectionMode = false
         selectedIds = emptyList()

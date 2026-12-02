@@ -625,7 +625,10 @@ fun DetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DetailPill(wallpaper.category.uppercase(Locale.ROOT))
+                    val categoryLabel = remember(wallpaper.category) {
+                        wallpaper.category.uppercase(Locale.ROOT)
+                    }
+                    DetailPill(categoryLabel)
                     if (wallpaper.width > 0 && wallpaper.height > 0) {
                         DetailPill(
                             stringResource(

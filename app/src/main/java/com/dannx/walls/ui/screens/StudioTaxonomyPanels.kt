@@ -54,6 +54,7 @@ import com.dannx.walls.UiState
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.collectAllTags
+import java.util.Locale
 
 @Composable
 internal fun CategoriesPanel(
@@ -255,8 +256,12 @@ internal fun TagsPanel(
         return
     }
     var tagQuery by rememberSaveable { mutableStateOf("") }
-    val visibleTags = counts.filter { (tag, _) ->
-        tagQuery.isBlank() || tag.contains(tagQuery.trim(), ignoreCase = true)
+    // El filtro y el orden se resuelven una vez por consulta: antes se
+    // ordenaba la lista completa dentro del `forEach` en cada recomposición.
+    val visibleTags = remember(counts, tagQuery) {
+        counts.filter { (tag, _) ->
+            tagQuery.isBlank() || tag.contains(tagQuery.trim(), ignoreCase = true)
+        }.sortedBy { it.first.lowercase(Locale.ROOT) }
     }
     OutlinedTextField(
         value = tagQuery,
@@ -277,7 +282,7 @@ internal fun TagsPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    visibleTags.sortedBy { it.first.lowercase() }.forEach { (tag, count) ->
+    visibleTags.forEach { (tag, count) ->
         val ruleName = state.tagCategory(tag)?.let { rule ->
             rule.categoryName.takeIf { it.isNotBlank() }
                 ?: state.categories.firstOrNull { it.id == rule.categoryId }?.name

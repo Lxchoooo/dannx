@@ -179,8 +179,13 @@ data class UiState(
     val cacheSizeBytes: Long = 0L,
     val appSettings: AppSettings = AppSettings(),
 ) {
-    val filtered: List<Wallpaper>
-        get() = filterWallpapers(wallpapers, query, category, tag, tags.toList())
+    // Las listas derivadas se calculan una sola vez por instancia de estado.
+    // Antes eran getters: cada lectura volvía a filtrar y ordenar, y los
+    // `remember` que las usan como clave se invalidaban al recibir una lista
+    // nueva aunque los datos no hubieran cambiado. `lazy` mantiene el costo
+    // fuera de la composición y lo paga solo quien realmente usa la lista.
+    val filtered: List<Wallpaper> by lazy {
+        filterWallpapers(wallpapers, query, category, tag, tags.toList())
             .filterNot { it.isDeleted }
             .filter { color == null || wallpaperColors[it.id] == color }
             .let { items ->
@@ -190,22 +195,26 @@ data class UiState(
                     items
                 }
             }
+    }
 
-    val featured: List<Wallpaper>
-        get() = wallpapers
+    val featured: List<Wallpaper> by lazy {
+        wallpapers
             .filter { it.featured && !it.isDeleted }
             .sortedBy { it.featuredPosition }
+    }
 
-    val favoriteWallpapers: List<Wallpaper>
-        get() = (wallpapers + favoriteExtras)
+    val favoriteWallpapers: List<Wallpaper> by lazy {
+        (wallpapers + favoriteExtras)
             .distinctBy { it.id }
             .filter { it.id in favorites && !it.isDeleted }
+    }
 
-    val availableTags: List<String>
-        get() = tagCatalog
+    val availableTags: List<String> by lazy {
+        tagCatalog
             .mapNotNull { primaryTag(listOf(it)) }
             .distinctBy { it.lowercase(Locale.ROOT) }
             .ifEmpty { collectTags(wallpapers) }
+    }
 
     /** Nombre corto de la etiqueta elegida, aunque guarde varios hashtags. */
     val selectedTag: String?
@@ -253,54 +262,61 @@ data class UiState(
     }
 
     /** Etiquetas y autores que coinciden con lo que se está escribiendo. */
-    val searchSuggestions: List<String>
-        get() {
-            val term = normalizeSearch(query)
-            if (term.length < 2) return emptyList()
+    val searchSuggestions: List<String> by lazy {
+        val term = normalizeSearch(query)
+        if (term.length < 2) {
+            emptyList()
+        } else {
             val tags = availableTags.filter { normalizeSearch(it).contains(term) }
             val authors = wallpapers
                 .asSequence()
                 .map { it.author.trim() }
                 .filter { it.isNotBlank() && normalizeSearch(it).contains(term) }
                 .toList()
-            return (tags + authors)
+            (tags + authors)
                 .distinctBy { it.lowercase(Locale.ROOT) }
                 .take(6)
         }
+    }
 
-    val myCollections: List<WallpaperCollection>
-        get() = if (isDemo) {
+    val myCollections: List<WallpaperCollection> by lazy {
+        if (isDemo) {
             collectionItems
         } else {
             val id = session?.userId.orEmpty()
             collectionItems.filter { it.isLocal || (id.isNotBlank() && it.ownerId == id) }
         }
-
-    // Se calcula una vez por estado: era un getter y devolvía una lista nueva
-    // en cada lectura, lo que invalidaba los remember del Estudio (O(n) por
-    // recomposición) cuando el modo demo mezcla feed y administración.
-    val studioWallpapers: List<Wallpaper> = if (isDemo) {
-        (wallpapers + adminWallpapers).distinctBy { it.id }
-    } else {
-        adminWallpapers
     }
 
-    val categoryOptions: List<WallpaperCategory>
-        get() = categories.ifEmpty {
+    // Antes se calculaba en el constructor: cada `copy` del estado (incluidos
+    // los cambios de progreso) recorría el feed completo aunque el Estudio no
+    // estuviera abierto. Ahora se paga solo cuando alguien lo pide.
+    val studioWallpapers: List<Wallpaper> by lazy {
+        if (isDemo) {
+            (wallpapers + adminWallpapers).distinctBy { it.id }
+        } else {
+            adminWallpapers
+        }
+    }
+
+    val categoryOptions: List<WallpaperCategory> by lazy {
+        categories.ifEmpty {
             wallpapers.map { it.category }
                 .filter { it.isNotBlank() }
-                .distinctBy { it.lowercase() }
+                .distinctBy { it.lowercase(Locale.ROOT) }
                 .mapIndexed { index, name ->
                     WallpaperCategory(id = "", name = name, position = index)
                 }
         }
+    }
 
-    val categoryNames: List<String>
-        get() = wallpapers.filterNot { it.isDeleted }
+    val categoryNames: List<String> by lazy {
+        wallpapers.filterNot { it.isDeleted }
             .map { categoryNameFor(it) }
             .filter { it.isNotBlank() }
-            .distinctBy { it.lowercase() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
             .sorted()
+    }
 
     fun categoryNameFor(wallpaper: Wallpaper): String =
         categories.firstOrNull { it.id == wallpaper.categoryId }?.name

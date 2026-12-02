@@ -6,6 +6,31 @@ the repository history.
 
 ## Unreleased
 
+### Tablets
+
+- Collections uses two panes on expanded widths: the list stays on the left and
+  the selected collection opens on the right, with the floating dock still
+  available and the system back gesture closing the pane before leaving the tab.
+  Phones keep the existing full-screen detail route.
+- Both panes read their column count from the pane width instead of the window
+  width, so cards keep their phone-like proportions instead of growing huge.
+
+### Performance
+
+- Derived lists in the UI state (filtered feed, featured, favourites, tags,
+  suggestions, collections and category options) are computed once per state and
+  only when a screen actually reads them. Before, several getters re-filtered and
+  re-sorted the feed on every read, and the studio list was rebuilt on every
+  state copy.
+- Selection sets and selected items in Favourites and collection detail are
+  remembered per selection change, so scrolling and animations no longer rebuild
+  them on every recomposition.
+- The studio tag panel filters and sorts its list once per query instead of
+  sorting inside each row of the loop.
+- Locale-aware sorting uses `Locale.ROOT` consistently, and uppercase labels and
+  category names in cards are cached per wallpaper instead of recomputed when a
+  card recomposes.
+
 ### Feed
 
 - The featured carousel moves the photo with a soft parallax again and cards

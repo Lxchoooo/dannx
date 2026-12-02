@@ -1,5 +1,6 @@
 package com.dannx.walls.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -18,8 +19,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -42,6 +45,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -52,6 +57,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +91,7 @@ import com.dannx.walls.MessageAction
 import com.dannx.walls.R
 import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
+import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.update.ReleaseInfo
 import com.dannx.walls.ui.components.BackdropGlassState
 import com.dannx.walls.ui.components.DebugFpsOverlay
@@ -596,22 +603,118 @@ private fun MainApp(
                         popEnterTransition = { EnterTransition.None },
                         popExitTransition = { ExitTransition.None },
                     ) {
+                        // En tablets la pestaña se parte en dos: la lista queda a
+                        // la izquierda y el detalle de la colección a la derecha,
+                        // sin perder la barra flotante. En el teléfono se sigue
+                        // navegando a la ruta de detalle de siempre.
+                        val twoPane = LocalWindowSizeClass.current.widthSizeClass ==
+                            WindowWidthSizeClass.Expanded
+                        var paneCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
+                        val closePane = {
+                            paneCollectionId = null
+                            viewModel.clearCollectionDetail()
+                        }
+                        BackHandler(enabled = twoPane && paneCollectionId != null) {
+                            closePane()
+                        }
                         TopLevelScaffold(
                             enterFrom = tabDirection(previousTabRoute, "collections"),
                         ) {
                             ProvideSharedVisibilityScope {
-                                CollectionsScreen(
-                                    state = state,
-                                    onRefresh = viewModel::refresh,
-                                    onOpenCollection = { collection ->
-                                        navController.navigate("collection/${collection.id}") {
-                                            launchSingleTop = true
+                                if (!twoPane) {
+                                    CollectionsScreen(
+                                        state = state,
+                                        onRefresh = viewModel::refresh,
+                                        onOpenCollection = { collection ->
+                                            navController.navigate("collection/${collection.id}") {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        onCreateCollection = { name, description, isPublic, onDevice ->
+                                            viewModel.createCollection(
+                                                name,
+                                                description,
+                                                isPublic,
+                                                onDevice,
+                                            )
+                                        },
+                                    )
+                                } else {
+                                    Row(Modifier.fillMaxSize()) {
+                                        Box(Modifier.weight(0.42f)) {
+                                            CollectionsScreen(
+                                                state = state,
+                                                onRefresh = viewModel::refresh,
+                                                columnsOverride = 1,
+                                                onOpenCollection = { collection ->
+                                                    paneCollectionId = collection.id
+                                                },
+                                                onCreateCollection = { name, description, isPublic, onDevice ->
+                                                    viewModel.createCollection(
+                                                        name,
+                                                        description,
+                                                        isPublic,
+                                                        onDevice,
+                                                    )
+                                                },
+                                            )
                                         }
-                                    },
-                                    onCreateCollection = { name, description, isPublic, onDevice ->
-                                        viewModel.createCollection(name, description, isPublic, onDevice)
-                                    },
-                                )
+                                        VerticalDivider(
+                                            modifier = Modifier.fillMaxHeight(),
+                                            color = MaterialTheme.colorScheme.outlineVariant
+                                                .copy(alpha = 0.6f),
+                                        )
+                                        Box(Modifier.weight(0.58f)) {
+                                            val paneId = paneCollectionId
+                                            if (paneId == null) {
+                                                CollectionsPanePlaceholder()
+                                            } else {
+                                                CollectionDetailRoute(
+                                                    state = state,
+                                                    id = paneId,
+                                                    load = { force ->
+                                                        viewModel.loadCollectionDetail(paneId, force)
+                                                    },
+                                                    onBack = closePane,
+                                                    onOpenWallpaper = { wallpaper ->
+                                                        navController.navigate(
+                                                            "detail/${wallpaper.id}",
+                                                        ) {
+                                                            launchSingleTop = true
+                                                        }
+                                                    },
+                                                    onToggleFavorite = viewModel::toggleFavorite,
+                                                    onRemove = { collection, wallpaperId ->
+                                                        viewModel.removeFromCollection(
+                                                            collection.id,
+                                                            wallpaperId,
+                                                        )
+                                                    },
+                                                    onDelete = { collection ->
+                                                        viewModel.deleteCollection(collection.id)
+                                                        closePane()
+                                                    },
+                                                    onExplore = {
+                                                        closePane()
+                                                        navController.navigateTopLevel("home")
+                                                    },
+                                                    onDownloadMany = viewModel::downloadMany,
+                                                    onShareMany = viewModel::shareMany,
+                                                    onRemoveMany = { collection, ids ->
+                                                        viewModel.setCollectionWallpapers(
+                                                            collection.id,
+                                                            collection.wallpaperIds.filterNot {
+                                                                it in ids
+                                                            },
+                                                        )
+                                                    },
+                                                    columnsOverride = 3,
+                                                    dockInset = true,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -623,58 +726,39 @@ private fun MainApp(
                     ) { entry ->
                         ProvideSharedVisibilityScope {
                             val id = entry.arguments?.getString("id").orEmpty()
-                            LaunchedEffect(id) {
-                                viewModel.loadCollectionDetail(id)
-                            }
-                            val detail = state.detailCollection
-                                ?.takeIf { state.detailCollectionId == id }
-                            when (detail) {
-                                is LoadState.Content -> {
-                                    val data = detail.data
-                                    CollectionDetailScreen(
-                                        state = state,
-                                        collection = data.collection,
-                                        items = data.wallpapers,
-                                        onBack = {
-                                            viewModel.clearCollectionDetail()
-                                            navController.popBackStack()
-                                        },
-                                        onOpenWallpaper = { wallpaper ->
-                                            navController.navigate("detail/${wallpaper.id}") {
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                        onToggleFavorite = viewModel::toggleFavorite,
-                                        onRemove = { wallpaperId ->
-                                            viewModel.removeFromCollection(data.collection.id, wallpaperId)
-                                        },
-                                        onDelete = { viewModel.deleteCollection(data.collection.id) },
-                                        onExplore = {
-                                            viewModel.clearCollectionDetail()
-                                            navController.navigateTopLevel("home")
-                                        },
-                                        onDownloadMany = viewModel::downloadMany,
-                                        onShareMany = viewModel::shareMany,
-                                        onRemoveMany = { ids ->
-                                            viewModel.setCollectionWallpapers(
-                                                data.collection.id,
-                                                data.collection.wallpaperIds.filterNot { it in ids },
-                                            )
-                                        },
-                                        onRefresh = {
-                                            viewModel.loadCollectionDetail(id, force = true)
-                                        },
+                            CollectionDetailRoute(
+                                state = state,
+                                id = id,
+                                load = { force -> viewModel.loadCollectionDetail(id, force) },
+                                onBack = {
+                                    viewModel.clearCollectionDetail()
+                                    navController.popBackStack()
+                                },
+                                onOpenWallpaper = { wallpaper ->
+                                    navController.navigate("detail/${wallpaper.id}") {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onToggleFavorite = viewModel::toggleFavorite,
+                                onRemove = { collection, wallpaperId ->
+                                    viewModel.removeFromCollection(collection.id, wallpaperId)
+                                },
+                                onDelete = { collection ->
+                                    viewModel.deleteCollection(collection.id)
+                                },
+                                onExplore = {
+                                    viewModel.clearCollectionDetail()
+                                    navController.navigateTopLevel("home")
+                                },
+                                onDownloadMany = viewModel::downloadMany,
+                                onShareMany = viewModel::shareMany,
+                                onRemoveMany = { collection, ids ->
+                                    viewModel.setCollectionWallpapers(
+                                        collection.id,
+                                        collection.wallpaperIds.filterNot { it in ids },
                                     )
-                                }
-
-                                is LoadState.Error -> RouteError(
-                                    message = detail.message,
-                                    onRetry = { viewModel.loadCollectionDetail(id, force = true) },
-                                    onBack = popBack,
-                                )
-
-                                else -> RouteLoading()
-                            }
+                                },
+                            )
                         }
                     }
                     composable("settings") {
@@ -1014,6 +1098,80 @@ private fun RouteError(
         TextButton(onClick = onBack) {
             Text(stringResource(R.string.action_back))
         }
+    }
+}
+
+/**
+ * Contenido del detalle de una colección, compartido por la ruta de teléfono
+ * y por el panel derecho de la tablet. La carga inicial y el reintento se
+ * delegan para que el llamador decida qué estado limpiar al salir.
+ */
+@Composable
+private fun CollectionDetailRoute(
+    state: UiState,
+    id: String,
+    load: (force: Boolean) -> Unit,
+    onBack: () -> Unit,
+    onOpenWallpaper: (Wallpaper) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onRemove: (WallpaperCollection, String) -> Unit,
+    onDelete: (WallpaperCollection) -> Unit,
+    onExplore: () -> Unit,
+    onDownloadMany: (List<Wallpaper>) -> Unit,
+    onShareMany: (List<Wallpaper>) -> Unit,
+    onRemoveMany: (WallpaperCollection, Set<String>) -> Unit,
+    columnsOverride: Int? = null,
+    dockInset: Boolean = false,
+) {
+    LaunchedEffect(id) { load(false) }
+    val detail = state.detailCollection
+        ?.takeIf { state.detailCollectionId == id }
+    when (detail) {
+        is LoadState.Content -> {
+            val data = detail.data
+            CollectionDetailScreen(
+                state = state,
+                collection = data.collection,
+                items = data.wallpapers,
+                onBack = onBack,
+                onOpenWallpaper = onOpenWallpaper,
+                onToggleFavorite = onToggleFavorite,
+                onRemove = { wallpaperId -> onRemove(data.collection, wallpaperId) },
+                onDelete = { onDelete(data.collection) },
+                onExplore = onExplore,
+                onDownloadMany = onDownloadMany,
+                onShareMany = onShareMany,
+                onRemoveMany = { ids -> onRemoveMany(data.collection, ids) },
+                onRefresh = { load(true) },
+                columnsOverride = columnsOverride,
+                dockInset = dockInset,
+            )
+        }
+
+        is LoadState.Error -> RouteError(
+            message = detail.message,
+            onRetry = { load(true) },
+            onBack = onBack,
+        )
+
+        else -> RouteLoading()
+    }
+}
+
+/** Panel derecho vacío de Colecciones en tablets. */
+@Composable
+private fun CollectionsPanePlaceholder() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        EmptyState(
+            title = stringResource(R.string.collections_title),
+            message = stringResource(R.string.collections_pane_placeholder),
+            icon = Icons.Rounded.CollectionsBookmark,
+        )
     }
 }
 

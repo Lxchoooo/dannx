@@ -153,6 +153,7 @@
     <!-- Colecciones -->
     <string name="collections_title">Colecciones</string>
     <string name="collections_subtitle">Agrupa fondos por edición, serie o lo que imagines.</string>
+    <string name="collections_pane_placeholder">Elige una colección para ver sus fondos</string>
     <string name="collections_create">Crear colección</string>
     <string name="collection_private_badge">Privada</string>
     <string name="collection_yours_badge">Tuya</string>

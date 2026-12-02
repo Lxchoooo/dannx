@@ -153,6 +153,7 @@
     <!-- Collections -->
     <string name="collections_title">Collections</string>
     <string name="collections_subtitle">Regroupez les fonds d\'écran par édition, série ou tout ce que vous imaginez.</string>
+    <string name="collections_pane_placeholder">Choisissez une collection pour voir ses fonds d\'écran</string>
     <string name="collections_create">Créer une collection</string>
     <string name="collection_private_badge">Privée</string>
     <string name="collection_yours_badge">La vôtre</string>
