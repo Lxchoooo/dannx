@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -245,14 +246,16 @@ fun WallpaperCard(
     // El texto de accesibilidad se formatea una vez por fondo. La tarjeta se
     // recompone al tocar el corazón, al presionarla o al cambiar la selección,
     // y antes cada pasada volvía a resolver y formatear el recurso.
-    val context = LocalContext.current
+    // `LocalResources` cambia con la configuración, así que el idioma o la
+    // escala de fuente siguen refrescando el texto.
+    val resources = LocalResources.current
     val description = remember(
-        context,
+        resources,
         wallpaper.title,
         wallpaper.category,
         wallpaper.author,
     ) {
-        context.getString(
+        resources.getString(
             R.string.wallpaper_card_description,
             wallpaper.title,
             wallpaper.category,
@@ -432,14 +435,14 @@ fun FeaturedCard(
     )
     // Igual que la tarjeta normal: una sola resolución por fondo y no en cada
     // recomposición del carrusel o del botón de favorito.
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val description = remember(
-        context,
+        resources,
         wallpaper.title,
         wallpaper.category,
         wallpaper.author,
     ) {
-        context.getString(
+        resources.getString(
             R.string.wallpaper_featured_description,
             wallpaper.title,
             wallpaper.category,
