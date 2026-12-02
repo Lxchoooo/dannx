@@ -104,6 +104,10 @@ the repository history.
 - Merging the tag catalog walks the feed once and appends the first value of
   each unseen label, instead of building and sorting a usage-count map just to
   discard its order.
+- Favourites combine the feed and the extra list in one pass with a seen-id set,
+  keeping the first object per id as before while filtering non-favourites and
+  deleted rows during the same walk, instead of concatenating and materialising
+  two intermediate lists.
 
 ### Feed
 

@@ -212,9 +212,29 @@ data class UiState(
     }
 
     val favoriteWallpapers: List<Wallpaper> by lazy {
-        (wallpapers + favoriteExtras)
-            .distinctBy { it.id }
-            .filter { it.id in favorites && !it.isDeleted }
+        // Una sola pasada: `seen` conserva la semántica de `distinctBy` (gana
+        // la primera aparición, aunque sea el objeto viejo del feed) y el
+        // filtro de favorito/borrado se resuelve en el mismo recorrido, sin
+        // concatenar las dos listas ni materializar dos intermedias.
+        val seen = HashSet<String>(wallpapers.size + favoriteExtras.size)
+        buildList(favorites.size) {
+            wallpapers.forEach { wallpaper ->
+                if (seen.add(wallpaper.id) &&
+                    wallpaper.id in favorites &&
+                    !wallpaper.isDeleted
+                ) {
+                    add(wallpaper)
+                }
+            }
+            favoriteExtras.forEach { wallpaper ->
+                if (seen.add(wallpaper.id) &&
+                    wallpaper.id in favorites &&
+                    !wallpaper.isDeleted
+                ) {
+                    add(wallpaper)
+                }
+            }
+        }
     }
 
     val availableTags: List<String> by lazy {
