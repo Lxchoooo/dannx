@@ -60,6 +60,9 @@ internal class PreviewRenderCache {
     var vignetteHeight = -1f
     var vignetteAlpha = -1
     var grainShaderBitmap: Bitmap? = null
+
+    var blurValue = Float.NaN
+    var blurMix: EditorBlur.BlurMix? = null
 }
 
 /**
@@ -240,7 +243,7 @@ internal object EditorImage {
             )
             // La capa base se dibuja opaca; la siguiente se mezcla encima con
             // alfa, así los pesos suman 1 y no queda imagen doble.
-            val mix = if (showOriginal) null else EditorBlur.mixFor(settings.blur)
+            val mix = if (showOriginal) null else previewBlurMix(cache, settings.blur)
             val base = mix?.baseLevel?.let { blurLevels.getOrNull(it) } ?: source
             canvas.drawBitmap(base, null, destination, paint)
 
@@ -255,6 +258,18 @@ internal object EditorImage {
                 drawPreviewGrain(cache, canvas, width, height, grain, settings.adjustments.grain)
             }
         }
+    }
+
+    /** Mezcla de desenfoque: solo cambia cuando se mueve la intensidad. */
+    private fun previewBlurMix(
+        cache: PreviewRenderCache,
+        blur: Float,
+    ): EditorBlur.BlurMix? {
+        if (cache.blurValue != blur) {
+            cache.blurValue = blur
+            cache.blurMix = EditorBlur.mixFor(blur)
+        }
+        return cache.blurMix
     }
 
     /**

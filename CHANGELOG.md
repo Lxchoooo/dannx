@@ -19,9 +19,9 @@ the repository history.
 
 ### Performance
 
-- The editor preview reuses its paint, colour filter and vignette/grain shaders
-  across frames, so dragging the crop or zoom no longer rebuilds them for every
-  frame.
+- The editor preview reuses its paint, colour filter, blur mix and
+  vignette/grain shaders across frames, so dragging the crop or zoom no longer
+  rebuilds them for every frame.
 - Studio's recent order resolves each wallpaper's sort key once instead of on
   every comparison, matching the title and category orders.
 - The wallpaper editor keeps its top scrim gradient between recompositions, so
