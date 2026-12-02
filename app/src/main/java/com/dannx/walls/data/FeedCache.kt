@@ -54,16 +54,16 @@ class FeedCache internal constructor(private val folder: File) : FeedCacheStore 
         withContext(Dispatchers.IO) {
             folder.mkdirs()
             runCatching {
-                val payload = items.take(MAX_WALLPAPERS).map { CachedWallpaper.from(it) }
+                // Se descarta lo que una lectura también descartaría antes de
+                // serializar: evita mapear dos veces y achica el archivo.
+                val kept = items.take(MAX_WALLPAPERS).filter {
+                    it.id.isNotBlank() && it.imageUrl.isNotBlank() &&
+                        !it.isArchived && !it.isDeleted
+                }
+                val payload = kept.map { CachedWallpaper.from(it) }
                 writeAtomically(folder.resolve(WALLPAPERS_FILE), json.encodeToString(payload))
                 // Se guarda ya filtrado, igual que una lectura del disco, para
                 // que la siguiente consulta no vuelva a parsear el archivo.
-                val kept = payload
-                    .filter {
-                        it.id.isNotBlank() && it.imageUrl.isNotBlank() &&
-                            it.archivedAt.isBlank() && it.deletedAt.isBlank()
-                    }
-                    .map { it.toWallpaper() }
                 synchronized(memoryLock) { memoryWallpapers = kept }
             }
         }

@@ -10,6 +10,8 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,9 +70,14 @@ class WallsApi(
             try {
                 val rows = getList<WallpaperDto>(feedQuery(filter, limit, offset))
                 val items = rows
-                    .filter { it.storagePath.isNotBlank() }
+                    // Se descarta en el DTO antes de construir el `Wallpaper`:
+                    // las filas archivadas o borradas no llegan a mapearse.
+                    .filter {
+                        it.storagePath.isNotBlank() &&
+                            it.archivedAt.isNullOrBlank() &&
+                            it.deletedAt.isNullOrBlank()
+                    }
                     .map { it.toWallpaper(baseUrl) }
-                    .filterNot { it.isArchived || it.isDeleted }
                     .distinctBy { it.id }
                 WallpaperPage(
                     items = items.take(limit),
@@ -170,9 +177,12 @@ class WallsApi(
                     getList<WallpaperDto>(
                         "wallpapers?select=*&id=in.($idFilter)&limit=${clean.size}",
                     )
-                        .filter { it.storagePath.isNotBlank() }
+                        .filter {
+                            it.storagePath.isNotBlank() &&
+                                it.archivedAt.isNullOrBlank() &&
+                                it.deletedAt.isNullOrBlank()
+                        }
                         .map { it.toWallpaper(baseUrl) }
-                        .filterNot { it.isArchived || it.isDeleted }
                         .distinctBy { it.id }
                 } catch (error: CancellationException) {
                     throw error
@@ -192,27 +202,36 @@ class WallsApi(
             }
             val authenticated = prefs.accessToken != null
             val encodedId = encodeQueryValue(collectionId)
-            val collections = if (authenticated) {
-                getListAuthorized<CollectionDto>(
-                    "collections?select=*&id=eq.$encodedId&limit=1",
-                )
-            } else {
-                getList<CollectionDto>(
-                    "collections?select=*&id=eq.$encodedId&limit=1",
-                )
+            // La colección y sus fondos no dependen uno del otro: se piden en
+            // paralelo para que el detalle no espere dos viajes en serie.
+            val (collections, items) = coroutineScope {
+                val collectionRows = async {
+                    if (authenticated) {
+                        getListAuthorized<CollectionDto>(
+                            "collections?select=*&id=eq.$encodedId&limit=1",
+                        )
+                    } else {
+                        getList<CollectionDto>(
+                            "collections?select=*&id=eq.$encodedId&limit=1",
+                        )
+                    }
+                }
+                val itemRows = async {
+                    if (authenticated) {
+                        getListAuthorized<CollectionItemDto>(
+                            "collection_items?select=*&collection_id=eq.$encodedId" +
+                                "&order=position.asc,created_at.asc",
+                        )
+                    } else {
+                        getList<CollectionItemDto>(
+                            "collection_items?select=*&collection_id=eq.$encodedId" +
+                                "&order=position.asc,created_at.asc",
+                        )
+                    }
+                }
+                collectionRows.await() to itemRows.await()
             }
             val collection = collections.firstOrNull() ?: return@withContext null
-            val items = if (authenticated) {
-                getListAuthorized<CollectionItemDto>(
-                    "collection_items?select=*&collection_id=eq.$encodedId" +
-                        "&order=position.asc,created_at.asc",
-                )
-            } else {
-                getList<CollectionItemDto>(
-                    "collection_items?select=*&collection_id=eq.$encodedId" +
-                        "&order=position.asc,created_at.asc",
-                )
-            }
             collection.toCollection(items)
         }
 

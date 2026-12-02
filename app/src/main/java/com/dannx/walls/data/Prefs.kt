@@ -146,14 +146,25 @@ class Prefs(context: Context) : LocalStore {
         }
     }
 
+    // Estas listas se leen al arrancar y en cada fusión del feed; decodificar
+    // el JSON en cada llamada era trabajo repetido sobre datos que solo cambian
+    // cuando la app los guarda. Las escrituras mantienen la copia al día.
+    @Volatile private var localCollectionsCache: List<WallpaperCollection>? = null
+    @Volatile private var downloadsCache: Map<String, String>? = null
+
     override fun localCollections(): List<WallpaperCollection> {
-        val raw = prefs.getString(KEY_LOCAL_COLLECTIONS, null) ?: return emptyList()
-        return runCatching {
+        localCollectionsCache?.let { return it }
+        val loaded = runCatching {
+            val raw = prefs.getString(KEY_LOCAL_COLLECTIONS, null)
+                ?: return@runCatching emptyList()
             json.decodeFromString<List<WallpaperCollection>>(raw)
         }.getOrDefault(emptyList())
+        localCollectionsCache = loaded
+        return loaded
     }
 
     override fun saveLocalCollections(items: List<WallpaperCollection>) {
+        localCollectionsCache = items
         prefs.edit { putString(KEY_LOCAL_COLLECTIONS, json.encodeToString(items)) }
     }
 
@@ -165,6 +176,7 @@ class Prefs(context: Context) : LocalStore {
 
     override fun rememberDownload(wallpaperId: String, uri: String) {
         val updated = downloads().toMutableMap().apply { put(wallpaperId, uri) }
+        downloadsCache = updated
         prefs.edit { putString(KEY_DOWNLOADS, json.encodeToString(updated)) }
     }
 
@@ -188,10 +200,14 @@ class Prefs(context: Context) : LocalStore {
     }
 
     private fun downloads(): Map<String, String> {
-        val raw = prefs.getString(KEY_DOWNLOADS, null) ?: return emptyMap()
-        return runCatching {
+        downloadsCache?.let { return it }
+        val loaded = runCatching {
+            val raw = prefs.getString(KEY_DOWNLOADS, null)
+                ?: return@runCatching emptyMap()
             json.decodeFromString<Map<String, String>>(raw)
         }.getOrDefault(emptyMap())
+        downloadsCache = loaded
+        return loaded
     }
 
     private companion object {

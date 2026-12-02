@@ -306,7 +306,9 @@ fun WallpaperDto.toWallpaper(baseUrl: String): Wallpaper = Wallpaper(
     featured = featured,
     featuredPosition = featuredPosition,
     createdAt = createdAt,
-    tags = tags.map { it.trim() }.filter { it.isNotEmpty() },
+    // Una sola lista: antes se asignaba una y se filtraba en otra pasada por
+    // cada fila de cada página.
+    tags = tags.mapNotNull { tag -> tag.trim().takeIf { it.isNotEmpty() } },
     categoryId = categoryId,
     storagePath = storagePath,
     createdBy = createdBy.orEmpty(),

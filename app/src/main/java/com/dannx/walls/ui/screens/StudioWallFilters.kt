@@ -13,15 +13,16 @@ internal fun filterStudioWalls(
     categoryName: (Wallpaper) -> String,
 ): List<Wallpaper> {
     val term = query.trim()
-    val filtered = walls
-        .filter { it.isArchived == showArchived }
-        .filter { categoryId == null || it.categoryId == categoryId }
-        .filter { !featuredOnly || it.featured }
-        .filter { wallpaper ->
-            term.isBlank() ||
+    // Una sola pasada: cuatro `filter` encadenados creaban tres listas
+    // intermedias por cada tecla del buscador del Estudio.
+    val filtered = walls.filter { wallpaper ->
+        wallpaper.isArchived == showArchived &&
+            (categoryId == null || wallpaper.categoryId == categoryId) &&
+            (!featuredOnly || wallpaper.featured) &&
+            (term.isBlank() ||
                 wallpaper.title.contains(term, ignoreCase = true) ||
-                wallpaper.tags.any { tag -> tag.contains(term, ignoreCase = true) }
-        }
+                wallpaper.tags.any { tag -> tag.contains(term, ignoreCase = true) })
+    }
     // Antes cada comparación del orden volvía a pasar título y categoría a
     // minúsculas (O(n log n) asignaciones por tecla). Ahora se calcula cada
     // clave una sola vez y el comparador solo compara strings ya listos.

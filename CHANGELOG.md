@@ -77,6 +77,19 @@ the repository history.
 - Tag chips reuse a normalised key per visible label, so a recomposition no
   longer re-splits and lowercases every chip, and related wallpapers precompute
   their title keys before sorting.
+- Local collections and downloaded paths keep a decoded copy in `Prefs`, so the
+  feed merge and startup no longer re-parse the same JSON on every read; saving
+  keeps that snapshot up to date.
+- Feed and detail-page responses discard archived, deleted and path-less rows at
+  the DTO before building `Wallpaper` objects, so rows that would be filtered
+  out no longer pay mapping and tag cleanup.
+- Bulk tag edits index the studio list by id once, and toggling a tag normalises
+  each current label once instead of twice.
+- Opening a collection requests its row and its items in parallel instead of
+  waiting for two round trips in series.
+- The studio wall filter applies archived, category, featured and text checks in
+  a single pass, and each card builds its test tag once instead of on every
+  recomposition.
 
 ### Feed
 

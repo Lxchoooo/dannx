@@ -278,6 +278,9 @@ fun WallpaperCard(
             }
         }
     }
+    // La etiqueta de prueba se arma una vez por tarjeta: antes se concatenaba
+    // en cada recomposición (favorito, presión, selección).
+    val testTagValue = remember(wallpaper.id) { "wallpaper-${wallpaper.id}" }
     // El recorte y la escala van en el dibujo, no en un `graphicsLayer`:
     // mantienen las esquinas redondeadas y la respuesta al tacto sin crear un
     // RenderNode por tarjeta visible.
@@ -317,7 +320,7 @@ fun WallpaperCard(
                 role = Role.Button
                 this.selected = selected
             }
-            .testTag("wallpaper-${wallpaper.id}")
+            .testTag(testTagValue)
             .then(clickModifier),
     ) {
         WallpaperImage(

@@ -1225,16 +1225,14 @@ class MainViewModel(
         val next: Set<String> = when {
             clean == null || label == null -> emptySet()
             else -> {
-                val exists = current.any {
-                    primaryTag(listOf(it)).equals(label, ignoreCase = true)
+                // La clave se calcula una vez y cada etiqueta actual se
+                // normaliza una sola vez, en vez de repetir `primaryTag` en el
+                // sondeo y otra vez al filtrar.
+                val key = label.lowercase(Locale.ROOT)
+                val matching = current.filter {
+                    primaryTag(listOf(it))?.lowercase(Locale.ROOT) == key
                 }
-                if (exists) {
-                    current.filterNot {
-                        primaryTag(listOf(it)).equals(label, ignoreCase = true)
-                    }.toSet()
-                } else {
-                    current + clean
-                }
+                if (matching.isEmpty()) current + clean else current - matching.toSet()
             }
         }
         savedState[KEY_TAGS] = ArrayList(next)
@@ -2077,10 +2075,13 @@ class MainViewModel(
      * fondo queda como está y queda en la lista para reintentarlo.
      */
     fun bulkEditTags(ids: List<String>, tag: String, add: Boolean) {
+        // Un índice por id evita comparar cada selección con toda la lista del
+        // Estudio, que hasta ahora era O(seleccionados × fondos).
+        val studioById = _state.value.studioWallpapers.associateBy { it.id }
         val targets = ids.asSequence()
             .distinct()
             .take(BulkTagLimit)
-            .mapNotNull { id -> _state.value.studioWallpapers.firstOrNull { it.id == id } }
+            .mapNotNull { studioById[it] }
             .toList()
         val cleanTag = tag.trim().trimStart('#').trim().take(24)
         if (targets.isEmpty() || cleanTag.isBlank()) return
