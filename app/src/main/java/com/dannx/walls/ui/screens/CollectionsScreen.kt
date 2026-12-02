@@ -72,10 +72,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import coil.request.ImageRequest
 import com.dannx.walls.LoadState
 import com.dannx.walls.UiState
+import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCollection
+import com.dannx.walls.data.isLocal
 import com.dannx.walls.ui.LocalDockBottomSpace
 import com.dannx.walls.ui.LocalTabScroll
 import com.dannx.walls.ui.LocalWindowSizeClass
@@ -87,7 +88,7 @@ import com.dannx.walls.ui.components.PullRefreshBox
 import com.dannx.walls.ui.components.StaggeredAppear
 import com.dannx.walls.ui.components.StatefulImage
 import com.dannx.walls.ui.components.animateItemMotion
-import com.dannx.walls.ui.components.screenImageSize
+import com.dannx.walls.ui.components.wallpaperThumbRequest
 import com.dannx.walls.ui.theme.LocalLiteMode
 
 @Composable
@@ -100,6 +101,16 @@ fun CollectionsScreen(
     columnsOverride: Int? = null,
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
+    // Un solo índice para todas las tarjetas: antes cada colección recorría el
+    // feed completo con `associateBy`, y con muchas colecciones eso se pagaba
+    // una vez por tarjeta en cada cambio de fondos. También se sacan de la
+    // lambda los datos que no cambian seguido, para que una emisión de estado
+    // ajena (avisos, progreso, sesión) no recomponga cada tarjeta visible.
+    val wallpapersById = remember(state.wallpapers) {
+        state.wallpapers.associateBy { it.id }
+    }
+    val isDemo = state.isDemo
+    val sessionUserId = state.session?.userId
     val haptics = LocalHapticFeedback.current
     // Confirma con un toque suave cuando la colección quedó creada de verdad.
     var seenCreatedTick by remember { mutableIntStateOf(state.collectionCreatedTick) }
@@ -224,8 +235,10 @@ fun CollectionsScreen(
                 ) { index, collection ->
                     StaggeredAppear(index = index, modifier = animateItemMotion()) {
                         CollectionCard(
-                            state = state,
                             collection = collection,
+                            wallpapersById = wallpapersById,
+                            isDemo = isDemo,
+                            sessionUserId = sessionUserId,
                             onClick = { onOpenCollection(collection) },
                         )
                     }
@@ -249,17 +262,19 @@ fun CollectionsScreen(
 
 @Composable
 private fun CollectionCard(
-    state: UiState,
     collection: WallpaperCollection,
+    wallpapersById: Map<String, Wallpaper>,
+    isDemo: Boolean,
+    sessionUserId: String?,
     onClick: () -> Unit,
 ) {
-    val wallpapers = state.wallpapers
-    val visibleWallpapers = remember(collection.id, collection.wallpaperIds, wallpapers) {
-        val byId = wallpapers.associateBy { it.id }
-        collection.wallpaperIds.mapNotNull { byId[it] }
+    val visibleWallpapers = remember(collection.id, collection.wallpaperIds, wallpapersById) {
+        collection.wallpaperIds.mapNotNull { wallpapersById[it] }
     }
     val cover = visibleWallpapers.firstOrNull()
-    val mine = state.canEdit(collection) && !state.isDemo
+    // Misma condición que `UiState.canEdit`, sin arrastrar todo el estado.
+    val mine = !isDemo &&
+        (collection.isLocal || sessionUserId == collection.ownerId)
     val reduceMotion = LocalReduceMotion.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -299,15 +314,13 @@ private fun CollectionCard(
             if (cover != null) {
                 val context = LocalContext.current
                 val lite = LocalLiteMode.current
-                val coverSize = screenImageSize(190.dp)
-                val coverRequest = remember(cover.id, cover.thumbnailUrl, coverSize, lite) {
-                    // En lite la portada va un poco más chica: se estira igual
-                    // al ancho de la tarjeta sin que se note en un uso liviano.
-                    val scale = if (lite) 0.7f else 1f
-                    ImageRequest.Builder(context)
-                        .data(cover.thumbnailUrl)
-                        .size((coverSize.width * scale).toInt(), (coverSize.height * scale).toInt())
-                        .build()
+                // La portada reutiliza la miniatura estándar del feed (misma
+                // URL y misma clave de memoria). Antes se pedía a medida del
+                // ancho de la ventana, así que Coil decodificaba otra copia de
+                // la misma foto y no había acierto de caché al abrir la
+                // colección ni al volver a Inicio.
+                val coverRequest = remember(cover.id, cover.thumbnailUrl, lite) {
+                    wallpaperThumbRequest(context, cover, lite)
                 }
                 StatefulImage(
                     model = coverRequest,

@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -97,14 +96,26 @@ private const val LiteThumbHeight = 640
 internal val HeroHeight = 400.dp
 
 /**
- * Calcula el tamaño en píxeles que ocupa una imagen en pantalla, para pedirle a
- * Coil exactamente esa resolución.
+ * Ancho de una página del carrusel en relación con su alto. Se comparte con la
+ * petición de imagen para decodificar solo los píxeles que se ven.
+ */
+internal const val HeroWidthRatio = 0.72f
+
+/**
+ * Calcula el tamaño en píxeles de la foto del hero a partir del tamaño real de
+ * su página en el carrusel, no del ancho de la ventana. El margen cubre el
+ * zoom del parallax para que el detalle no se vea blando.
  */
 @Composable
-internal fun screenImageSize(height: androidx.compose.ui.unit.Dp): IntSize {
-    val widthPx = LocalWindowInfo.current.containerSize.width
-    val heightPx = with(LocalDensity.current) { height.toPx() }
-    return IntSize(widthPx, heightPx.toInt())
+private fun heroImageSize(width: Dp, height: Dp): IntSize {
+    val density = LocalDensity.current
+    val reduceMotion = LocalReduceMotion.current
+    val overscan = if (reduceMotion) 1f else HeroParallaxScale
+    return remember(width, height, density, overscan) {
+        val widthPx = with(density) { width.toPx() } * overscan
+        val heightPx = with(density) { height.toPx() } * overscan
+        IntSize(widthPx.toInt(), heightPx.toInt())
+    }
 }
 
 /**
@@ -392,6 +403,8 @@ fun FeaturedCard(
     pageOffset: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     heroHeight: Dp = HeroHeight,
+    /** Ancho real de la página en el carrusel, para pedir la foto a su medida. */
+    heroWidth: Dp = heroHeight * HeroWidthRatio,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val reduceMotion = LocalReduceMotion.current
@@ -439,7 +452,12 @@ fun FeaturedCard(
                 .fillMaxSize()
                 .then(if (reduceMotion) Modifier else Modifier.heroParallax(pageOffset)),
         ) {
-            WallpaperImage(wallpaper, isHero = true, heroHeight = heroHeight)
+            WallpaperImage(
+                wallpaper,
+                isHero = true,
+                heroHeight = heroHeight,
+                heroWidth = heroWidth,
+            )
         }
         val scrim = remember {
             Brush.verticalGradient(
@@ -526,6 +544,7 @@ private fun WallpaperImage(
     isHero: Boolean,
     share: Boolean = true,
     heroHeight: Dp = HeroHeight,
+    heroWidth: Dp = heroHeight * HeroWidthRatio,
 ) {
     val context = LocalContext.current
     val lite = LocalLiteMode.current
@@ -536,7 +555,7 @@ private fun WallpaperImage(
     } else {
         Modifier.sharedWallpaperImage(wallpaper.id)
     }
-    val heroSize = if (isHero) screenImageSize(heroHeight) else null
+    val heroSize = if (isHero) heroImageSize(heroWidth, heroHeight) else null
     val model = remember(wallpaper.id, wallpaper.thumbnailUrl, isHero, heroSize, lite) {
         if (heroSize != null) {
             // El hero es la imagen más grande del feed: en lite se pide más

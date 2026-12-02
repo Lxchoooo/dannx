@@ -88,6 +88,9 @@ fun CollectionDetailScreen(
 ) {
     val total = collection.wallpaperIds.size
     val canEdit = state.canEdit(collection)
+    // Fuera de la lambda de cada tarjeta: una emisión ajena al estado de
+    // favoritos ya no invalida la grilla visible.
+    val favorites = state.favorites
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -304,7 +307,7 @@ fun CollectionDetailScreen(
                         Box {
                             WallpaperCard(
                                 wallpaper = wallpaper,
-                                isFavorite = wallpaper.id in state.favorites,
+                                isFavorite = wallpaper.id in favorites,
                                 onClick = {
                                     if (selectionMode) {
                                         toggleSelection(wallpaper.id)

@@ -145,6 +145,7 @@ import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.components.FeaturedCard
 import com.dannx.walls.ui.components.FeedSkeleton
 import com.dannx.walls.ui.components.HeroHeight
+import com.dannx.walls.ui.components.HeroWidthRatio
 import com.dannx.walls.ui.components.HomeOrder
 import com.dannx.walls.ui.components.OfflineBanner
 import com.dannx.walls.ui.components.PullRefreshBox
@@ -222,14 +223,24 @@ fun HomeScreen(
         SideEffect { DebugRecompositionCounters.home++ }
     }
     val favorites = state.favorites
+    // Se guardan fuera de la lambda de cada tarjeta: así una emisión de estado
+    // que no toca ni favoritos ni búsqueda (progreso de descarga, avisos,
+    // clasificación de colores) no invalida la composición de las tarjetas
+    // visibles. Con el estado entero capturado, cualquier `copy` las rearmaba.
+    val highlightQuery = state.query.takeIf { it.isNotBlank() }
     val featured = remember(state.wallpapers) { state.featured }
+    // El mapa de colores solo participa del filtro cuando hay un color
+    // elegido. Antes se pasaba siempre como clave: mientras se clasificaban
+    // fondos en segundo plano, cada lote invalidaba esta lista aunque el
+    // usuario no estuviera filtrando por color.
+    val colorFilterKey = state.color?.let { state.wallpaperColors }
     val filtered = remember(
         state.wallpapers,
         state.query,
         state.category,
         state.tags,
         state.color,
-        state.wallpaperColors,
+        colorFilterKey,
     ) {
         state.filtered
     }
@@ -248,8 +259,8 @@ fun HomeScreen(
         homeOrderName = picked.name
     }
     val availableTags = remember(state.tagCatalog, state.wallpapers) { state.availableTags }
-    // Las sugerencias recorren títulos y autores: se calculan una vez por
-    // consulta y no en cada composición del campo de búsqueda.
+    // Las sugerencias recorren etiquetas y autores ya normalizados: se
+    // calculan una vez por consulta y no en cada composición del campo.
     val searchSuggestions = remember(state.query, state.wallpapers, availableTags) {
         state.searchSuggestions
     }
@@ -396,6 +407,11 @@ fun HomeScreen(
     val heroHeight = with(LocalDensity.current) {
         min(HeroHeight.toPx(), LocalWindowInfo.current.containerSize.height * 0.55f).toDp()
     }
+    // El carrusel usa este ancho para cada página. La foto se pide a este
+    // tamaño (más el margen del parallax) en vez del ancho completo de la
+    // ventana: en tablets eso evita decodificar y cachear imágenes del doble
+    // o triple de píxeles de los que se ven.
+    val heroWidth = heroHeight * HeroWidthRatio
 
     PullRefreshBox(
         isRefreshing = state.refreshing,
@@ -841,7 +857,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(6.dp))
                         HorizontalMultiBrowseCarousel(
                             state = carouselState,
-                            preferredItemWidth = heroHeight * 0.72f,
+                            preferredItemWidth = heroWidth,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(heroHeight)
@@ -876,6 +892,7 @@ fun HomeScreen(
                                     )
                                 },
                                 heroHeight = heroHeight,
+                                heroWidth = heroWidth,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .onGloballyPositioned { coords ->
@@ -1036,10 +1053,10 @@ fun HomeScreen(
                     ) {
                         WallpaperCard(
                             wallpaper = wallpaper,
-                            isFavorite = wallpaper.id in state.favorites,
+                            isFavorite = wallpaper.id in favorites,
                             onClick = { onOpenWallpaper(wallpaper) },
                             onToggleFavorite = { onToggleFavorite(wallpaper.id) },
-                            highlightQuery = state.query.takeIf { it.isNotBlank() },
+                            highlightQuery = highlightQuery,
                             // Mientras la grilla se mueve no se registra la
                             // transición compartida: su seguimiento de límites
                             // compite con el scroll. En reposo se reactiva y el

@@ -556,8 +556,8 @@ internal fun CollectionOrderDialog(
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit,
 ) {
-    val byId = wallpapers.associateBy { it.id }
-    val initial = remember(collection.id, collection.wallpaperIds) {
+    val byId = remember(wallpapers) { wallpapers.associateBy { it.id } }
+    val initial = remember(collection.id, collection.wallpaperIds, byId) {
         collection.wallpaperIds.filter { it in byId }
     }
     var order by remember(collection.id) { mutableStateOf(initial) }

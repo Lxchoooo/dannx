@@ -20,6 +20,9 @@ import com.dannx.walls.data.normalizeSearch
 import com.dannx.walls.data.primaryTag
 import java.util.Locale
 
+/** Entrada del índice de etiquetas: texto visible y valor completo a filtrar. */
+private data class TagIndexEntry(val label: String, val filterValue: String)
+
 enum class UiAction {
     DOWNLOAD,
     APPLY,
@@ -210,9 +213,8 @@ data class UiState(
     }
 
     val availableTags: List<String> by lazy {
-        tagCatalog
-            .mapNotNull { primaryTag(listOf(it)) }
-            .distinctBy { it.lowercase(Locale.ROOT) }
+        catalogTagIndex.values
+            .map { it.label }
             .ifEmpty { collectTags(wallpapers) }
     }
 
@@ -224,10 +226,79 @@ data class UiState(
     val tag: String?
         get() = tags.firstOrNull()
 
+    // Índices de etiquetas preparados una sola vez por instancia. La fila de
+    // Inicio llama a estos helpers por cada chip en cada recomposición; antes
+    // cada llamada volvía a normalizar con `primaryTag` el catálogo completo o
+    // recorría todos los fondos. También se reutilizan para sugerencias, donde
+    // escribir una letra ya no repite NFD sobre las mismas etiquetas.
+    private val catalogTagIndex: Map<String, TagIndexEntry> by lazy {
+        val index = linkedMapOf<String, TagIndexEntry>()
+        tagCatalog.forEach { raw ->
+            val label = primaryTag(listOf(raw)) ?: return@forEach
+            val key = label.lowercase(Locale.ROOT)
+            if (key !in index) index[key] = TagIndexEntry(label, raw)
+        }
+        index
+    }
+
+    private val feedTagIndex: Map<String, TagIndexEntry> by lazy {
+        val index = linkedMapOf<String, TagIndexEntry>()
+        wallpapers.forEach { wallpaper ->
+            val raw = wallpaper.tags.firstOrNull()?.trim().orEmpty()
+            val label = primaryTag(listOf(raw)) ?: return@forEach
+            val key = label.lowercase(Locale.ROOT)
+            if (key !in index) index[key] = TagIndexEntry(label, raw)
+        }
+        index
+    }
+
+    private val selectedTagKeys: Set<String> by lazy {
+        tags.mapNotNullTo(linkedSetOf()) {
+            primaryTag(listOf(it))?.lowercase(Locale.ROOT)
+        }
+    }
+
+    private val tagCategoriesByKey: Map<String, TagCategory> by lazy {
+        val index = linkedMapOf<String, TagCategory>()
+        tagCategories.forEach { rule ->
+            val tagKey = rule.tag.lowercase(Locale.ROOT)
+            if (tagKey !in index) index[tagKey] = rule
+            val displayKey = rule.displayTag.lowercase(Locale.ROOT)
+            if (displayKey !in index) index[displayKey] = rule
+        }
+        index
+    }
+
+    private val categoriesById: Map<String, WallpaperCategory> by lazy {
+        val index = linkedMapOf<String, WallpaperCategory>()
+        categories.forEach { category ->
+            if (category.id !in index) index[category.id] = category
+        }
+        index
+    }
+
+    private val searchableTags: List<Pair<String, String>> by lazy {
+        availableTags.map { normalizeSearch(it) to it }
+    }
+
+    private val searchableAuthors: List<Pair<String, String>> by lazy {
+        val seen = hashSetOf<String>()
+        wallpapers.mapNotNull { wallpaper ->
+            val author = wallpaper.author.trim()
+            if (author.isBlank() || !seen.add(author.lowercase(Locale.ROOT))) {
+                null
+            } else {
+                // `searchAuthor` vive en el fondo y sobrevive a los `copy` del
+                // estado, así que teclear no repite la normalización NFD.
+                wallpaper.searchAuthor to author
+            }
+        }
+    }
+
     /** Si una etiqueta del inicio está dentro del filtro actual. */
     fun isTagSelected(label: String): Boolean {
-        val clean = primaryTag(listOf(label)) ?: return false
-        return tags.any { primaryTag(listOf(it)).equals(clean, ignoreCase = true) }
+        val key = primaryTag(listOf(label))?.lowercase(Locale.ROOT) ?: return false
+        return key in selectedTagKeys
     }
 
     /**
@@ -235,30 +306,25 @@ data class UiState(
      * Se usa al filtrar para no romper las etiquetas que ya guardan varios
      * hashtags juntos.
      */
-    fun tagFilterValue(label: String): String? =
-        tagCatalog.firstOrNull {
-            primaryTag(listOf(it)).equals(label, ignoreCase = true)
-        } ?: wallpapers.asSequence()
-            .mapNotNull { it.tags.firstOrNull()?.trim() }
-            .firstOrNull { primaryTag(listOf(it)).equals(label, ignoreCase = true) }
+    fun tagFilterValue(label: String): String? {
+        val key = primaryTag(listOf(label))?.lowercase(Locale.ROOT) ?: return null
+        return catalogTagIndex[key]?.filterValue ?: feedTagIndex[key]?.filterValue
+    }
 
     /** Regla guardada para una etiqueta del inicio, si tiene una. */
     fun tagCategory(label: String): TagCategory? {
-        val clean = primaryTag(listOf(label)) ?: return null
-        return tagCategories.firstOrNull {
-            it.tag.equals(clean, ignoreCase = true) ||
-                it.displayTag.equals(clean, ignoreCase = true)
-        }
+        val key = primaryTag(listOf(label))?.lowercase(Locale.ROOT) ?: return null
+        return tagCategoriesByKey[key]
     }
 
     /** Categoría que propone la regla de la etiqueta principal de un fondo. */
     fun categoryForTags(tags: List<String>): WallpaperCategory? {
         val rule = tags.asSequence()
-            .mapNotNull { primaryTag(listOf(it)) }
-            .mapNotNull { tagCategory(it) }
+            .mapNotNull { primaryTag(listOf(it))?.lowercase(Locale.ROOT) }
+            .mapNotNull { tagCategoriesByKey[it] }
             .firstOrNull()
             ?: return null
-        return categories.firstOrNull { it.id == rule.categoryId }
+        return categoriesById[rule.categoryId]
     }
 
     /** Etiquetas y autores que coinciden con lo que se está escribiendo. */
@@ -267,15 +333,12 @@ data class UiState(
         if (term.length < 2) {
             emptyList()
         } else {
-            val tags = availableTags.filter { normalizeSearch(it).contains(term) }
-            val authors = wallpapers
-                .asSequence()
-                .map { it.author.trim() }
-                .filter { it.isNotBlank() && normalizeSearch(it).contains(term) }
-                .toList()
+            val tags = searchableTags.filter { it.first.contains(term) }
+            val authors = searchableAuthors.filter { it.first.contains(term) }
             (tags + authors)
-                .distinctBy { it.lowercase(Locale.ROOT) }
+                .distinctBy { it.second.lowercase(Locale.ROOT) }
                 .take(6)
+                .map { it.second }
         }
     }
 
@@ -319,7 +382,7 @@ data class UiState(
     }
 
     fun categoryNameFor(wallpaper: Wallpaper): String =
-        categories.firstOrNull { it.id == wallpaper.categoryId }?.name
+        wallpaper.categoryId?.let(categoriesById::get)?.name
             ?: wallpaper.category
 
     fun canEdit(collection: WallpaperCollection): Boolean =

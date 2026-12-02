@@ -225,6 +225,15 @@ internal fun TagsPanel(
     val counts = remember(state.studioWallpapers) {
         collectAllTags(state.studioWallpapers)
     }
+    // Las reglas y los tags huérfanos se dibujan en el mismo panel: un solo
+    // índice de nombres evita recorrer `state.categories` por cada fila.
+    val categoryNamesById = remember(state.categories) {
+        buildMap<String, String> {
+            state.categories.forEach { category ->
+                if (category.id !in this) this[category.id] = category.name
+            }
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -285,7 +294,7 @@ internal fun TagsPanel(
     visibleTags.forEach { (tag, count) ->
         val ruleName = state.tagCategory(tag)?.let { rule ->
             rule.categoryName.takeIf { it.isNotBlank() }
-                ?: state.categories.firstOrNull { it.id == rule.categoryId }?.name
+                ?: categoryNamesById[rule.categoryId]
         }
         Row(
             modifier = Modifier
@@ -332,9 +341,14 @@ internal fun TagsPanel(
     }
 
     // Reglas que quedaron apuntando a etiquetas que ya no usa ningún fondo.
-    val orphanRules = remember(state.tagCategories, counts) {
+    // El conjunto de claves se arma una vez y evita comparar cada regla con
+    // todos los tags del estudio.
+    val countKeys = remember(counts) {
+        counts.mapTo(hashSetOf()) { it.first.lowercase(Locale.ROOT) }
+    }
+    val orphanRules = remember(state.tagCategories, countKeys) {
         state.tagCategories.filter { rule ->
-            counts.none { (tag, _) -> tag.equals(rule.displayTag, ignoreCase = true) }
+            rule.displayTag.lowercase(Locale.ROOT) !in countKeys
         }
     }
     if (orphanRules.isNotEmpty()) {
@@ -353,7 +367,7 @@ internal fun TagsPanel(
         Spacer(Modifier.height(6.dp))
         orphanRules.forEach { rule ->
             val categoryName = rule.categoryName.takeIf { it.isNotBlank() }
-                ?: state.categories.firstOrNull { it.id == rule.categoryId }?.name
+                ?: categoryNamesById[rule.categoryId]
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

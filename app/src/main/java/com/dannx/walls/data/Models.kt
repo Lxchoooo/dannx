@@ -67,6 +67,13 @@ data class Wallpaper(
     internal val lowerTags: List<String> by lazy {
         allTags(tags).map { it.lowercase(Locale.ROOT) }
     }
+
+    /**
+     * Autor ya normalizado para las sugerencias de búsqueda. El estado se
+     * copia en cada tecla, pero los fondos son los mismos objetos: gracias a
+     * este cache, escribir no vuelve a aplicar NFD a todos los autores.
+     */
+    internal val searchAuthor: String by lazy { normalizeSearch(author) }
 }
 
 @Immutable

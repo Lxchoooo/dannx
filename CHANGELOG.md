@@ -43,6 +43,18 @@ the repository history.
   handshakes without competing with data calls.
 - The root no longer collects the UI state twice: `MainActivity` passes the
   already collected state down to the tree.
+- Tag chips, tag rules and search suggestions reuse indexes built once per
+  state, so a recomposition or a typed letter no longer re-normalises the whole
+  tag catalogue and author list. Category lookups use the same indexed path.
+- The home feed no longer invalidates its filtered list when colour
+  classification finishes in the background unless a colour filter is active.
+- Collections builds one wallpaper index per feed snapshot instead of scanning
+  the feed for every card, and the cover reuses the feed thumbnail cache. The
+  featured hero requests the pixels of its actual carousel page, not the whole
+  window.
+- The studio collection order dialog indexes wallpapers once, and the tag panel
+  checks orphan rules against a prepared set instead of comparing every rule
+  with every tag.
 
 ### Feed
 
