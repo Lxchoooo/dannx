@@ -367,3 +367,26 @@ fun filterWallpapers(
         term.isBlank() || wallpaper.searchBlob.contains(term)
     }
 }
+
+/**
+ * Une dos listas conservando la primera aparición de cada clave, con la misma
+ * semántica que `(first + second).distinctBy(key)` pero sin materializar la
+ * lista concatenada ni recorrer dos veces los elementos ya vistos. Se usa en
+ * las fusiones del feed y de colecciones, donde la lista puede ser larga y el
+ * par se rearma al llegar cada página.
+ */
+fun <T, K> mergeDistinctBy(
+    first: List<T>,
+    second: List<T>,
+    key: (T) -> K,
+): List<T> {
+    val seen = HashSet<K>(first.size + second.size)
+    return buildList(first.size + second.size) {
+        first.forEach { item ->
+            if (seen.add(key(item))) add(item)
+        }
+        second.forEach { item ->
+            if (seen.add(key(item))) add(item)
+        }
+    }
+}

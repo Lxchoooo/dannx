@@ -16,6 +16,7 @@ import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.collectTags
 import com.dannx.walls.data.filterWallpapers
 import com.dannx.walls.data.isLocal
+import com.dannx.walls.data.mergeDistinctBy
 import com.dannx.walls.data.normalizeSearch
 import com.dannx.walls.data.primaryTag
 import java.util.Locale
@@ -382,7 +383,10 @@ data class UiState(
     // estuviera abierto. Ahora se paga solo cuando alguien lo pide.
     val studioWallpapers: List<Wallpaper> by lazy {
         if (isDemo) {
-            (wallpapers + adminWallpapers).distinctBy { it.id }
+            // El modo demo es el de fábrica: el Estudio se arma con el feed y
+            // los fondos del panel. Fusionar en una pasada evita la lista
+            // concatenada intermedia cada vez que cambia el estado.
+            mergeDistinctBy(wallpapers, adminWallpapers) { it.id }
         } else {
             adminWallpapers
         }

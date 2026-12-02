@@ -108,6 +108,12 @@ the repository history.
   keeping the first object per id as before while filtering non-favourites and
   deleted rows during the same walk, instead of concatenating and materialising
   two intermediate lists.
+- Feed pagination, collection merging, the offline cache and the demo studio
+  list share one `mergeDistinctBy` helper that keeps the first object per id
+  without building the concatenated list first.
+- Ranking related wallpapers skips candidates with no shared tag or category
+  before allocating their sort triple, instead of building and then discarding
+  every zero-score entry.
 
 ### Feed
 

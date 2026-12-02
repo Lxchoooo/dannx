@@ -61,6 +61,7 @@ import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.allTags
 import com.dannx.walls.data.collectTagValues
 import com.dannx.walls.data.isLocal
+import com.dannx.walls.data.mergeDistinctBy
 import com.dannx.walls.data.mergeTagCatalog
 import com.dannx.walls.data.primaryTag
 import com.dannx.walls.util.WallpaperFiles
@@ -273,7 +274,7 @@ class MainViewModel(
     private fun mergedWithLocal(remote: List<WallpaperCollection>): List<WallpaperCollection> {
         val locals = prefs.localCollections()
             .filter { !api.isConfigured || it.isLocal }
-        return (locals + remote).distinctBy { it.id }
+        return mergeDistinctBy(locals, remote) { it.id }
     }
 
     private fun isLocalCollection(collectionId: String): Boolean =
@@ -623,7 +624,7 @@ class MainViewModel(
                 }
                 val trashedIds = current.trashWallpapers.map { it.id }.toSet()
                 val fresh = page.items.filterNot { it.isDeleted || it.id in trashedIds }
-                val merged = (current.wallpapers + fresh).distinctBy { it.id }
+                val merged = mergeDistinctBy(current.wallpapers, fresh) { it.id }
                 feedOffset = page.nextOffset
                 _state.update {
                     it.copy(
@@ -831,7 +832,7 @@ class MainViewModel(
         return candidates.asSequence()
             .filter { it.id != current.id && !it.isDeleted && !it.isArchived }
             .distinctBy { it.id }
-            .map { candidate ->
+            .mapNotNull { candidate ->
                 val shared = if (currentTags.isEmpty()) {
                     0
                 } else {
@@ -839,15 +840,20 @@ class MainViewModel(
                 }
                 val sameCategory = categoryKey.isNotEmpty() &&
                     candidate.lowerCategory == categoryKey
-                // La clave del título se calcula una vez; antes el comparador
-                // la repetía en cada comparación del orden.
-                Triple(
-                    candidate,
-                    shared * 2 + if (sameCategory) 1 else 0,
-                    candidate.title.lowercase(Locale.ROOT),
-                )
+                val score = shared * 2 + if (sameCategory) 1 else 0
+                // Sin parecido no llega a la lista: se descarta antes de
+                // reservar el triple y de ordenar, igual que el filtro
+                // posterior pero sin crearlo para cada candidato.
+                if (score <= 0) {
+                    null
+                } else {
+                    Triple(
+                        candidate,
+                        score,
+                        candidate.title.lowercase(Locale.ROOT),
+                    )
+                }
             }
-            .filter { it.second > 0 }
             .sortedWith(
                 compareByDescending<Triple<Wallpaper, Int, String>> { it.second }
                     .thenByDescending { it.first.createdAt }
@@ -1152,7 +1158,7 @@ class MainViewModel(
             .filterNot { it.isArchived || it.isDeleted }
         val fresh = items.filterNot { it.isArchived || it.isDeleted }
         cache.writeWallpapers(
-            (fresh + cached).distinctBy { it.id }.take(FeedCache.MAX_WALLPAPERS),
+            mergeDistinctBy(fresh, cached) { it.id }.take(FeedCache.MAX_WALLPAPERS),
         )
     }
 
@@ -1393,8 +1399,10 @@ class MainViewModel(
                     val known = (state.wallpapers + state.favoriteExtras)
                         .map { it.id }
                         .toSet()
-                    val extras = (state.favoriteExtras + loaded.filterNot { it.id in known })
-                        .distinctBy { it.id }
+                    val extras = mergeDistinctBy(
+                        state.favoriteExtras,
+                        loaded.filterNot { it.id in known },
+                    ) { it.id }
                     state.copy(favoriteExtras = extras)
                 }
             } finally {
