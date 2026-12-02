@@ -289,7 +289,15 @@ fun mergeTagCatalog(catalog: List<String>, items: List<Wallpaper>): List<String>
     val labels = merged
         .mapNotNull { primaryTag(listOf(it))?.lowercase(Locale.ROOT) }
         .toMutableSet()
-    collectTagValues(items).forEach { raw ->
+    // Una sola pasada sobre el feed. Antes se armaba `collectTagValues` (mapa
+    // de conteos + orden por uso) y se volvía a recorrer solo para agregar las
+    // etiquetas que faltaban; el orden de las nuevas no depende del conteo, así
+    // que ese ordenamiento era trabajo descartado en cada página.
+    items.forEach { wallpaper ->
+        val raw = wallpaper.tags.asSequence()
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() }
+            ?: return@forEach
         val label = primaryTag(listOf(raw))?.lowercase(Locale.ROOT) ?: return@forEach
         if (labels.add(label)) merged += raw
     }

@@ -98,6 +98,12 @@ the repository history.
   and clearing it no longer copies the whole result just to keep it unchanged.
 - Random home order computes each wallpaper's shuffle key once and sorts the
   decorated pairs, instead of rehashing the id inside every comparison.
+- Card and featured-card accessibility descriptions are formatted once per
+  wallpaper, so favouriting or pressing a card no longer re-resolves and
+  re-formats the same string on every recomposition.
+- Merging the tag catalog walks the feed once and appends the first value of
+  each unseen label, instead of building and sorting a usage-count map just to
+  discard its order.
 
 ### Feed
 

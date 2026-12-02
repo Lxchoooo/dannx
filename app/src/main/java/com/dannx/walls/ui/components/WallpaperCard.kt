@@ -242,12 +242,23 @@ fun WallpaperCard(
         MaterialTheme.colorScheme.primary,
         selectionProgress,
     )
-    val description = stringResource(
-        R.string.wallpaper_card_description,
+    // El texto de accesibilidad se formatea una vez por fondo. La tarjeta se
+    // recompone al tocar el corazón, al presionarla o al cambiar la selección,
+    // y antes cada pasada volvía a resolver y formatear el recurso.
+    val context = LocalContext.current
+    val description = remember(
+        context,
         wallpaper.title,
         wallpaper.category,
         wallpaper.author,
-    )
+    ) {
+        context.getString(
+            R.string.wallpaper_card_description,
+            wallpaper.title,
+            wallpaper.category,
+            wallpaper.author,
+        )
+    }
     val longClickLabel = stringResource(R.string.selection_long_press)
     // `uppercase` recorre la cadena y depende del locale: se cachea por
     // categoría para no repetirlo cuando la tarjeta recomponse por el estado
@@ -419,12 +430,22 @@ fun FeaturedCard(
         animationSpec = Motion.press(reduceMotion),
         label = "featuredPress",
     )
-    val description = stringResource(
-        R.string.wallpaper_featured_description,
+    // Igual que la tarjeta normal: una sola resolución por fondo y no en cada
+    // recomposición del carrusel o del botón de favorito.
+    val context = LocalContext.current
+    val description = remember(
+        context,
         wallpaper.title,
         wallpaper.category,
         wallpaper.author,
-    )
+    ) {
+        context.getString(
+            R.string.wallpaper_featured_description,
+            wallpaper.title,
+            wallpaper.category,
+            wallpaper.author,
+        )
+    }
     val categoryLabel = remember(wallpaper.category) {
         wallpaper.category.uppercase(Locale.ROOT)
     }
