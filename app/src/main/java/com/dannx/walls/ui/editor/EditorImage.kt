@@ -35,6 +35,34 @@ internal data class EditorFilterThumb(
 )
 
 /**
+ * Objetos reutilizables del renderer de vista previa.
+ *
+ * El Canvas de la preview se redibuja en cada frame de un gesto de recorte o
+ * zoom, y antes cada pasada creaba pinceles, matrices, un `RectF` y los
+ * shaders del viñeteado y del grano. Este caché vive en composición (un
+ * `remember`) y solo se rehace cuando cambian los ajustes que alimentan cada
+ * pieza, así arrastrar la foto no genera basura por frame.
+ *
+ * Se usa únicamente desde el hilo de dibujo de Compose.
+ */
+internal class PreviewRenderCache {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    val vignettePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val grainPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val destination = RectF()
+
+    var filterAdjustments: EditorAdjustments? = null
+    var filterId: String? = null
+    var filterIntensity = Float.NaN
+    var filter: ColorMatrixColorFilter? = null
+
+    var vignetteWidth = -1f
+    var vignetteHeight = -1f
+    var vignetteAlpha = -1
+    var grainShaderBitmap: Bitmap? = null
+}
+
+/**
  * Renderer compartido por la vista previa y la imagen final.
  *
  * La preview dibuja directo sobre el Canvas de Compose, sin crear un bitmap
@@ -181,6 +209,7 @@ internal object EditorImage {
     }
 
     fun drawPreview(
+        cache: PreviewRenderCache,
         canvas: Canvas,
         width: Float,
         height: Float,
@@ -194,11 +223,15 @@ internal object EditorImage {
         canvas.withClip(0f, 0f, width, height) {
             canvas.drawColor(Color.BLACK)
 
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            if (!showOriginal) {
-                paint.colorFilter = ColorMatrixColorFilter(EditorPresets.colorMatrix(settings))
+            val paint = cache.paint
+            paint.alpha = 255
+            paint.colorFilter = if (showOriginal) {
+                null
+            } else {
+                previewColorFilter(cache, settings)
             }
             val destination = destinationRect(
+                cache.destination,
                 source.width,
                 source.height,
                 width,
@@ -218,9 +251,34 @@ internal object EditorImage {
                 paint.alpha = 255
             }
             if (!showOriginal) {
-                drawVignette(canvas, width, height, settings.adjustments.vignette)
-                drawGrain(canvas, width, height, grain, settings.adjustments.grain)
+                drawPreviewVignette(cache, canvas, width, height, settings.adjustments.vignette)
+                drawPreviewGrain(cache, canvas, width, height, grain, settings.adjustments.grain)
             }
+        }
+    }
+
+    /**
+     * Filtro de color de la preview: la matriz solo depende de los ajustes y de
+     * la receta elegida, no del recorte ni del zoom, así que se conserva entre
+     * frames mientras esos valores no cambien.
+     */
+    private fun previewColorFilter(
+        cache: PreviewRenderCache,
+        settings: EditorSettings,
+    ): ColorMatrixColorFilter {
+        val reusable = cache.filter
+        if (reusable != null &&
+            cache.filterAdjustments == settings.adjustments &&
+            cache.filterId == settings.filterId &&
+            cache.filterIntensity == settings.filterIntensity
+        ) {
+            return reusable
+        }
+        return ColorMatrixColorFilter(EditorPresets.colorMatrix(settings)).also {
+            cache.filter = it
+            cache.filterAdjustments = settings.adjustments
+            cache.filterId = settings.filterId
+            cache.filterIntensity = settings.filterIntensity
         }
     }
 
@@ -296,6 +354,7 @@ internal object EditorImage {
     }
 
     private fun destinationRect(
+        out: RectF,
         sourceWidth: Int,
         sourceHeight: Int,
         frameWidth: Float,
@@ -312,7 +371,8 @@ internal object EditorImage {
             .coerceIn(-maxX, 0f)
         val top = ((frameHeight - displayHeight) / 2f + crop.offsetY * frameHeight)
             .coerceIn(-maxY, 0f)
-        return RectF(left, top, left + displayWidth, top + displayHeight)
+        out.set(left, top, left + displayWidth, top + displayHeight)
+        return out
     }
 
     private fun cropRect(
@@ -461,5 +521,59 @@ internal object EditorImage {
             alpha = (strength * 70f).roundToInt().coerceIn(0, 255)
         }
         canvas.drawRect(0f, 0f, width, height, paint)
+    }
+
+    /**
+     * Viñeteado de la preview. El shader solo cambia con el tamaño del Canvas o
+     * con la intensidad, no con el recorte, así que se reutiliza entre frames.
+     */
+    private fun drawPreviewVignette(
+        cache: PreviewRenderCache,
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        amount: Float,
+    ) {
+        val strength = amount.coerceIn(0f, 1f)
+        if (strength <= 0f) return
+        val alpha = (strength * 210f).roundToInt().coerceIn(0, 255)
+        if (cache.vignetteWidth != width ||
+            cache.vignetteHeight != height ||
+            cache.vignetteAlpha != alpha
+        ) {
+            val radius = max(width, height) * 0.72f
+            cache.vignettePaint.shader = RadialGradient(
+                width / 2f,
+                height / 2f,
+                radius,
+                intArrayOf(0x00000000, 0x00000000, alpha shl 24),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            cache.vignetteWidth = width
+            cache.vignetteHeight = height
+            cache.vignetteAlpha = alpha
+        }
+        canvas.drawRect(0f, 0f, width, height, cache.vignettePaint)
+    }
+
+    /** Grano de la preview: el shader depende solo del tile, no de la fuerza. */
+    private fun drawPreviewGrain(
+        cache: PreviewRenderCache,
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        grain: Bitmap?,
+        amount: Float,
+    ) {
+        val strength = amount.coerceIn(0f, 1f)
+        if (grain == null || strength <= 0f) return
+        if (cache.grainShaderBitmap !== grain) {
+            cache.grainPaint.shader =
+                BitmapShader(grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+            cache.grainShaderBitmap = grain
+        }
+        cache.grainPaint.alpha = (strength * 70f).roundToInt().coerceIn(0, 255)
+        canvas.drawRect(0f, 0f, width, height, cache.grainPaint)
     }
 }

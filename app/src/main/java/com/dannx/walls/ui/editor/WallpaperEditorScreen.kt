@@ -557,6 +557,9 @@ private fun PreviewViewport(
     onRevealControls: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Pinceles, filtro y shaders de la preview: se reutilizan entre los frames
+    // de un gesto de recorte o zoom en vez de reconstruirse en cada uno.
+    val previewCache = remember { PreviewRenderCache() }
     val aspect = frameAspect.coerceAtLeast(0.1f)
     val currentCrop by rememberUpdatedState(state.settings.crop)
     val currentOnShowOriginal by rememberUpdatedState(onShowOriginalChange)
@@ -660,6 +663,7 @@ private fun PreviewViewport(
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 EditorImage.drawPreview(
+                    cache = previewCache,
                     canvas = drawContext.canvas.nativeCanvas,
                     width = size.width,
                     height = size.height,
