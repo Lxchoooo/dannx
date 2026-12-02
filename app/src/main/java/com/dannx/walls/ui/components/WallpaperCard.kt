@@ -552,15 +552,12 @@ private fun WallpaperImage(
     val lite = LocalLiteMode.current
     // La tarjeta normal comparte su foto con el detalle; el hero y las filas
     // compactas no, porque pueden convivir con otra copia del mismo fondo.
-    // La cadena de modificadores se rearma en cada recomposición de la tarjeta.
-    // Se recuerda por fondo para que el estado de favorito o la animación de
-    // presión no vuelvan a construirla.
-    val sharedModifier = remember(wallpaper.id, isHero, share) {
-        if (isHero || !share) {
-            Modifier
-        } else {
-            Modifier.sharedWallpaperImage(wallpaper.id)
-        }
+    // `sharedWallpaperImage` es composable (crea el estado compartido), así que
+    // se resuelve en composición y no dentro de un `remember`.
+    val sharedModifier = if (isHero || !share) {
+        Modifier
+    } else {
+        Modifier.sharedWallpaperImage(wallpaper.id)
     }
     val heroSize = if (isHero) heroImageSize(heroWidth, heroHeight) else null
     val model = remember(wallpaper.id, wallpaper.thumbnailUrl, isHero, heroSize, lite) {

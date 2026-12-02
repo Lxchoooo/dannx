@@ -21,17 +21,33 @@ class FeedCache internal constructor(private val folder: File) : FeedCacheStore 
     // Factory del ViewModel, es decir, en el hilo principal durante el arranque.
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    // Varias rutas (fusión del feed, detalle, relacionados, colecciones)
+    // leen la misma caché en rápida sucesión. Guardar el último resultado
+    // evita reabrir y decodificar el JSON completo en cada lectura; las
+    // escrituras y el borrado mantienen la copia al día.
+    private val memoryLock = Any()
+    @Volatile private var memoryWallpapers: List<Wallpaper>? = null
+    @Volatile private var memoryCollections: List<WallpaperCollection>? = null
+
     override suspend fun readWallpapers(): List<Wallpaper> = withContext(Dispatchers.IO) {
+        memoryWallpapers?.let { return@withContext it }
         val file = folder.resolve(WALLPAPERS_FILE)
-        if (!file.exists()) return@withContext emptyList()
-        runCatching {
-            json.decodeFromString<List<CachedWallpaper>>(file.readText())
-                .filter {
-                    it.id.isNotBlank() && it.imageUrl.isNotBlank() &&
-                        it.archivedAt.isBlank() && it.deletedAt.isBlank()
-                }
-                .map { it.toWallpaper() }
-        }.getOrDefault(emptyList())
+        val loaded = if (!file.exists()) {
+            emptyList()
+        } else {
+            runCatching {
+                json.decodeFromString<List<CachedWallpaper>>(file.readText())
+                    .filter {
+                        it.id.isNotBlank() && it.imageUrl.isNotBlank() &&
+                            it.archivedAt.isBlank() && it.deletedAt.isBlank()
+                    }
+                    .map { it.toWallpaper() }
+            }.getOrDefault(emptyList())
+        }
+        synchronized(memoryLock) {
+            // Otra lectura pudo terminar primero: se comparte la misma lista.
+            memoryWallpapers ?: loaded.also { memoryWallpapers = it }
+        }
     }
 
     override suspend fun writeWallpapers(items: List<Wallpaper>) {
@@ -40,26 +56,44 @@ class FeedCache internal constructor(private val folder: File) : FeedCacheStore 
             runCatching {
                 val payload = items.take(MAX_WALLPAPERS).map { CachedWallpaper.from(it) }
                 writeAtomically(folder.resolve(WALLPAPERS_FILE), json.encodeToString(payload))
+                // Se guarda ya filtrado, igual que una lectura del disco, para
+                // que la siguiente consulta no vuelva a parsear el archivo.
+                val kept = payload
+                    .filter {
+                        it.id.isNotBlank() && it.imageUrl.isNotBlank() &&
+                            it.archivedAt.isBlank() && it.deletedAt.isBlank()
+                    }
+                    .map { it.toWallpaper() }
+                synchronized(memoryLock) { memoryWallpapers = kept }
             }
         }
     }
 
     override suspend fun readCollections(): List<WallpaperCollection> = withContext(Dispatchers.IO) {
+        memoryCollections?.let { return@withContext it }
         val file = folder.resolve(COLLECTIONS_FILE)
-        if (!file.exists()) return@withContext emptyList()
-        runCatching {
-            json.decodeFromString<List<WallpaperCollection>>(file.readText())
-        }.getOrDefault(emptyList())
+        val loaded = if (!file.exists()) {
+            emptyList()
+        } else {
+            runCatching {
+                json.decodeFromString<List<WallpaperCollection>>(file.readText())
+            }.getOrDefault(emptyList())
+        }
+        synchronized(memoryLock) {
+            memoryCollections ?: loaded.also { memoryCollections = it }
+        }
     }
 
     override suspend fun writeCollections(items: List<WallpaperCollection>) {
         withContext(Dispatchers.IO) {
             folder.mkdirs()
             runCatching {
+                val capped = items.take(MAX_COLLECTIONS)
                 writeAtomically(
                     folder.resolve(COLLECTIONS_FILE),
-                    json.encodeToString(items.take(MAX_COLLECTIONS)),
+                    json.encodeToString(capped),
                 )
+                synchronized(memoryLock) { memoryCollections = capped }
             }
         }
     }
@@ -77,6 +111,10 @@ class FeedCache internal constructor(private val folder: File) : FeedCacheStore 
             runCatching {
                 folder.deleteRecursively()
                 folder.mkdirs()
+            }
+            synchronized(memoryLock) {
+                memoryWallpapers = emptyList()
+                memoryCollections = emptyList()
             }
         }
     }

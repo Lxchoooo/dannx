@@ -70,6 +70,13 @@ the repository history.
 - Resolved wallpaper accents are cached per URL, so returning to a wallpaper
   reuses the colour without decoding its thumbnail again and without flashing
   the previous screen's accent.
+- The offline feed cache keeps its last decoded result in memory, so merging a
+  page, opening details, loading related wallpapers or restoring a collection no
+  longer re-reads and re-parses the same JSON file each time. Writes and the
+  cache clear keep that snapshot in sync.
+- Tag chips reuse a normalised key per visible label, so a recomposition no
+  longer re-splits and lowercases every chip, and related wallpapers precompute
+  their title keys before sorting.
 
 ### Feed
 

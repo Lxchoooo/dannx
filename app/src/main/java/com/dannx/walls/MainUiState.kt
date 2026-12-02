@@ -218,6 +218,21 @@ data class UiState(
             .ifEmpty { collectTags(wallpapers) }
     }
 
+    // Grupos normalizados y sugerencias resultantes, cacheados por instancia.
+    // Inicio los recuerda por catálogo/feed para que teclear no vuelva a
+    // normalizar; esta ruta mantiene la misma API para quien lea el estado.
+    private val searchableTags: List<Pair<String, String>> by lazy {
+        normalizedTagSuggestions(availableTags)
+    }
+
+    private val searchableAuthors: List<Pair<String, String>> by lazy {
+        normalizedAuthorSuggestions(wallpapers)
+    }
+
+    val searchSuggestions: List<String> by lazy {
+        matchingSearchSuggestions(query, searchableTags, searchableAuthors)
+    }
+
     /** Nombre corto de la etiqueta elegida, aunque guarde varios hashtags. */
     val selectedTag: String?
         get() = tag?.let { primaryTag(listOf(it)) }
@@ -258,6 +273,25 @@ data class UiState(
         }
     }
 
+    /**
+     * Clave normalizada por etiqueta visible. La fila de Inicio lee
+     * `isTagSelected` una vez por chip y por recomposición; antes cada lectura
+     * volvía a separar y bajar a minúsculas la misma etiqueta. El índice se
+     * arma una vez por estado, sobre el mismo catálogo que ya se muestra.
+     */
+    private val labelTagKeys: Map<String, String> by lazy {
+        val index = HashMap<String, String>(availableTags.size * 2)
+        availableTags.forEach { label ->
+            primaryTag(listOf(label))?.lowercase(Locale.ROOT)?.let { key ->
+                index.putIfAbsent(label, key)
+            }
+        }
+        index
+    }
+
+    private fun labelKey(label: String): String? =
+        labelTagKeys[label] ?: primaryTag(listOf(label))?.lowercase(Locale.ROOT)
+
     private val tagCategoriesByKey: Map<String, TagCategory> by lazy {
         val index = linkedMapOf<String, TagCategory>()
         tagCategories.forEach { rule ->
@@ -279,7 +313,7 @@ data class UiState(
 
     /** Si una etiqueta del inicio está dentro del filtro actual. */
     fun isTagSelected(label: String): Boolean {
-        val key = primaryTag(listOf(label))?.lowercase(Locale.ROOT) ?: return false
+        val key = labelKey(label) ?: return false
         return key in selectedTagKeys
     }
 
@@ -289,13 +323,13 @@ data class UiState(
      * hashtags juntos.
      */
     fun tagFilterValue(label: String): String? {
-        val key = primaryTag(listOf(label))?.lowercase(Locale.ROOT) ?: return null
+        val key = labelKey(label) ?: return null
         return catalogTagIndex[key]?.filterValue ?: feedTagIndex[key]?.filterValue
     }
 
     /** Regla guardada para una etiqueta del inicio, si tiene una. */
     fun tagCategory(label: String): TagCategory? {
-        val key = primaryTag(listOf(label))?.lowercase(Locale.ROOT) ?: return null
+        val key = labelKey(label) ?: return null
         return tagCategoriesByKey[key]
     }
 

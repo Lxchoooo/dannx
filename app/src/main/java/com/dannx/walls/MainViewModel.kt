@@ -786,7 +786,10 @@ class MainViewModel(
      */
     fun loadRelatedWallpapers(current: Wallpaper) {
         relatedJob?.cancel()
-        val local = relatedWallpapers(current, relatedCandidates())
+        // La base se arma una vez: antes se reconstruía en cada uno de los tres
+        // rankings (memoria, caché y servidor).
+        val base = relatedCandidates()
+        val local = relatedWallpapers(current, base)
         _state.update { it.copy(detailRelated = local) }
         if (local.size >= RELATED_LIMIT) return
 
@@ -799,7 +802,7 @@ class MainViewModel(
                 emptyList()
             }
             if (_state.value.detailWallpaperId != current.id) return@launch
-            val withCache = relatedWallpapers(current, relatedCandidates() + cached)
+            val withCache = relatedWallpapers(current, base + cached)
             if (withCache != _state.value.detailRelated) {
                 _state.update { it.copy(detailRelated = withCache) }
             }
@@ -808,7 +811,7 @@ class MainViewModel(
             }
             val remote = relatedFromServer(current)
             if (_state.value.detailWallpaperId != current.id) return@launch
-            val ranked = relatedWallpapers(current, relatedCandidates() + cached + remote)
+            val ranked = relatedWallpapers(current, base + cached + remote)
             _state.update { it.copy(detailRelated = ranked) }
         }
     }
@@ -836,13 +839,19 @@ class MainViewModel(
                 }
                 val sameCategory = categoryKey.isNotEmpty() &&
                     candidate.lowerCategory == categoryKey
-                candidate to (shared * 2 + if (sameCategory) 1 else 0)
+                // La clave del título se calcula una vez; antes el comparador
+                // la repetía en cada comparación del orden.
+                Triple(
+                    candidate,
+                    shared * 2 + if (sameCategory) 1 else 0,
+                    candidate.title.lowercase(Locale.ROOT),
+                )
             }
             .filter { it.second > 0 }
             .sortedWith(
-                compareByDescending<Pair<Wallpaper, Int>> { it.second }
+                compareByDescending<Triple<Wallpaper, Int, String>> { it.second }
                     .thenByDescending { it.first.createdAt }
-                    .thenBy { it.first.title.lowercase(Locale.ROOT) },
+                    .thenBy { it.third },
             )
             .map { it.first }
             .take(limit)
