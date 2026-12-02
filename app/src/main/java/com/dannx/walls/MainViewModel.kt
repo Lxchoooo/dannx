@@ -219,8 +219,15 @@ class MainViewModel(
         // confiable después de refreshSession(): hasta entonces el cache
         // privado podría pertenecer a un token ya rechazado.
         val hasSession = _state.value.sessionValidated && _state.value.session != null
-        val cachedWallpapers = cache.readWallpapers()
-        val cachedCollections = mergedWithLocal(cache.readCollections())
+        // Los dos archivos del caché se leen y decodifican en paralelo: antes
+        // el segundo esperaba a que terminara el primero y el arranque pagaba
+        // dos accesos a disco y dos parseos de JSON en serie.
+        val (cachedWallpapers, cachedRemoteCollections) = coroutineScope {
+            val wallpapers = async { cache.readWallpapers() }
+            val collections = async { cache.readCollections() }
+            wallpapers.await() to collections.await()
+        }
+        val cachedCollections = mergedWithLocal(cachedRemoteCollections)
             .filter { it.isLocal || hasSession || it.isPublic }
         if (online && cachedWallpapers.isEmpty() && cachedCollections.isEmpty()) {
             return false
@@ -453,8 +460,16 @@ class MainViewModel(
                 val kind = error.kind()
                 val expired = error is DannXError.SessionExpired
                 val current = _state.value
-                val cachedWallpapers = cache.readWallpapers()
-                val cachedCollections = if (reloadMeta) cache.readCollections() else emptyList()
+                // También en el camino de error: el feed y las colecciones
+                // guardadas se recuperan a la vez cuando hacen falta los dos.
+                val cachedWallpapersDeferred = async { cache.readWallpapers() }
+                val cachedCollectionsDeferred = if (reloadMeta) {
+                    async { cache.readCollections() }
+                } else {
+                    null
+                }
+                val cachedWallpapers = cachedWallpapersDeferred.await()
+                val cachedCollections = cachedCollectionsDeferred?.await() ?: emptyList()
                 val currentCollections = if (expired) {
                     current.collectionItems.filter { it.isLocal || it.isPublic }
                 } else {

@@ -19,6 +19,9 @@ the repository history.
 
 ### Performance
 
+- The offline cache hydrates its wallpaper and collection files in parallel,
+  including the failure fallback, so startup no longer waits for two disk reads
+  and JSON parses one after the other.
 - Derived lists in the UI state (filtered feed, featured, favourites, tags,
   suggestions, collections and category options) are computed once per state and
   only when a screen actually reads them. Before, several getters re-filtered and
