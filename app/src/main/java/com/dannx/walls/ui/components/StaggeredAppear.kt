@@ -24,6 +24,21 @@ import kotlin.math.min
 /** Cantidad de tarjetas que entran con animación; el resto aparece directo. */
 private const val StaggerItemLimit = 12
 
+// Las transiciones se comparten entre todas las tarjetas: antes cada pasada de
+// un ítem volvía a crear el `fadeIn`, el `slideInVertically` y sus tweens.
+private val StaggerFadeIn = fadeIn(animationSpec = tween(MotionDuration.Fast))
+
+private val StaggerExpressiveEnter =
+    fadeIn(
+        animationSpec = tween(MotionDuration.Medium, easing = StandardEasing),
+    ) + slideInVertically(
+        animationSpec = tween(
+            durationMillis = MotionDuration.Slow,
+            easing = EmphasizedEasing,
+        ),
+        initialOffsetY = { it / 5 },
+    )
+
 /**
  * Aparición escalonada para las tarjetas de una lista: entran con fade y una
  * subida corta, con un retraso por índice que nunca pasa de 300 ms.
@@ -62,18 +77,7 @@ fun StaggeredAppear(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = if (reduceMotion) {
-            fadeIn(animationSpec = tween(MotionDuration.Fast))
-        } else {
-            fadeIn(animationSpec = tween(MotionDuration.Medium, easing = StandardEasing)) +
-                slideInVertically(
-                    animationSpec = tween(
-                        durationMillis = MotionDuration.Slow,
-                        easing = EmphasizedEasing,
-                    ),
-                    initialOffsetY = { it / 5 },
-                )
-        },
+        enter = if (reduceMotion) StaggerFadeIn else StaggerExpressiveEnter,
     ) {
         content()
     }

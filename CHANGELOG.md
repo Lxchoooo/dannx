@@ -19,6 +19,8 @@ the repository history.
 
 ### Performance
 
+- Staggered cards share their fade and slide enter transitions instead of
+  rebuilding the animation specs for every item and recomposition.
 - The editor preview reuses its paint, colour filter, blur mix and
   vignette/grain shaders across frames, so dragging the crop or zoom no longer
   rebuilds them for every frame.
