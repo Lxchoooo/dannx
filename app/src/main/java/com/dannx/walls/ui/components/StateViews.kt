@@ -33,10 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -131,18 +132,23 @@ private fun SkeletonBlock(
         listOf(Color.Transparent, highlight, Color.Transparent)
     }
     val shimmer = sweep?.let { progressOf ->
-        Modifier.drawBehind {
-            val progress = progressOf()
+        Modifier.drawWithCache {
             val band = size.width * 0.9f
             val travel = size.width + band * 2f
-            val x = -band + progress * travel
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = shimmerColors,
-                    start = Offset(x - band, 0f),
-                    end = Offset(x + band, 0f),
-                ),
+            // El degradado se crea una vez por tamaño y cada frame solo se
+            // traslada el lienzo: antes se armaba un pincel y su shader nuevo
+            // por bloque y por frame mientras duraba el esqueleto.
+            val brush = Brush.linearGradient(
+                colors = shimmerColors,
+                start = Offset.Zero,
+                end = Offset(band * 2f, 0f),
             )
+            onDrawBehind {
+                val shift = -2f * band + progressOf() * travel
+                translate(left = shift) {
+                    drawRect(brush = brush)
+                }
+            }
         }
     } ?: Modifier
     Box(

@@ -19,6 +19,9 @@ the repository history.
 
 ### Performance
 
+- The feed skeleton builds its shimmer gradient once per block size and only
+  translates the drawing each frame, instead of allocating a brush and shader
+  per block per frame while loading.
 - Motion's spring and fade specs are created once and shared, so recomposing a
   card no longer allocates a new spec for each animation it starts.
 - The shared image transition between card and detail reuses one bounds tween
