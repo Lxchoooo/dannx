@@ -19,6 +19,8 @@ the repository history.
 
 ### Performance
 
+- Motion's spring and fade specs are created once and shared, so recomposing a
+  card no longer allocates a new spec for each animation it starts.
 - The shared image transition between card and detail reuses one bounds tween
   and builds each wallpaper key once, so card recompositions no longer allocate
   them again.

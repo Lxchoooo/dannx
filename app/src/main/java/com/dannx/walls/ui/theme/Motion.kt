@@ -46,34 +46,78 @@ val StandardEasing: Easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
  */
 object Motion {
 
+    // Las specs no guardan estado propio: se crean una vez y se comparten
+    // entre animaciones en vez de asignar una nueva cada vez que una tarjeta
+    // se recompone. Las duraciones cacheadas son las que usa la app.
+    private val SnapSpec = snap<Float>()
+
+    private val SpatialSpec = spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+    )
+
+    private val BouncySpec = spring<Float>(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessLow,
+    )
+
+    private val PressSpec = spring<Float>(dampingRatio = 0.6f, stiffness = 650f)
+
+    private val FadeFast = tween<Float>(MotionDuration.Fast, easing = EmphasizedEasing)
+    private val FadeMedium = tween<Float>(MotionDuration.Medium, easing = EmphasizedEasing)
+    private val FadeSlow = tween<Float>(MotionDuration.Slow, easing = EmphasizedEasing)
+    private val FadeExtraSlow =
+        tween<Float>(MotionDuration.ExtraSlow, easing = EmphasizedEasing)
+    private val FadeSlowDelayed = tween<Float>(
+        durationMillis = MotionDuration.Slow,
+        delayMillis = 70,
+        easing = EmphasizedEasing,
+    )
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> shared(spec: FiniteAnimationSpec<Float>): FiniteAnimationSpec<T> =
+        spec as FiniteAnimationSpec<T>
+
+    private fun sharedFade(
+        durationMillis: Int,
+        delayMillis: Int,
+    ): FiniteAnimationSpec<Float>? = when {
+        delayMillis != 0 -> if (
+            durationMillis == MotionDuration.Slow && delayMillis == 70
+        ) {
+            FadeSlowDelayed
+        } else {
+            null
+        }
+        durationMillis == MotionDuration.Fast -> FadeFast
+        durationMillis == MotionDuration.Medium -> FadeMedium
+        durationMillis == MotionDuration.Slow -> FadeSlow
+        durationMillis == MotionDuration.ExtraSlow -> FadeExtraSlow
+        else -> null
+    }
+
     /** Resorte sin rebote para desplazamientos de layout. */
     fun <T> spatial(reduceMotion: Boolean): FiniteAnimationSpec<T> =
         if (reduceMotion) {
-            snap()
+            shared<T>(SnapSpec)
         } else {
-            spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            )
+            shared<T>(SpatialSpec)
         }
 
     /** Resorte con rebote corto para confirmaciones (corazón, check, dock). */
     fun <T> bouncy(reduceMotion: Boolean): FiniteAnimationSpec<T> =
         if (reduceMotion) {
-            snap()
+            shared<T>(SnapSpec)
         } else {
-            spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow,
-            )
+            shared<T>(BouncySpec)
         }
 
     /** Resorte firme de presión: responde rápido y casi no rebota. */
     fun <T> press(reduceMotion: Boolean): FiniteAnimationSpec<T> =
         if (reduceMotion) {
-            snap()
+            shared<T>(SnapSpec)
         } else {
-            spring(dampingRatio = 0.6f, stiffness = 650f)
+            shared<T>(PressSpec)
         }
 
     /** Desvanecido con la curva enfatizada; en reduce motion salta. */
@@ -82,16 +126,17 @@ object Motion {
         durationMillis: Int = MotionDuration.Medium,
         delayMillis: Int = 0,
         easing: Easing = EmphasizedEasing,
-    ): FiniteAnimationSpec<T> =
-        if (reduceMotion) {
-            snap()
-        } else {
-            tween(
-                durationMillis = durationMillis,
-                delayMillis = delayMillis,
-                easing = easing,
-            )
+    ): FiniteAnimationSpec<T> {
+        if (reduceMotion) return shared<T>(SnapSpec)
+        if (easing === EmphasizedEasing) {
+            sharedFade(durationMillis, delayMillis)?.let { return shared<T>(it) }
         }
+        return tween(
+            durationMillis = durationMillis,
+            delayMillis = delayMillis,
+            easing = easing,
+        )
+    }
 }
 
 /** Retraso por índice de la entrada escalonada de las grillas. */
