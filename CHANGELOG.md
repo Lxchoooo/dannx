@@ -19,6 +19,15 @@ the repository history.
 
 ### Performance
 
+- Download and apply progress is collected inside the detail destination, so a
+  changing percentage no longer recomposes the whole navigation host.
+- The detail screen's download, apply and share buttons reuse their colours and
+  content padding, and its lock-screen preview reuses the clock/date styles and
+  close-button colours instead of rebuilding them on every progress tick.
+- Collection cards reuse their card colours and border across recompositions.
+- The theme keeps one standard and one expressive motion scheme instead of
+  creating them on every recomposition, which matters while the palette
+  animates and the theme recomposes each frame.
 - The lock-screen preview overlay memorises its clock and date text styles and
   shares their shadows, so adjusting the editor no longer allocates a style copy
   and a shadow on each recomposition.

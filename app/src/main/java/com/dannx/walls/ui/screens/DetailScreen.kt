@@ -694,6 +694,30 @@ fun DetailScreen(
                 } else {
                     MaterialTheme.colorScheme.onSecondaryContainer
                 }
+                // El detalle se recompone con cada aviso de progreso: los
+                // colores y el relleno de los botones no cambian con eso, así
+                // que se reutilizan entre pasadas en vez de rearmarse.
+                val downloadColors = remember(accent, onAccent) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = onAccent,
+                    )
+                }
+                val applyColors = remember(applyContainer, applyContent) {
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = applyContainer,
+                        contentColor = applyContent,
+                    )
+                }
+                val shareColors = remember {
+                    IconButtonDefaults.filledIconButtonColors(
+                        containerColor = Color.White.copy(alpha = 0.18f),
+                        contentColor = Color.White,
+                    )
+                }
+                val actionPadding = remember {
+                    PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -706,11 +730,8 @@ fun DetailScreen(
                         },
                         modifier = Modifier.weight(1f),
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accent,
-                            contentColor = onAccent,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                        colors = downloadColors,
+                        contentPadding = actionPadding,
                         enabled = actionState.active == null && !offline,
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null)
@@ -737,11 +758,8 @@ fun DetailScreen(
                                 animationSpec = Motion.spatial(reduceMotion),
                             ),
                         shape = CircleShape,
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = applyContainer,
-                            contentColor = applyContent,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                        colors = applyColors,
+                        contentPadding = actionPadding,
                         enabled = actionState.active == null && !offline,
                     ) {
                         AnimatedContent(
@@ -790,10 +808,7 @@ fun DetailScreen(
                         onClick = onShare,
                         modifier = Modifier.size(52.dp),
                         enabled = actionState.active == null && !offline,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.18f),
-                            contentColor = Color.White,
-                        ),
+                        colors = shareColors,
                     ) {
                         Icon(
                             Icons.Rounded.Share,
@@ -1274,6 +1289,28 @@ private fun LockScreenPreview(
             blurRadius = 14f,
         )
     }
+    // El reloj se refresca cada cuarto de minuto: los estilos con sombra solo
+    // dependen de la tipografía y de la sombra, así que se memoran en vez de
+    // rearmarse en cada tick.
+    val typography = MaterialTheme.typography
+    val clockStyle = remember(typography.displayLarge, clockShadow) {
+        typography.displayLarge.copy(
+            fontSize = 76.sp,
+            lineHeight = 78.sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = (-2).sp,
+            shadow = clockShadow,
+        )
+    }
+    val clockDateStyle = remember(typography.titleMedium, clockShadow) {
+        typography.titleMedium.copy(shadow = clockShadow)
+    }
+    val closeColors = remember {
+        IconButtonDefaults.filledIconButtonColors(
+            containerColor = Color.Black.copy(alpha = 0.3f),
+            contentColor = Color.White,
+        )
+    }
     // El velo de la simulación de bloqueo es constante, pero el reloj
     // recompondrá cada cuarto de minuto: se crea una vez y no por tick.
     val lockScrim = remember {
@@ -1308,10 +1345,7 @@ private fun LockScreenPreview(
                 FilledIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(40.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = Color.Black.copy(alpha = 0.3f),
-                        contentColor = Color.White,
-                    ),
+                    colors = closeColors,
                 ) {
                     Icon(
                         Icons.Rounded.Close,
@@ -1334,13 +1368,7 @@ private fun LockScreenPreview(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = time,
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontSize = 76.sp,
-                            lineHeight = 78.sp,
-                            fontWeight = FontWeight.Normal,
-                            letterSpacing = (-2).sp,
-                            shadow = clockShadow,
-                        ),
+                        style = clockStyle,
                         color = Color.White,
                         maxLines = 1,
                     )
@@ -1357,7 +1385,7 @@ private fun LockScreenPreview(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = date,
-                    style = MaterialTheme.typography.titleMedium.copy(shadow = clockShadow),
+                    style = clockDateStyle,
                     color = Color.White.copy(alpha = 0.92f),
                 )
             }

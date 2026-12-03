@@ -44,6 +44,15 @@ internal val DannXShapes = Shapes(
     extraLarge = RoundedCornerShape(38.dp),
 )
 
+// El esquema de movimiento no depende del tema: se arma una vez. Durante una
+// transición de paleta el tema se recompone en cada frame y antes creaba un
+// `MotionScheme` nuevo cada vez.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val StandardMotionScheme = MotionScheme.standard()
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val ExpressiveMotionScheme = MotionScheme.expressive()
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DannXTheme(
@@ -115,7 +124,7 @@ fun DannXTheme(
     ) {
         MaterialExpressiveTheme(
             colorScheme = colors,
-            motionScheme = if (reduceMotion) MotionScheme.standard() else MotionScheme.expressive(),
+            motionScheme = if (reduceMotion) StandardMotionScheme else ExpressiveMotionScheme,
             typography = DannXTypography,
             shapes = DannXShapes,
         ) {

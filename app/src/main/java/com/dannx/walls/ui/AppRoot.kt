@@ -198,7 +198,6 @@ private fun MainApp(
     startTab: String,
     actions: AppActions,
 ) {
-    val actionState by viewModel.actionState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     // Callbacks sin estado propio: reutilizarlos evita recrear una lambda por
     // recomposición en cada pantalla que solo navega.
@@ -971,6 +970,12 @@ private fun MainApp(
                                         state.collectionItems,
                                         state.session,
                                     ) { state.myCollections }
+                                    // El progreso de descarga emite muchas veces
+                                    // por segundo. Se colecciona dentro del
+                                    // destino para que no recomponga todo el
+                                    // NavHost, solo esta pantalla.
+                                    val actionState by viewModel.actionState
+                                        .collectAsStateWithLifecycle()
                                     DetailScreen(
                                         wallpaper = wallpaper,
                                         isFavorite = wallpaper.id in state.favorites,
