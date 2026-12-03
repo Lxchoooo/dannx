@@ -110,6 +110,9 @@ private val SkeletonHeights = listOf(
     220.dp to 200.dp,
 )
 
+// La forma es la misma para todos los bloques: una sola instancia compartida.
+private val SkeletonShape = RoundedCornerShape(22.dp)
+
 /**
  * Un bloque del esqueleto. La banda de luz se dibuja con un degradado
  * transparente → claro → transparente que se corre de izquierda a derecha y
@@ -153,7 +156,7 @@ private fun SkeletonBlock(
     } ?: Modifier
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SkeletonShape)
             .background(base)
             .then(shimmer),
     )

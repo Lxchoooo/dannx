@@ -173,7 +173,10 @@ fun OnboardingScreen(
     val backdropSpec = remember {
         tween<Color>(durationMillis = 520, easing = FastOutSlowInEasing)
     }
-    val backdropAccent by animateColorAsState(
+    // Se guarda el `State` y se lee dentro de los hijos que lo dibujan: durante
+    // el cambio de página solo se recomponen el fondo y el remate, no toda la
+    // pantalla con su paginador y sus listas.
+    val backdropAccent = animateColorAsState(
         targetValue = accents[pagerState.currentPage],
         animationSpec = backdropSpec,
         label = "backdropAccent",
@@ -684,7 +687,8 @@ private fun LogoCard(color: Color, modifier: Modifier = Modifier) {
  * Remate al terminar la bienvenida: el logo entra, escala y deja ver la app.
  */
 @Composable
-private fun FinishStage(accent: Color) {
+private fun FinishStage(accent: State<Color>) {
+    val accentColor = accent.value
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { started = true }
     val progress by animateFloatAsState(
@@ -695,9 +699,9 @@ private fun FinishStage(accent: Color) {
         ),
         label = "finishStage",
     )
-    val halo = remember(accent) {
+    val halo = remember(accentColor) {
         Brush.radialGradient(
-            listOf(accent.copy(alpha = 0.3f), Color.Transparent),
+            listOf(accentColor.copy(alpha = 0.3f), Color.Transparent),
         )
     }
 
@@ -723,7 +727,7 @@ private fun FinishStage(accent: Color) {
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displayLarge,
-                color = accent,
+                color = accentColor,
                 modifier = Modifier.graphicsLayer {
                     alpha = progress
                     translationY = (1f - progress) * 10.dp.toPx()
@@ -756,10 +760,11 @@ private fun FinishStage(accent: Color) {
  * así nunca se repite el mismo dibujo. En modo lite quedan quietas.
  */
 @Composable
-private fun AnimatedBackdrop(accent: Color, liteMode: Boolean) {
+private fun AnimatedBackdrop(accent: State<Color>, liteMode: Boolean) {
+    val accentColor = accent.value
     if (liteMode) {
         BackdropShapes(
-            accent = accent,
+            accent = accentColor,
             spinA = null,
             spinB = null,
             driftA = null,
@@ -769,7 +774,7 @@ private fun AnimatedBackdrop(accent: Color, liteMode: Boolean) {
     } else {
         val transition = rememberInfiniteTransition(label = "backdrop")
         BackdropShapes(
-            accent = accent,
+            accent = accentColor,
             spinA = transition.animateFloat(
                 initialValue = 0f,
                 targetValue = 360f,

@@ -19,6 +19,13 @@ the repository history.
 
 ### Performance
 
+- Onboarding's animated backdrop and finish stage read the shared accent state
+  themselves, so a page change only recomposes the backdrop instead of the whole
+  welcome screen with its pager and page contents.
+- The feed skeleton reuses one rounded shape for every placeholder block instead
+  of allocating it per block.
+- Expressive filter chips rebuild their morphing shape only when the rounded
+  corner percentage changes, not on every animation frame.
 - The detail screen trims its tag chips and builds its clock formatters once, so
   download progress and the minute tick no longer re-slice the tag list or
   allocate a new formatter for the lock-screen preview.
@@ -219,6 +226,15 @@ the repository history.
   splitter; the tag editor derives the shared category in one early-exiting
   pass, and the collection order dialog indexes its wallpapers in a pre-sized
   `HashMap` since it only looks ids up.
+- The editor chrome reuses top-level shapes and borders for its pills, toolbar,
+  tool buttons, panel and filter thumbs, and the skeleton loader shares one
+  rounded shape across blocks, so recompositions no longer allocate style
+  objects.
+- The expressive chip caches the 19 integer shapes of its corner morph, so the
+  selection animation stops creating a shape per frame.
+- The onboarding backdrop hands the animated accent down as a `State` and reads
+  it only inside the background and finish stages, so a page change no longer
+  recomposes the whole welcome screen with its pager and lists.
 
 ### Feed
 

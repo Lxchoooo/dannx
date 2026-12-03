@@ -12,6 +12,10 @@ import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import kotlin.math.roundToInt
 
+// El morph solo usa porcentajes enteros entre 32 y 50: se cachean las formas
+// para no crear una instancia nueva en cada frame de la animación.
+private val ChipMorphShapes = Array(19) { RoundedCornerShape(percent = it + 32) }
+
 /**
  * Chip de filtro con el morph de forma de la estética expresiva: mientras está
  * apagado se lee como píldora y, al activarse, la esquina se abre en un
@@ -45,6 +49,6 @@ fun ExpressiveFilterChip(
         label = label,
         modifier = modifier,
         leadingIcon = leadingIcon,
-        shape = RoundedCornerShape(percent = corner.roundToInt()),
+        shape = ChipMorphShapes[corner.roundToInt().coerceIn(32, 50) - 32],
     )
 }

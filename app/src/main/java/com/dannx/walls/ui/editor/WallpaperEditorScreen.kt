@@ -141,6 +141,18 @@ private enum class EditorPreviewMode {
 
 private const val ControlsHideDelayMillis = 3_000L
 
+// Formas y bordes fijos del chrome del editor. Son constantes de estilo, así
+// que se comparten entre recomposiciones y entre frames de los gestos en vez
+// de crear una instancia nueva por pasada.
+private val EditorErrorShape = RoundedCornerShape(16.dp)
+private val EditorPillShape = RoundedCornerShape(50)
+private val EditorToolbarShape = RoundedCornerShape(26.dp)
+private val EditorToolShape = RoundedCornerShape(18.dp)
+private val EditorPanelShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val EditorThumbShape = RoundedCornerShape(12.dp)
+private val EditorCompareBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+private val EditorToolbarBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+
 /**
  * Editor de una imagen fija. El desenfoque se hace sobre una copia reducida y
  * el color con ColorMatrix. El parallax del launcher no se simula acá: eso lo
@@ -832,7 +844,7 @@ private fun BottomFloatingControls(
     ) {
         if (applyError != null) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = EditorErrorShape,
                 color = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
             ) {
@@ -854,11 +866,11 @@ private fun BottomFloatingControls(
         }
 
         Surface(
-            shape = RoundedCornerShape(50),
+            shape = EditorPillShape,
             color = Color.Black.copy(alpha = 0.42f),
             contentColor = Color.White,
             shadowElevation = 6.dp,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+            border = EditorCompareBorder,
         ) {
             Text(
                 text = stringResource(R.string.editor_hold_compare),
@@ -883,7 +895,7 @@ private fun BottomFloatingControls(
             Button(
                 onClick = onApply,
                 enabled = enabled,
-                shape = RoundedCornerShape(50),
+                shape = EditorPillShape,
                 contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
             ) {
                 Text(stringResource(R.string.action_apply))
@@ -899,11 +911,11 @@ private fun FloatingToolBar(
     onPreviewModeChange: (EditorPreviewMode) -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(26.dp),
+        shape = EditorToolbarShape,
         color = Color.Black.copy(alpha = 0.58f),
         contentColor = Color.White,
         shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        border = EditorToolbarBorder,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -971,7 +983,7 @@ private fun ToolButton(
     Column(
         modifier = Modifier
             .width(52.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(EditorToolShape)
             .background(background)
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
@@ -1001,11 +1013,11 @@ private fun PreviewModeSelector(
     onModeChange: (EditorPreviewMode) -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = EditorPillShape,
         color = Color.Black.copy(alpha = 0.58f),
         contentColor = Color.White,
         shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        border = EditorToolbarBorder,
     ) {
         Row(
             modifier = Modifier.padding(4.dp),
@@ -1057,7 +1069,7 @@ private fun PreviewModeChip(
     )
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(EditorPillShape)
             .background(container)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1089,7 +1101,7 @@ private fun ToolPanel(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = EditorPanelShape,
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
     ) {
@@ -1103,7 +1115,7 @@ private fun ToolPanel(
                     .padding(top = 8.dp)
                     .width(36.dp)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(50))
+                    .clip(EditorPillShape)
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f))
                     .align(Alignment.CenterHorizontally),
             )
@@ -1121,7 +1133,7 @@ private fun ToolPanel(
                 Button(
                     onClick = onApply,
                     enabled = enabled,
-                    shape = RoundedCornerShape(50),
+                    shape = EditorPillShape,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Text(stringResource(R.string.action_apply))
@@ -1297,7 +1309,7 @@ private fun FiltersPanel(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(width = 84.dp, height = 140.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(EditorThumbShape)
                         .border(
                             width = if (thumb.preset.id == selectedId) 2.dp else 1.dp,
                             color = if (thumb.preset.id == selectedId) {
@@ -1305,7 +1317,7 @@ private fun FiltersPanel(
                             } else {
                                 MaterialTheme.colorScheme.outlineVariant
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = EditorThumbShape,
                         ),
                 )
                 Spacer(Modifier.height(5.dp))
