@@ -19,6 +19,9 @@ the repository history.
 
 ### Performance
 
+- Wallpaper cards keep their click modifier between recompositions and read the
+  latest callbacks from state, so a favourite toggle no longer rebuilds the
+  clickable chain of every visible card.
 - The feed skeleton builds its shimmer gradient once per block size and only
   translates the drawing each frame, instead of allocating a brush and shader
   per block per frame while loading.

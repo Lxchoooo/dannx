@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -299,22 +300,30 @@ fun WallpaperCard(
     // mantienen las esquinas redondeadas y la respuesta al tacto sin crear un
     // RenderNode por tarjeta visible.
     val cardShape = MaterialTheme.shapes.extraLarge
-    // La cadena de clic se rearma en cada recomposición (por ejemplo al
-    // cambiar el corazón). Se recuerda por callbacks para no rehacerla.
-    val clickModifier = remember(interactionSource, onClick, onLongClick, longClickLabel) {
+    // Los callbacks cambian de identidad en cada pasada de la grilla (por
+    // ejemplo al marcar un favorito), así que se leen desde el estado más
+    // reciente: el modificador de clic se arma una vez por tarjeta en vez de
+    // rehacerse en cada recomposición.
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
+    val clickModifier = remember(
+        interactionSource,
+        onLongClick != null,
+        longClickLabel,
+    ) {
         if (onLongClick != null) {
             Modifier.combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick,
+                onClick = { currentOnClick() },
+                onLongClick = { currentOnLongClick?.invoke() },
                 onLongClickLabel = longClickLabel,
             )
         } else {
             Modifier.clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = { currentOnClick() },
             )
         }
     }
