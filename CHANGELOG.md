@@ -26,6 +26,10 @@ the repository history.
 - The studio tag catalogue is built already sorted by its normalised key, so the
   tag panel no longer re-sorts the whole list or lowercases every tag per
   comparison; each search still only filters the sorted catalogue.
+- The wallpaper card draws its animated selection border in the draw phase from
+  the shared progress state, and clipping plus border share one cached outline,
+  so entering or leaving multi-select no longer recomposes the card and its
+  children on every animation frame.
 - Onboarding's animated backdrop and finish stage read the shared accent state
   themselves, so a page change only recomposes the backdrop instead of the whole
   welcome screen with its pager and page contents.

@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -155,6 +157,34 @@ private fun Modifier.cardClip(shape: Shape): Modifier = drawWithCache {
 }
 
 /**
+ * Recorta la tarjeta y dibuja su contorno en una sola pasada. La selección se
+ * lee en la fase de dibujo: el ancho y el color del borde siguen animándose,
+ * pero la tarjeta y su contenido ya no se recomponen por frame mientras el
+ * usuario entra o sale del modo de selección.
+ */
+private fun Modifier.cardSurface(
+    shape: Shape,
+    selection: State<Float>,
+    baseColor: Color,
+    selectedColor: Color,
+): Modifier = drawWithCache {
+    val clip = Path().apply {
+        addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
+    }
+    onDrawWithContent {
+        clipPath(clip) {
+            this@onDrawWithContent.drawContent()
+            val progress = selection.value
+            drawPath(
+                path = clip,
+                color = lerpColor(baseColor, selectedColor, progress),
+                style = Stroke(width = lerpDp(1.dp, 3.dp, progress).toPx()),
+            )
+        }
+    }
+}
+
+/**
  * Encoge la tarjeta mientras se la presiona. La escala se lee en la fase de
  * dibujo: no recompone la grilla cuando el dedo baja o sube y, al no usar
  * `graphicsLayer`, las tarjetas quietas tampoco dejan una capa por tarjeta.
@@ -250,18 +280,16 @@ fun WallpaperCard(
         label = "cardPress",
     )
     // Un solo progreso anima el contorno de selección: ancho y color comparten
-    // la misma curva, así se ahorra un `Animatable` por tarjeta.
-    val selectionProgress by animateFloatAsState(
+    // la misma curva, así se ahorra un `Animatable` por tarjeta. Se guarda el
+    // `State` y se lee en el dibujo de la tarjeta para no recomponer su
+    // contenido en cada frame de la animación.
+    val selectionProgress = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
         label = "cardSelection",
     )
-    val borderWidth = lerpDp(1.dp, 3.dp, selectionProgress)
-    val borderColor = lerpColor(
-        subtleCardColor(),
-        MaterialTheme.colorScheme.primary,
-        selectionProgress,
-    )
+    val borderBaseColor = subtleCardColor()
+    val borderSelectedColor = MaterialTheme.colorScheme.primary
     // El texto de accesibilidad se formatea una vez por fondo. La tarjeta se
     // recompone al tocar el corazón, al presionarla o al cambiar la selección,
     // y antes cada pasada volvía a resolver y formatear el recurso.
@@ -348,11 +376,11 @@ fun WallpaperCard(
     Box(
         modifier = modifier
             .cardPress { pressScale }
-            .cardClip(cardShape)
-            .border(
-                width = borderWidth,
-                color = borderColor,
+            .cardSurface(
                 shape = cardShape,
+                selection = selectionProgress,
+                baseColor = borderBaseColor,
+                selectedColor = borderSelectedColor,
             )
             // Una sola frase para TalkBack en cada tarjeta, en vez de leer
             // piezas sueltas.
