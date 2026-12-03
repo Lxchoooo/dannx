@@ -656,7 +656,11 @@ fun DetailScreen(
                     color = Color.White.copy(alpha = 0.72f),
                 )
                 if (wallpaper.tags.isNotEmpty()) {
-                    val visibleTags = wallpaper.tags.take(MaxTagChips)
+                    // La lista de etiquetas no cambia mientras se ve el mismo
+                    // fondo: se recorta una vez y no en cada aviso de progreso.
+                    val visibleTags = remember(wallpaper.tags) {
+                        wallpaper.tags.take(MaxTagChips)
+                    }
                     Spacer(Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1245,23 +1249,33 @@ private fun LockScreenPreview(
     // se imita el estilo usando los mismos ajustes del sistema: formato de 12 o
     // 24 horas y patrones de fecha del idioma actual.
     val is24Hour = AndroidDateFormat.is24HourFormat(context)
-    val time = remember(now.hour, now.minute, is24Hour, locale) {
-        val pattern = if (is24Hour) "HH:mm" else "h:mm"
-        now.format(DateTimeFormatter.ofPattern(pattern, locale))
+    // Los formateadores dependen solo del idioma y del formato horario: se
+    // arman una vez y el reloj, que cambia cada minuto, solo formatea la hora.
+    val timeFormatter = remember(is24Hour, locale) {
+        DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm", locale)
     }
-    val period = remember(now.hour, now.minute, is24Hour, locale) {
+    val periodFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern("a", locale)
+    }
+    val dateFormatter = remember(locale) {
+        val pattern = AndroidDateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
+        DateTimeFormatter.ofPattern(pattern, locale)
+    }
+    val time = remember(now.hour, now.minute, timeFormatter) {
+        now.format(timeFormatter)
+    }
+    val period = remember(now.hour, now.minute, is24Hour, periodFormatter, locale) {
         if (is24Hour) {
             null
         } else {
-            now.format(DateTimeFormatter.ofPattern("a", locale))
+            now.format(periodFormatter)
                 .replace(".", "")
                 .replace(" ", "")
                 .uppercase(locale)
         }
     }
-    val date = remember(now.year, now.monthValue, now.dayOfMonth, locale) {
-        val pattern = AndroidDateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
-        val formatted = now.format(DateTimeFormatter.ofPattern(pattern, locale))
+    val date = remember(now.year, now.monthValue, now.dayOfMonth, dateFormatter, locale) {
+        val formatted = now.format(dateFormatter)
         formatted.replaceFirstChar { char ->
             if (char.isLowerCase()) char.titlecase(locale) else char.toString()
         }

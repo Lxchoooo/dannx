@@ -161,21 +161,28 @@ fun OnboardingScreen(
         }
     }
 
-    val accents = listOf(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.tertiary,
-        MaterialTheme.colorScheme.secondary,
-    )
-    // El acento del fondo acompaña el cambio de página.
+    val scheme = MaterialTheme.colorScheme
+    // Los acentos salen del tema y no cambian durante la pantalla: se arma la
+    // lista una vez y se reutiliza en las páginas y los indicadores.
+    val accents = remember(scheme.primary, scheme.tertiary, scheme.secondary) {
+        listOf(scheme.primary, scheme.tertiary, scheme.secondary)
+    }
+    // El acento del fondo acompaña el cambio de página. Las animaciones
+    // recomponen la pantalla en cada frame, así que sus specs se comparten en
+    // vez de recrearse con cada pasada.
+    val backdropSpec = remember {
+        tween<Color>(durationMillis = 520, easing = FastOutSlowInEasing)
+    }
     val backdropAccent by animateColorAsState(
         targetValue = accents[pagerState.currentPage],
-        animationSpec = tween(520, easing = FastOutSlowInEasing),
+        animationSpec = backdropSpec,
         label = "backdropAccent",
     )
 
+    val contentFadeSpec = remember { tween<Float>(durationMillis = 220) }
     val contentAlpha by animateFloatAsState(
         targetValue = if (finishing) 0f else 1f,
-        animationSpec = tween(220),
+        animationSpec = contentFadeSpec,
         label = "onboardingContent",
     )
 
@@ -554,14 +561,27 @@ private fun PageBadge(icon: ImageVector?, accent: Color, liteMode: Boolean) {
 @Composable
 private fun logoColors(): List<Color> {
     val scheme = MaterialTheme.colorScheme
-    return if (scheme.background.luminance() < 0.5f) {
-        listOf(scheme.primary, scheme.tertiary, scheme.secondary)
-    } else {
-        listOf(
-            scheme.primaryContainer,
-            scheme.tertiaryContainer,
-            scheme.secondaryContainer,
-        )
+    val dark = scheme.background.luminance() < 0.5f
+    // La paleta depende solo del tema: se memoriza para no recrear la lista
+    // en cada pasada de la portada y del remate.
+    return remember(
+        dark,
+        scheme.primary,
+        scheme.tertiary,
+        scheme.secondary,
+        scheme.primaryContainer,
+        scheme.tertiaryContainer,
+        scheme.secondaryContainer,
+    ) {
+        if (dark) {
+            listOf(scheme.primary, scheme.tertiary, scheme.secondary)
+        } else {
+            listOf(
+                scheme.primaryContainer,
+                scheme.tertiaryContainer,
+                scheme.secondaryContainer,
+            )
+        }
     }
 }
 
@@ -640,20 +660,22 @@ private fun LogoCard(color: Color, modifier: Modifier = Modifier) {
             ),
         )
     }
+    // La forma es fija: una sola instancia para sombra, recorte y borde.
+    val shape = remember { RoundedCornerShape(22.dp) }
     Box(
         modifier
             .shadow(
                 elevation = 14.dp,
-                shape = RoundedCornerShape(22.dp),
+                shape = shape,
                 ambientColor = color.copy(alpha = 0.45f),
                 spotColor = color.copy(alpha = 0.6f),
             )
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .background(cardFill)
             .border(
                 width = 1.dp,
                 color = Color.White.copy(alpha = 0.24f),
-                shape = RoundedCornerShape(22.dp),
+                shape = shape,
             ),
     )
 }

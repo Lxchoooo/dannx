@@ -19,6 +19,13 @@ the repository history.
 
 ### Performance
 
+- The detail screen trims its tag chips and builds its clock formatters once, so
+  download progress and the minute tick no longer re-slice the tag list or
+  allocate a new formatter for the lock-screen preview.
+- Onboarding resolves its page accents and logo palette once per theme instead
+  of rebuilding both lists on each recomposition, shares the specs of its
+  page-driven colour and content fades, and the logo card reuses a single
+  rounded shape for its shadow, clip and border.
 - Download and apply progress is collected inside the detail destination, so a
   changing percentage no longer recomposes the whole navigation host.
 - The detail screen's lock-screen preview reuses its clock and date text styles
