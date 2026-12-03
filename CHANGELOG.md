@@ -23,6 +23,9 @@ the repository history.
   both card variants share one remembered subtle border stroke and outline
   colour, so scrolling, theme changes and the card selection animation no longer
   allocate a `BorderStroke` or copy the outline colour per recomposition.
+- The studio tag catalogue is built already sorted by its normalised key, so the
+  tag panel no longer re-sorts the whole list or lowercases every tag per
+  comparison; each search still only filters the sorted catalogue.
 - Onboarding's animated backdrop and finish stage read the shared accent state
   themselves, so a page change only recomposes the backdrop instead of the whole
   welcome screen with its pager and page contents.

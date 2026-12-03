@@ -267,21 +267,17 @@ internal fun TagsPanel(
         return
     }
     var tagQuery by rememberSaveable { mutableStateOf("") }
-    // El orden alfabético no depende de la consulta: se resuelve una vez por
-    // catálogo y cada tecla solo filtra la lista ya ordenada. Antes cada
-    // consulta armaba una cadena de `Sequence` con pares temporales, pasaba
-    // cada etiqueta a minúsculas y volvía a ordenar todo.
-    val sortedTags = remember(counts) {
-        counts.sortedBy { it.first.lowercase(Locale.ROOT) }
-    }
-    val visibleTags = remember(sortedTags, tagQuery) {
+    // `collectAllTags` ya entrega el catálogo ordenado por su clave
+    // normalizada: no hay que reordenarlo ni volver a pasar cada etiqueta a
+    // minúsculas. Cada tecla solo filtra la lista ya ordenada.
+    val visibleTags = remember(counts, tagQuery) {
         val term = tagQuery.trim()
         if (term.isEmpty()) {
-            sortedTags
+            counts
         } else {
             // `contains(ignoreCase = true)` compara carácter a carácter sin
             // crear una minúscula nueva por etiqueta y por tecla.
-            sortedTags.filter { it.first.contains(term, ignoreCase = true) }
+            counts.filter { it.first.contains(term, ignoreCase = true) }
         }
     }
     OutlinedTextField(

@@ -304,7 +304,12 @@ fun mergeTagCatalog(catalog: List<String>, items: List<Wallpaper>): List<String>
     return merged
 }
 
-/** Etiquetas del Estudio con cuántos fondos las usan, ya separadas. */
+/**
+ * Etiquetas del Estudio con cuántos fondos las usan, ordenadas alfabéticamente
+ * por su clave normalizada. El panel de etiquetas las muestra en este orden, así
+ * que se resuelve una sola vez acá: antes el panel volvía a ordenar toda la
+ * lista con una minúscula por comparación.
+ */
 fun collectAllTags(items: List<Wallpaper>): List<Pair<String, Int>> {
     val counts = linkedMapOf<String, Pair<String, Int>>()
     items.forEach { wallpaper ->
@@ -319,10 +324,7 @@ fun collectAllTags(items: List<Wallpaper>): List<Pair<String, Int>> {
         }
     }
     return counts.entries
-        .sortedWith(
-            compareByDescending<Map.Entry<String, Pair<String, Int>>> { it.value.second }
-                .thenBy { it.key },
-        )
+        .sortedBy { it.key }
         .map { it.value }
 }
 
