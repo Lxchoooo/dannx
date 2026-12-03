@@ -19,6 +19,9 @@ the repository history.
 
 ### Performance
 
+- The shared image transition between card and detail reuses one bounds tween
+  and builds each wallpaper key once, so card recompositions no longer allocate
+  them again.
 - Staggered cards share their fade and slide enter transitions instead of
   rebuilding the animation specs for every item and recomposition.
 - The editor preview reuses its paint, colour filter, blur mix and
