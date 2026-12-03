@@ -6,6 +6,8 @@ the repository history.
 
 ## Unreleased
 
+## v1.9.1
+
 ### Tablets
 
 - Collections uses two panes on medium and expanded widths (tablets in portrait
