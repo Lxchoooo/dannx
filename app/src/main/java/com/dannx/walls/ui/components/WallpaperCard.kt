@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
@@ -157,13 +158,14 @@ private fun Modifier.cardClip(shape: Shape): Modifier = drawWithCache {
 }
 
 /**
- * Recorta la tarjeta y dibuja su contorno en una sola pasada. La selección se
- * lee en la fase de dibujo: el ancho y el color del borde siguen animándose,
- * pero la tarjeta y su contenido ya no se recomponen por frame mientras el
- * usuario entra o sale del modo de selección.
+ * Recorta la tarjeta, la escala al presionarla y dibuja su contorno en una sola
+ * pasada. La presión y la selección se leen en la fase de dibujo: sus
+ * animaciones siguen viéndose, pero la tarjeta y su contenido ya no se
+ * recomponen por frame.
  */
 private fun Modifier.cardSurface(
     shape: Shape,
+    press: State<Float>,
     selection: State<Float>,
     baseColor: Color,
     selectedColor: Color,
@@ -172,16 +174,35 @@ private fun Modifier.cardSurface(
         addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
     }
     onDrawWithContent {
-        clipPath(clip) {
-            this@onDrawWithContent.drawContent()
-            val progress = selection.value
-            drawPath(
-                path = clip,
-                color = lerpColor(baseColor, selectedColor, progress),
-                style = Stroke(width = lerpDp(1.dp, 3.dp, progress).toPx()),
-            )
+        val pressed = press.value
+        if (pressed == 1f) {
+            clipPath(clip) {
+                this@onDrawWithContent.drawContent()
+                drawSelectionBorder(clip, selection, baseColor, selectedColor)
+            }
+        } else {
+            scale(pressed, pressed) {
+                clipPath(clip) {
+                    this@onDrawWithContent.drawContent()
+                    drawSelectionBorder(clip, selection, baseColor, selectedColor)
+                }
+            }
         }
     }
+}
+
+private fun DrawScope.drawSelectionBorder(
+    path: Path,
+    selection: State<Float>,
+    baseColor: Color,
+    selectedColor: Color,
+) {
+    val progress = selection.value
+    drawPath(
+        path = path,
+        color = lerpColor(baseColor, selectedColor, progress),
+        style = Stroke(width = lerpDp(1.dp, 3.dp, progress).toPx()),
+    )
 }
 
 /**
@@ -274,7 +295,7 @@ fun WallpaperCard(
     val interactionSource = remember { MutableInteractionSource() }
     val reduceMotion = LocalReduceMotion.current
     val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
+    val pressScale = animateFloatAsState(
         targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
         animationSpec = Motion.press(reduceMotion),
         label = "cardPress",
@@ -375,9 +396,9 @@ fun WallpaperCard(
     }
     Box(
         modifier = modifier
-            .cardPress { pressScale }
             .cardSurface(
                 shape = cardShape,
+                press = pressScale,
                 selection = selectionProgress,
                 baseColor = borderBaseColor,
                 selectedColor = borderSelectedColor,
