@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -142,17 +141,31 @@ private fun heroImageSize(width: Dp, height: Dp): IntSize {
 }
 
 /**
- * Recorta la tarjeta en la fase de dibujo, sin crear un `RenderNode` con
- * máscara por cada una (eso era lo que frenaba el scroll). El `Path` se
- * calcula una vez por tamaño y forma, no en cada frame.
+ * Recorta la tarjeta destacada, la escala al presionarla y dibuja su contorno
+ * estático en una sola pasada. Antes encadenaba tres nodos de dibujo (presión,
+ * recorte y borde); ahora el `Path` se calcula una vez por tamaño y forma y el
+ * toque no rearma el modificador. El borde se dibuja fuera del recorte para que
+ * conserve el mismo grosor visible que el `border` anterior.
  */
-private fun Modifier.cardClip(shape: Shape): Modifier = drawWithCache {
+private fun Modifier.cardShell(
+    shape: Shape,
+    press: State<Float>,
+    borderColor: Color,
+): Modifier = drawWithCache {
     val clip = Path().apply {
         addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
     }
+    val stroke = Stroke(1.dp.toPx())
     onDrawWithContent {
-        clipPath(clip) {
-            this@onDrawWithContent.drawContent()
+        val pressed = press.value
+        if (pressed == 1f) {
+            clipPath(clip) { this@onDrawWithContent.drawContent() }
+            drawPath(clip, borderColor, style = stroke)
+        } else {
+            scale(pressed, pressed) {
+                clipPath(clip) { this@onDrawWithContent.drawContent() }
+                drawPath(clip, borderColor, style = stroke)
+            }
         }
     }
 }
@@ -203,22 +216,6 @@ private fun DrawScope.drawSelectionBorder(
         color = lerpColor(baseColor, selectedColor, progress),
         style = Stroke(width = lerpDp(1.dp, 3.dp, progress).toPx()),
     )
-}
-
-/**
- * Encoge la tarjeta mientras se la presiona. La escala se lee en la fase de
- * dibujo: no recompone la grilla cuando el dedo baja o sube y, al no usar
- * `graphicsLayer`, las tarjetas quietas tampoco dejan una capa por tarjeta.
- */
-private fun Modifier.cardPress(pressedScale: () -> Float): Modifier = drawWithContent {
-    val value = pressedScale()
-    if (value == 1f) {
-        drawContent()
-    } else {
-        scale(value, value) {
-            this@drawWithContent.drawContent()
-        }
-    }
 }
 
 /**
@@ -495,7 +492,9 @@ fun FeaturedCard(
     val interactionSource = remember { MutableInteractionSource() }
     val reduceMotion = LocalReduceMotion.current
     val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
+    // Se entrega el `State`: el dibujo lo lee en su fase y la página no
+    // recompone su contenido en cada frame del resorte.
+    val pressScale = animateFloatAsState(
         targetValue = if (pressed && !reduceMotion) 0.975f else 1f,
         animationSpec = Motion.press(reduceMotion),
         label = "featuredPress",
@@ -525,12 +524,10 @@ fun FeaturedCard(
     val cardShape = MaterialTheme.shapes.extraLarge
     Box(
         modifier = modifier
-            .cardPress { pressScale }
-            .cardClip(cardShape)
-            .border(
-                width = 1.dp,
-                color = subtleCardColor(),
+            .cardShell(
                 shape = cardShape,
+                press = pressScale,
+                borderColor = subtleCardColor(),
             )
             .semantics(mergeDescendants = true) {
                 contentDescription = description

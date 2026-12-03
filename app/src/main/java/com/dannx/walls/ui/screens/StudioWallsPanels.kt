@@ -606,6 +606,11 @@ private fun StudioWallpaperRow(
         animationSpec = Motion.press(reduceMotion),
         label = "studioRowPress",
     )
+    // La fila se recompone al marcar la casilla o al actualizar el Estudio;
+    // unir las etiquetas cada vez asignaba una cadena nueva por fila visible.
+    val tagsLabel = remember(wallpaper.tags) {
+        if (wallpaper.tags.isEmpty()) null else wallpaper.tags.joinToString(", ")
+    }
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -663,9 +668,9 @@ private fun StudioWallpaperRow(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                if (wallpaper.tags.isNotEmpty()) {
+                if (tagsLabel != null) {
                     Text(
-                        text = wallpaper.tags.joinToString(", "),
+                        text = tagsLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,

@@ -19,6 +19,11 @@ the repository history.
 
 ### Performance
 
+- The featured carousel card folds its press scale, clipping and static border
+  into one cached-outline draw pass instead of three modifier nodes, so pressing
+  a page no longer rebuilds the chain and the hero keeps a single draw layer.
+- The studio wallpaper row memoises the joined tag label, so selecting rows or
+  refreshing the studio no longer allocates a new string per visible row.
 - Settings, collections, the studio cards, the apply sheet, the update banner and
   both card variants share one remembered subtle border stroke and outline
   colour, so scrolling, theme changes and the card selection animation no longer
