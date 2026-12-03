@@ -13,6 +13,18 @@ import androidx.compose.runtime.setValue
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.delay
 
+// Igual que las specs de `Motion`: se comparten entre corazones y
+// recomposiciones en vez de crear un resorte nuevo cada vez.
+private val FavoriteSnap = snap<Float>()
+private val FavoritePop = spring<Float>(
+    dampingRatio = Spring.DampingRatioMediumBouncy,
+    stiffness = Spring.StiffnessLow,
+)
+private val FavoriteSettle = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMedium,
+)
+
 /**
  * Escala del corazón: hace un pop elástico al marcar y vuelve con un resorte
  * más sutil al desmarcar. No anima al entrar a la pantalla ni con reducir
@@ -29,15 +41,9 @@ fun rememberFavoriteBounce(isFavorite: Boolean): () -> Float {
     var firstValue by remember { mutableStateOf(true) }
 
     val spec = when {
-        reduceMotion -> snap<Float>()
-        isFavorite -> spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow,
-        )
-        else -> spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        )
+        reduceMotion -> FavoriteSnap
+        isFavorite -> FavoritePop
+        else -> FavoriteSettle
     }
     val scale = animateFloatAsState(
         targetValue = if (pop && !reduceMotion) 1.25f else 1f,

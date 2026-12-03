@@ -19,6 +19,8 @@ the repository history.
 
 ### Performance
 
+- The favourite heart shares its snap, pop and settle springs across cards
+  instead of allocating them on each recomposition of the feed.
 - Wallpaper cards keep their click modifier between recompositions and read the
   latest callbacks from state, so a favourite toggle no longer rebuilds the
   clickable chain of every visible card.
