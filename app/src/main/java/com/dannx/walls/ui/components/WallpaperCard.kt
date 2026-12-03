@@ -103,6 +103,24 @@ internal val HeroHeight = 400.dp
  */
 internal const val HeroWidthRatio = 0.72f
 
+// Los velos bajo el texto son los mismos en todas las tarjetas: se comparten
+// en vez de crear un pincel por tarjeta visible en la grilla o el carrusel.
+private val CardBottomScrim = Brush.verticalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.Black.copy(alpha = 0.15f),
+        Color.Black.copy(alpha = 0.78f),
+    ),
+)
+
+private val FeaturedBottomScrim = Brush.verticalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.Black.copy(alpha = 0.12f),
+        Color.Black.copy(alpha = 0.82f),
+    ),
+)
+
 /**
  * Calcula el tamaño en píxeles de la foto del hero a partir del tamaño real de
  * su página en el carrusel, no del ancho de la ventana. El margen cubre el
@@ -351,21 +369,12 @@ fun WallpaperCard(
             isHero = false,
             share = shareImage && !compact,
         )
-        val scrim = remember {
-            Brush.verticalGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    Color.Black.copy(alpha = 0.15f),
-                    Color.Black.copy(alpha = 0.78f),
-                ),
-            )
-        }
         Box(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .fillMaxHeight(0.42f)
-                .background(scrim),
+                .background(CardBottomScrim),
         )
         Column(
             Modifier
@@ -497,21 +506,12 @@ fun FeaturedCard(
                 heroWidth = heroWidth,
             )
         }
-        val scrim = remember {
-            Brush.verticalGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    Color.Black.copy(alpha = 0.12f),
-                    Color.Black.copy(alpha = 0.82f),
-                ),
-            )
-        }
         Box(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .fillMaxHeight(0.5f)
-                .background(scrim),
+                .background(FeaturedBottomScrim),
         )
         Surface(
             modifier = Modifier

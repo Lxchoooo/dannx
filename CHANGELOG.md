@@ -26,6 +26,8 @@ the repository history.
   of allocating it per block.
 - Expressive filter chips rebuild their morphing shape only when the rounded
   corner percentage changes, not on every animation frame.
+- Onboarding reuses its backdrop blob shape across frames instead of recreating
+  it while the accent animates.
 - The detail screen trims its tag chips and builds its clock formatters once, so
   download progress and the minute tick no longer re-slice the tag list or
   allocate a new formatter for the lock-screen preview.
@@ -235,6 +237,8 @@ the repository history.
 - The onboarding backdrop hands the animated accent down as a `State` and reads
   it only inside the background and finish stages, so a page change no longer
   recomposes the whole welcome screen with its pager and lists.
+- Wallpaper and featured cards share their bottom scrim gradients instead of
+  allocating one brush per visible card.
 
 ### Feed
 

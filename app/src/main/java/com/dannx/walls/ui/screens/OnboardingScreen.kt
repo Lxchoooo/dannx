@@ -824,6 +824,10 @@ private fun AnimatedBackdrop(accent: State<Color>, liteMode: Boolean) {
     }
 }
 
+// La forma del blob no cambia con el acento: se comparte entre pasadas, que
+// ahora se suceden en cada frame mientras el acento del fondo se anima.
+private val BackdropBlobShape = RoundedCornerShape(58.dp)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BackdropShapes(
@@ -884,7 +888,7 @@ private fun BackdropShapes(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(RoundedCornerShape(58.dp))
+                .clip(BackdropBlobShape)
                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
         )
 
