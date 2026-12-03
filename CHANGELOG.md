@@ -19,6 +19,9 @@ the repository history.
 
 ### Performance
 
+- The lock-screen preview overlay memorises its clock and date text styles and
+  shares their shadows, so adjusting the editor no longer allocates a style copy
+  and a shadow on each recomposition.
 - The favourite heart shares its snap, pop and settle springs across cards
   instead of allocating them on each recomposition of the feed.
 - Wallpaper cards keep their click modifier between recompositions and read the

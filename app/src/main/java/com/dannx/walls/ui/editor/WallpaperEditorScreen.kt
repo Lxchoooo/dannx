@@ -684,8 +684,29 @@ private fun PreviewViewport(
     }
 }
 
+// Las sombras del reloj de la pantalla de bloqueo no dependen de ningún
+// estado: se comparten entre recomposiciones en vez de crearse de nuevo.
+private val ClockShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.55f),
+    offset = Offset(0f, 2f),
+    blurRadius = 14f,
+)
+private val ClockDayShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.55f),
+    blurRadius = 10f,
+)
+
 @Composable
 private fun BoxScope.LockPreviewOverlay() {
+    val typography = MaterialTheme.typography
+    // La vista previa se recompone en cada ajuste; los estilos con sombra solo
+    // cambian si cambia la tipografía, así que se memoran.
+    val timeStyle = remember(typography.displayLarge) {
+        typography.displayLarge.copy(shadow = ClockShadow)
+    }
+    val dayStyle = remember(typography.labelMedium) {
+        typography.labelMedium.copy(shadow = ClockDayShadow)
+    }
     Column(
         modifier = Modifier
             .align(Alignment.TopCenter)
@@ -695,23 +716,12 @@ private fun BoxScope.LockPreviewOverlay() {
         Text(
             text = stringResource(R.string.editor_preview_time),
             color = Color.White,
-            style = MaterialTheme.typography.displayLarge.copy(
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.55f),
-                    offset = Offset(0f, 2f),
-                    blurRadius = 14f,
-                ),
-            ),
+            style = timeStyle,
         )
         Text(
             text = stringResource(R.string.editor_preview_day),
             color = Color.White.copy(alpha = 0.9f),
-            style = MaterialTheme.typography.labelMedium.copy(
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.55f),
-                    blurRadius = 10f,
-                ),
-            ),
+            style = dayStyle,
         )
     }
 }
