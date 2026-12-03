@@ -57,6 +57,7 @@ import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.ui.components.BackdropGlass
+import java.util.Locale
 
 @Composable
 internal fun BulkCategoryDialog(
@@ -734,6 +735,19 @@ internal fun TagEditDialog(
     onClearRule: () -> Unit = {},
 ) {
     var next by remember(tag) { mutableStateOf(tag) }
+    // Todos los rótulos del Estudio indexados por su clave normalizada una sola
+    // vez al abrir el diálogo. Cada tecla del campo de renombre solo consulta
+    // el mapa en vez de recorrer fondos y etiquetas con secuencias temporales.
+    val tagLabels = remember(wallpapers) {
+        buildMap<String, String> {
+            wallpapers.forEach { wallpaper ->
+                wallpaper.allTagValues.forEach { label ->
+                    val key = label.lowercase(Locale.ROOT)
+                    if (key !in this) put(key, label)
+                }
+            }
+        }
+    }
     val matching = remember(tag, wallpapers) {
         wallpapers.filter { wallpaper ->
             wallpaper.allTagValues.any { it.equals(tag, ignoreCase = true) }
@@ -829,17 +843,13 @@ internal fun TagEditDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val mergeTarget = remember(next, wallpapers, tag) {
+                val mergeTarget = remember(next, tagLabels, tag) {
                     val wanted = next.trim()
                     if (wanted.isBlank()) {
                         null
                     } else {
-                        wallpapers.asSequence()
-                            .flatMap { it.allTagValues.asSequence() }
-                            .firstOrNull { label ->
-                                label.equals(wanted, ignoreCase = true) &&
-                                    !label.equals(tag, ignoreCase = true)
-                            }
+                        tagLabels[wanted.lowercase(Locale.ROOT)]
+                            ?.takeUnless { it.equals(tag, ignoreCase = true) }
                     }
                 }
                 if (mergeTarget != null) {

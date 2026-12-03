@@ -30,6 +30,9 @@ the repository history.
   the shared progress state, and clipping plus border share one cached outline,
   so entering or leaving multi-select no longer recomposes the card and its
   children on every animation frame.
+- The tag rename dialog indexes every studio tag label once when it opens, so
+  typing a new name looks the merge candidate up in a map instead of walking
+  all wallpapers and their tags on every keystroke.
 - Onboarding's animated backdrop and finish stage read the shared accent state
   themselves, so a page change only recomposes the backdrop instead of the whole
   welcome screen with its pager and page contents.
