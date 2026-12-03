@@ -19,6 +19,10 @@ the repository history.
 
 ### Performance
 
+- Settings, collections, the studio cards, the apply sheet, the update banner and
+  both card variants share one remembered subtle border stroke and outline
+  colour, so scrolling, theme changes and the card selection animation no longer
+  allocate a `BorderStroke` or copy the outline colour per recomposition.
 - Onboarding's animated backdrop and finish stage read the shared accent state
   themselves, so a page change only recomposes the backdrop instead of the whole
   welcome screen with its pager and page contents.

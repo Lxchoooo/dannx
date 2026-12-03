@@ -258,7 +258,7 @@ fun WallpaperCard(
     )
     val borderWidth = lerpDp(1.dp, 3.dp, selectionProgress)
     val borderColor = lerpColor(
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+        subtleCardColor(),
         MaterialTheme.colorScheme.primary,
         selectionProgress,
     )
@@ -480,7 +480,7 @@ fun FeaturedCard(
             .cardClip(cardShape)
             .border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                color = subtleCardColor(),
                 shape = cardShape,
             )
             .semantics(mergeDescendants = true) {

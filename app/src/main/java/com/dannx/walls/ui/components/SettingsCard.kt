@@ -15,11 +15,40 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+
+/**
+ * Color del contorno fino que comparten las tarjetas de Ajustes, del Estudio y
+ * del resto de la app. Se memoriza por color del tema para no copiar el color
+ * en cada recomposición (la tarjeta destacada lo consulta en cada frame de su
+ * animación de selección).
+ */
+@Composable
+internal fun subtleCardColor(): Color {
+    val color = MaterialTheme.colorScheme.outlineVariant
+    return remember(color) {
+        color.copy(alpha = 0.6f)
+    }
+}
+
+/**
+ * Contorno fino compartido por las tarjetas de Ajustes y del Estudio. Antes
+ * cada tarjeta creaba su propio `BorderStroke` y una copia del color en cada
+ * recomposición.
+ */
+@Composable
+internal fun subtleCardBorder(): BorderStroke {
+    val color = subtleCardColor()
+    return remember(color) {
+        BorderStroke(1.dp, color)
+    }
+}
 
 /** Tarjeta de Ajustes con el contorno fino que comparten las del resto de la app. */
 @Composable
@@ -30,10 +59,7 @@ fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        ),
+        border = subtleCardBorder(),
         content = content,
     )
 }

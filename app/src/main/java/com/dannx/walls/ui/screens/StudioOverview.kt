@@ -1,6 +1,5 @@
 package com.dannx.walls.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.dannx.walls.R
 import com.dannx.walls.UiState
 import com.dannx.walls.ui.components.ExpressiveFilterChip
+import com.dannx.walls.ui.components.subtleCardBorder
 
 @Composable
 internal fun StudioOverview(
@@ -88,10 +88,7 @@ internal fun StudioOverview(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        ),
+        border = subtleCardBorder(),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -250,10 +247,7 @@ internal fun SetupCard(onRefresh: () -> Unit) {
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        ),
+        border = subtleCardBorder(),
     ) {
         Column(Modifier.padding(20.dp)) {
             Icon(
@@ -296,10 +290,7 @@ internal fun LoginCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        ),
+        border = subtleCardBorder(),
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

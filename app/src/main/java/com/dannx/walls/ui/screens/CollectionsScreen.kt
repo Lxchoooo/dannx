@@ -1,6 +1,5 @@
 package com.dannx.walls.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -88,6 +87,7 @@ import com.dannx.walls.ui.components.PullRefreshBox
 import com.dannx.walls.ui.components.StaggeredAppear
 import com.dannx.walls.ui.components.StatefulImage
 import com.dannx.walls.ui.components.animateItemMotion
+import com.dannx.walls.ui.components.subtleCardBorder
 import com.dannx.walls.ui.components.wallpaperThumbRequest
 import com.dannx.walls.ui.theme.LocalLiteMode
 
@@ -319,10 +319,7 @@ private fun CollectionCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        ),
+        border = subtleCardBorder(),
     ) {
         Box(
             modifier = Modifier
