@@ -694,30 +694,6 @@ fun DetailScreen(
                 } else {
                     MaterialTheme.colorScheme.onSecondaryContainer
                 }
-                // El detalle se recompone con cada aviso de progreso: los
-                // colores y el relleno de los botones no cambian con eso, así
-                // que se reutilizan entre pasadas en vez de rearmarse.
-                val downloadColors = remember(accent, onAccent) {
-                    ButtonDefaults.buttonColors(
-                        containerColor = accent,
-                        contentColor = onAccent,
-                    )
-                }
-                val applyColors = remember(applyContainer, applyContent) {
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = applyContainer,
-                        contentColor = applyContent,
-                    )
-                }
-                val shareColors = remember {
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.18f),
-                        contentColor = Color.White,
-                    )
-                }
-                val actionPadding = remember {
-                    PaddingValues(horizontal = 14.dp, vertical = 14.dp)
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -730,8 +706,11 @@ fun DetailScreen(
                         },
                         modifier = Modifier.weight(1f),
                         shape = CircleShape,
-                        colors = downloadColors,
-                        contentPadding = actionPadding,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent,
+                            contentColor = onAccent,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
                         enabled = actionState.active == null && !offline,
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null)
@@ -758,8 +737,11 @@ fun DetailScreen(
                                 animationSpec = Motion.spatial(reduceMotion),
                             ),
                         shape = CircleShape,
-                        colors = applyColors,
-                        contentPadding = actionPadding,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = applyContainer,
+                            contentColor = applyContent,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
                         enabled = actionState.active == null && !offline,
                     ) {
                         AnimatedContent(
@@ -808,7 +790,10 @@ fun DetailScreen(
                         onClick = onShare,
                         modifier = Modifier.size(52.dp),
                         enabled = actionState.active == null && !offline,
-                        colors = shareColors,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.18f),
+                            contentColor = Color.White,
+                        ),
                     ) {
                         Icon(
                             Icons.Rounded.Share,
@@ -1305,12 +1290,6 @@ private fun LockScreenPreview(
     val clockDateStyle = remember(typography.titleMedium, clockShadow) {
         typography.titleMedium.copy(shadow = clockShadow)
     }
-    val closeColors = remember {
-        IconButtonDefaults.filledIconButtonColors(
-            containerColor = Color.Black.copy(alpha = 0.3f),
-            contentColor = Color.White,
-        )
-    }
     // El velo de la simulación de bloqueo es constante, pero el reloj
     // recompondrá cada cuarto de minuto: se crea una vez y no por tick.
     val lockScrim = remember {
@@ -1345,7 +1324,10 @@ private fun LockScreenPreview(
                 FilledIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(40.dp),
-                    colors = closeColors,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = Color.Black.copy(alpha = 0.3f),
+                        contentColor = Color.White,
+                    ),
                 ) {
                     Icon(
                         Icons.Rounded.Close,

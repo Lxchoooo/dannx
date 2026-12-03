@@ -302,19 +302,6 @@ private fun CollectionCard(
         animationSpec = Motion.press(reduceMotion),
         label = "collectionPress",
     )
-    // Los colores de la tarjeta no dependen de la presión ni de la portada: se
-    // memoran en vez de crear un `CardColors` y un borde en cada pasada.
-    val cardColors = remember(MaterialTheme.colorScheme.surfaceContainerLow) {
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        )
-    }
-    val cardBorder = remember(MaterialTheme.colorScheme.outlineVariant) {
-        BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        )
-    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -329,8 +316,13 @@ private fun CollectionCard(
                 onClick = onClick,
             ),
         shape = MaterialTheme.shapes.extraLarge,
-        colors = cardColors,
-        border = cardBorder,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+        ),
     ) {
         Box(
             modifier = Modifier
