@@ -21,6 +21,9 @@ the repository history.
 
 ### Performance
 
+- The detail screen observes only the active action at the top level and reads
+  download progress inside an isolated block, so each percentage no longer
+  recomposes the whole wallpaper detail with its photo, tags and related cards.
 - The featured carousel card folds its press scale, clipping and static border
   into one cached-outline draw pass instead of three modifier nodes, so pressing
   a page no longer rebuilds the chain and the hero keeps a single draw layer.

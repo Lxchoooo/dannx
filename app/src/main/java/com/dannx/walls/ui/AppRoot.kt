@@ -973,9 +973,17 @@ private fun MainApp(
                                     // El progreso de descarga emite muchas veces
                                     // por segundo. Se colecciona dentro del
                                     // destino para que no recomponga todo el
-                                    // NavHost, solo esta pantalla.
-                                    val actionState by viewModel.actionState
+                                    // NavHost, y solo se observa `active` aquí:
+                                    // el porcentaje viaja como lambda y lo lee
+                                    // su propio bloque, sin rehacer el detalle.
+                                    val actionState = viewModel.actionState
                                         .collectAsStateWithLifecycle()
+                                    val actionActive by remember(actionState) {
+                                        derivedStateOf { actionState.value.active }
+                                    }
+                                    val actionProgress = remember(actionState) {
+                                        { actionState.value.progress }
+                                    }
                                     DetailScreen(
                                         wallpaper = wallpaper,
                                         isFavorite = wallpaper.id in state.favorites,
@@ -983,7 +991,8 @@ private fun MainApp(
                                         canManageCollections = true,
                                         canChooseCollectionDestination = state.session != null,
                                         collectionBusy = state.collectionBusy,
-                                        actionState = actionState,
+                                        actionActive = actionActive,
+                                        actionProgress = actionProgress,
                                         applySuccessTick = state.applyTick,
                                         downloadPrompt = state.downloadPrompt
                                             ?.takeIf { it.wallpaperId == wallpaper.id },

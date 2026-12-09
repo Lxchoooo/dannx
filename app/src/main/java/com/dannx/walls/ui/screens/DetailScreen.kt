@@ -124,7 +124,6 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.dannx.walls.R
 import com.dannx.walls.DownloadPrompt
-import com.dannx.walls.ActionState
 import com.dannx.walls.UiAction
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCollection
@@ -173,7 +172,12 @@ fun DetailScreen(
     canManageCollections: Boolean,
     canChooseCollectionDestination: Boolean,
     collectionBusy: Boolean,
-    actionState: ActionState = ActionState(),
+    actionActive: UiAction? = null,
+    /**
+     * El progreso se lee como función dentro del bloque que lo muestra: una
+     * emisión por segundo ya no recompone la ficha entera ni sus tarjetas.
+     */
+    actionProgress: () -> Int? = { null },
     applySuccessTick: Int = 0,
     downloadPrompt: DownloadPrompt? = null,
     alreadyDownloaded: Boolean = false,
@@ -249,8 +253,8 @@ fun DetailScreen(
             if (applyPhase == ApplyPhase.Done) applyPhase = ApplyPhase.Idle
         }
     }
-    LaunchedEffect(actionState.active) {
-        if (actionState.active == UiAction.APPLY) {
+    LaunchedEffect(actionActive) {
+        if (actionActive == UiAction.APPLY) {
             applyPhase = ApplyPhase.Loading
         } else if (applyPhase == ApplyPhase.Loading) {
             // Si el fondo no se pudo aplicar, el botón vuelve solo.
@@ -715,7 +719,7 @@ fun DetailScreen(
                             contentColor = onAccent,
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                        enabled = actionState.active == null && !offline,
+                        enabled = actionActive == null && !offline,
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -746,7 +750,7 @@ fun DetailScreen(
                             contentColor = applyContent,
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                        enabled = actionState.active == null && !offline,
+                        enabled = actionActive == null && !offline,
                     ) {
                         AnimatedContent(
                             targetState = applyPhase,
@@ -793,7 +797,7 @@ fun DetailScreen(
                     FilledIconButton(
                         onClick = onShare,
                         modifier = Modifier.size(52.dp),
-                        enabled = actionState.active == null && !offline,
+                        enabled = actionActive == null && !offline,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.White.copy(alpha = 0.18f),
                             contentColor = Color.White,
@@ -805,7 +809,7 @@ fun DetailScreen(
                         )
                     }
                 }
-                if (actionState.active == UiAction.APPLY) {
+                if (actionActive == UiAction.APPLY) {
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -837,35 +841,11 @@ fun DetailScreen(
                         }
                     }
                 }
-                if (actionState.active == UiAction.DOWNLOAD) {
+                if (actionActive == UiAction.DOWNLOAD) {
                     Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.download_in_progress,
-                                actionState.progress ?: 0,
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier
-                                .weight(1f)
-                                .semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                        TextButton(onClick = onCancelAction) {
-                            Text(
-                                text = stringResource(R.string.action_cancel),
-                                color = Color.White,
-                            )
-                        }
-                    }
-                    LinearWavyProgressIndicator(
-                        progress = { (actionState.progress ?: 0).coerceIn(0, 100) / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.30f),
+                    DownloadProgressBlock(
+                        progress = actionProgress,
+                        onCancelAction = onCancelAction,
                     )
                 }
                 val relatedItems = remember(related, wallpaper.id) {
@@ -1204,6 +1184,44 @@ private fun NewCollectionDialog(
 
 /** Cuántas etiquetas se muestran como píldoras antes de resumir el resto. */
 private const val MaxTagChips = 6
+
+/**
+ * Progreso de descarga aislado en su propio composable. El detalle no lee el
+ * porcentaje: solo lo hace este bloque, así que cada emisión recompone estas
+ * dos filas en lugar de toda la ficha con su foto y sus tarjetas relacionadas.
+ */
+@Composable
+private fun DownloadProgressBlock(
+    progress: () -> Int?,
+    onCancelAction: () -> Unit,
+) {
+    val value = (progress() ?: 0).coerceIn(0, 100)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.download_in_progress, value),
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White.copy(alpha = 0.9f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        TextButton(onClick = onCancelAction) {
+            Text(
+                text = stringResource(R.string.action_cancel),
+                color = Color.White,
+            )
+        }
+    }
+    LinearWavyProgressIndicator(
+        progress = { value / 100f },
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White,
+        trackColor = Color.White.copy(alpha = 0.30f),
+    )
+}
 
 /** Píldora translúcida sobre la foto: categoría, resolución y etiquetas. */
 @Composable
