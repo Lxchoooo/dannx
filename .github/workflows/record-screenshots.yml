@@ -4,11 +4,22 @@ name: Record screenshots
 # revisar la UI o actualizar las capturas: nunca en push ni en tags, para no
 # alargar el CI. Se dispara este workflow, se descarga el artifact
 # `screenshots-golden` y se reemplaza app/src/test/screenshots en el repo.
+# Con `test_filter` se graba solo una clase (ej. *StateScreenshot*): el
+# resto de los dorados queda como está en el repo y viaja igual en el artifact.
 on:
   workflow_dispatch:
+    inputs:
+      test_filter:
+        description: "Solo esta clase de test (vacío = todas)"
+        required: false
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: record-screenshots-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   record:
@@ -27,6 +38,15 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      # El jar de Robolectric se cachea entre corridas: sin caché, cada
+      # disparo manual pagaba la descarga de 151 MB (y a veces el reintento
+      # por espejo). La clave lleva las coordenadas exactas de abajo; al subir
+      # el SDK o Robolectric hay que cambiarla junto con el paso de siembra.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-14-robolectric-10818077-i7
 
       # Robolectric baja al arrancar un android-all de 151 MB desde Maven
       # Central, y en Actions esa descarga falla de forma intermitente. Si el
@@ -68,7 +88,14 @@ jobs:
 
       # Sin emulador: los tests de captura corren sobre Robolectric.
       - name: Record golden images
-        run: ./gradlew :app:recordRoborazziDebug -Pscreenshots
+        env:
+          TEST_FILTER: ${{ inputs.test_filter }}
+        run: |
+          if [ -n "$TEST_FILTER" ]; then
+            ./gradlew :app:recordRoborazziDebug -Pscreenshots --tests "$TEST_FILTER"
+          else
+            ./gradlew :app:recordRoborazziDebug -Pscreenshots
+          fi
 
       # Si Robolectric no puede bajar su android-all, el mensaje completo queda
       # en el reporte; sin esto el log solo muestra el frame del fallo.
