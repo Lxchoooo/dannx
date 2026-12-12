@@ -40,7 +40,7 @@
     <string name="download_duplicate_body">This image is already in your gallery. You can open it or save a new copy.</string>
     <string name="download_again">Download again</string>
 
-    <string name="state_error_title">We couldn\'t load it</string>
+    <string name="state_error_title">The signal faded</string>
     <string name="state_retry">Try again</string>
     <string name="detail_wallpaper_missing">We couldn\'t find this wallpaper. It may no longer be available.</string>
     <string name="detail_collection_missing">We couldn\'t find this collection. It may no longer be available.</string>
@@ -49,16 +49,16 @@
     <string name="state_offline_body">Check your connection and try again.</string>
     <string name="state_offline">No connection: showing what you already had saved.</string>
     <string name="state_offline_detail">No connection: downloading, applying and sharing need internet.</string>
-    <string name="state_empty_feed_title">No wallpapers yet</string>
-    <string name="state_empty_feed_body">As soon as they are published, you will see them here.</string>
-    <string name="state_empty_filter_title">No results</string>
-    <string name="state_empty_filter_body">Try different words or clear the filters.</string>
+    <string name="state_empty_feed_title">The wall is still bare</string>
+    <string name="state_empty_feed_body">New wallpapers show up here as soon as they\'re published.</string>
+    <string name="state_empty_filter_title">Nothing matches — yet</string>
+    <string name="state_empty_filter_body">Try other words, or loosen the filters a little.</string>
     <string name="state_clear_filters">Clear filters</string>
     <string name="state_empty_favorites_title">Your collection starts here</string>
-    <string name="state_empty_favorites_body">Tap the heart on any wallpaper to save it.</string>
+    <string name="state_empty_favorites_body">Tap the heart on any wallpaper and it will wait for you here.</string>
     <string name="state_explore">Explore wallpapers</string>
     <string name="state_empty_collections_title">Your first collection starts here</string>
-    <string name="state_empty_collections_body">Make a folder with what you like: a series, a color, a season.</string>
+    <string name="state_empty_collections_body">Group what you love — a series, a color, a season — and keep it together.</string>
 
     <!-- Decoy screen for the Studio secret access -->
     <string name="decoy_title">Nothing to see here</string>
@@ -171,8 +171,8 @@
     <string name="collection_create_new">Create new collection</string>
     <string name="collection_delete">Delete collection</string>
     <string name="collection_delete_body">“%1$s” will be removed from your profile. The wallpapers will still be available in the feed.</string>
-    <string name="collection_empty_title">This collection is empty</string>
-    <string name="collection_empty_body">You have not saved wallpapers here yet. Open one and tap the collections icon to add it.</string>
+    <string name="collection_empty_title">An empty folder, full of plans</string>
+    <string name="collection_empty_body">Open any wallpaper and add it here with the collections icon.</string>
     <string name="collection_remove_item">Remove from collection</string>
     <plurals name="collection_meta">
         <item quantity="one">%1$d wallpaper · %2$s</item>
@@ -557,7 +557,7 @@
     <string name="filter_contrast">Contrast</string>
 
     <!-- App-generated messages -->
-    <string name="error_offline">No connection. Check your internet and try again.</string>
+    <string name="error_offline">No connection right now. Check your signal and try again.</string>
     <string name="error_server">The server is having issues. Try again in a moment.</string>
     <string name="error_session">Your session expired. Sign in again.</string>
     <string name="error_permission">You don\'t have permission for this action.</string>

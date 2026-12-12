@@ -40,7 +40,7 @@
     <string name="download_duplicate_body">Esta imagem já está na sua galeria. Você pode abri-la ou salvar uma nova cópia.</string>
     <string name="download_again">Baixar de novo</string>
 
-    <string name="state_error_title">Não conseguimos carregar</string>
+    <string name="state_error_title">O sinal falhou</string>
     <string name="state_retry">Tentar de novo</string>
     <string name="detail_wallpaper_missing">Não encontramos este papel de parede. Ele pode não estar mais disponível.</string>
     <string name="detail_collection_missing">Não encontramos esta coleção. Ela pode não estar mais disponível.</string>
@@ -49,16 +49,16 @@
     <string name="state_offline_body">Verifique sua conexão e tente de novo.</string>
     <string name="state_offline">Sem conexão: mostrando o que você já tinha salvo.</string>
     <string name="state_offline_detail">Sem conexão: baixar, aplicar e compartilhar exigem internet.</string>
-    <string name="state_empty_feed_title">Ainda não há papéis de parede</string>
-    <string name="state_empty_feed_body">Assim que forem publicados, você os verá aqui.</string>
-    <string name="state_empty_filter_title">Sem resultados</string>
-    <string name="state_empty_filter_body">Tente outras palavras ou limpe os filtros.</string>
+    <string name="state_empty_feed_title">A parede ainda está vazia</string>
+    <string name="state_empty_feed_body">Novos papéis de parede aparecem aqui assim que são publicados.</string>
+    <string name="state_empty_filter_title">Nada combina… ainda</string>
+    <string name="state_empty_filter_body">Tente outras palavras ou relaxe um pouco os filtros.</string>
     <string name="state_clear_filters">Limpar filtros</string>
     <string name="state_empty_favorites_title">Sua coleção começa aqui</string>
-    <string name="state_empty_favorites_body">Toque no coração de qualquer papel de parede para salvá-lo.</string>
+    <string name="state_empty_favorites_body">Toque no coração de qualquer papel de parede e ele esperará por você aqui.</string>
     <string name="state_explore">Explorar papéis de parede</string>
     <string name="state_empty_collections_title">Sua primeira coleção começa aqui</string>
-    <string name="state_empty_collections_body">Monte uma pasta com o que você gosta: uma série, uma cor, uma estação.</string>
+    <string name="state_empty_collections_body">Agrupe o que você ama — uma série, uma cor, uma estação — e mantenha tudo junto.</string>
 
     <!-- Decoy screen for the Studio secret access -->
     <string name="decoy_title">Nada por aqui</string>
@@ -171,8 +171,8 @@
     <string name="collection_create_new">Criar nova coleção</string>
     <string name="collection_delete">Excluir coleção</string>
     <string name="collection_delete_body">“%1$s” será removida do seu perfil. Os papéis de parede continuarão disponíveis no feed.</string>
-    <string name="collection_empty_title">Esta coleção está vazia</string>
-    <string name="collection_empty_body">Você ainda não salvou papéis de parede aqui. Abra um e toque no ícone de coleções para adicionar.</string>
+    <string name="collection_empty_title">Uma pasta vazia, cheia de planos</string>
+    <string name="collection_empty_body">Abra qualquer papel de parede e adicione-o aqui com o ícone de coleções.</string>
     <string name="collection_remove_item">Remover da coleção</string>
     <plurals name="collection_meta">
         <item quantity="one">%1$d papel de parede · %2$s</item>
@@ -555,7 +555,7 @@
     <string name="filter_contrast">Contraste</string>
 
     <!-- App-generated messages -->
-    <string name="error_offline">Sem conexão. Verifique sua internet e tente de novo.</string>
+    <string name="error_offline">Sem sinal agora. Verifique sua conexão e tente de novo.</string>
     <string name="error_server">O servidor está com problemas. Tente de novo em instantes.</string>
     <string name="error_session">Sua sessão expirou. Entre de novo.</string>
     <string name="error_permission">Você não tem permissão para esta ação.</string>

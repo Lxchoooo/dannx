@@ -40,7 +40,7 @@
     <string name="download_duplicate_body">Esta imagen ya está en tu galería. Puedes abrirla o guardar una copia nueva.</string>
     <string name="download_again">Descargar de nuevo</string>
 
-    <string name="state_error_title">No pudimos cargar</string>
+    <string name="state_error_title">Se cortó la señal</string>
     <string name="state_retry">Reintentar</string>
     <string name="detail_wallpaper_missing">No encontramos este fondo. Puede que ya no esté disponible.</string>
     <string name="detail_collection_missing">No encontramos esta colección. Puede que ya no esté disponible.</string>
@@ -49,16 +49,16 @@
     <string name="state_offline_body">Revisa tu conexión y prueba de nuevo.</string>
     <string name="state_offline">Sin conexión: mostramos lo que ya tenías guardado.</string>
     <string name="state_offline_detail">Sin conexión: descargar, aplicar y compartir necesitan internet.</string>
-    <string name="state_empty_feed_title">Todavía no hay fondos</string>
-    <string name="state_empty_feed_body">Apenas se publiquen, los vas a ver aquí.</string>
-    <string name="state_empty_filter_title">Sin resultados</string>
-    <string name="state_empty_filter_body">Prueba con otras palabras o quita los filtros.</string>
+    <string name="state_empty_feed_title">La pared todavía está vacía</string>
+    <string name="state_empty_feed_body">Los fondos nuevos aparecen aquí apenas se publican.</string>
+    <string name="state_empty_filter_title">Nada coincide… todavía</string>
+    <string name="state_empty_filter_body">Prueba con otras palabras o afloja un poco los filtros.</string>
     <string name="state_clear_filters">Limpiar filtros</string>
     <string name="state_empty_favorites_title">Tus favoritos empiezan aquí</string>
-    <string name="state_empty_favorites_body">Toca el corazón de cualquier fondo para guardarlo.</string>
+    <string name="state_empty_favorites_body">Toca el corazón de cualquier fondo y te esperará aquí.</string>
     <string name="state_explore">Explorar fondos</string>
     <string name="state_empty_collections_title">Tu primera colección empieza aquí</string>
-    <string name="state_empty_collections_body">Crea una colección con lo que te guste: una serie, un color, una temporada.</string>
+    <string name="state_empty_collections_body">Agrupa lo que te gusta —una serie, un color, una temporada— y guárdalo junto.</string>
 
     <!-- Pantalla señuelo del acceso al Estudio -->
     <string name="decoy_title">Aquí no hay nada</string>
@@ -171,8 +171,8 @@
     <string name="collection_create_new">Crear nueva colección</string>
     <string name="collection_delete">Eliminar colección</string>
     <string name="collection_delete_body">Se eliminará “%1$s” de tu perfil. Los fondos seguirán disponibles en Inicio.</string>
-    <string name="collection_empty_title">Esta colección está vacía</string>
-    <string name="collection_empty_body">Todavía no guardaste fondos aquí. Abre uno y toca el ícono de colecciones para agregarlo.</string>
+    <string name="collection_empty_title">Una carpeta vacía, llena de planes</string>
+    <string name="collection_empty_body">Abre cualquier fondo y agrégalo aquí con el ícono de colecciones.</string>
     <string name="collection_remove_item">Quitar de la colección</string>
     <plurals name="collection_meta">
         <item quantity="one">%1$d fondo · %2$s</item>
@@ -555,7 +555,7 @@
     <string name="filter_contrast">Contraste</string>
 
     <!-- Mensajes generados por la app -->
-    <string name="error_offline">Sin conexión. Revisa tu internet y prueba de nuevo.</string>
+    <string name="error_offline">Sin señal por ahora. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="error_server">El servidor está teniendo problemas. Prueba en un momento.</string>
     <string name="error_session">Tu sesión venció. Vuelve a iniciar sesión.</string>
     <string name="error_permission">No tienes permiso para esta acción.</string>
