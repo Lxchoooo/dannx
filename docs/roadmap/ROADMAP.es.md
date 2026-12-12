@@ -69,7 +69,7 @@ están probados y cuando hay tiempo para mantenerlos.
 
 ## Siguiente
 
-- [ ] **Baseline profile y Macrobenchmark** para mejorar el arranque y el scroll
+- [x] **Baseline profile y Macrobenchmark** para mejorar el arranque y el scroll
       en equipos de gama baja.
   - [x] Módulo `:benchmark` con mediciones de arranque y scroll del feed, y un
         job manual en CI que las corre en un emulador.
@@ -83,7 +83,8 @@ están probados y cuando hay tiempo para mantenerlos.
 
 ## Producto
 
-- [ ] **Panel web de administración** para gestionar fondos sin usar la app.
+- [x] **Panel web de administración** para gestionar fondos sin usar la app
+      (publicado como repositorio privado acompañante `dannx-admin`).
 - [ ] **Release firmado distribuido fuera de GitHub**, con verificación de
       checksum y atestación.
 - [ ] **Widgets y rotación automática**: fondo del día o cambio cada pocas horas.
