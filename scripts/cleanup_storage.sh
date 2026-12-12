@@ -30,13 +30,11 @@ while IFS=$'\t' read -r id path; do
     [[ -z "$id" || -z "$path" ]] && continue
     # Un path encolado no debe escapar el bucket wallpapers: sin segmentos
     # punto, vacíos, barras invertidas ni delimitadores de URL.
-    case "/$path/" in
-        *"/../"*|*"//"*|*"\\"*|*"?"*|"#"*)
-            echo "::warning::Ruta inválida en la cola, se omite: $path"
-            failed_ids+=("$id")
-            continue
-            ;;
-    esac
+    if [[ "$path" == /* || "$path" == *".."* || "$path" == *"//"* || "$path" == *"\\"* || "$path" == *"?"* || "$path" == *"#"* ]]; then
+        echo "::warning::Ruta inválida en la cola, se omite: $path"
+        failed_ids+=("$id")
+        continue
+    fi
     code="$(curl -sS -o /dev/null -w '%{http_code}' \
         -X DELETE "$storage/$path" "${headers[@]}" || true)"
     case "$code" in

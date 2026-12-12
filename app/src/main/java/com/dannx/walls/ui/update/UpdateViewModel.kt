@@ -246,7 +246,7 @@ class UpdateViewModel(
         fun signerDigests(info: android.content.pm.PackageInfo?): Set<String> =
             info?.signingInfo?.signingCertificateHistory?.map { certificate ->
                 MessageDigest.getInstance("SHA-256")
-                    .digest(certificate.encoded)
+                    .digest(certificate.toCharsString().toByteArray(Charsets.UTF_8))
                     .joinToString("") { byte -> "%02x".format(byte) }
             }?.toSet().orEmpty()
         val archiveInfo = packageManager.getPackageArchiveInfo(
