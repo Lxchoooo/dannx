@@ -1,6 +1,7 @@
 # MainViewModel Split
 
-*   **Status:** in progress — slices 1 (appearance) and 2 (favorites) merged
+*   **Status:** in progress — slices 1 (appearance), 2 (favorites) and
+    3 (wallpaper actions) merged
 *   **Date:** 2026-11-16
 
 ---
@@ -49,7 +50,10 @@ visible surface.
 2.  **Favorites** → `FavoritesController` (merged): `toggleFavorite` and
     `removeFavorites`. `loadMissingFavorites` stays in the ViewModel because
     it also touches the network and the feed cache.
-3.  Wallpaper actions → `WallpaperActionsController`.
+3.  **Wallpaper actions** → `WallpaperActionsController` (merged): download,
+    share, apply, live wallpaper and cancellation, with the action token.
+    The error-message map and the by-id lookup stay in the ViewModel and are
+    passed in as lambdas.
 4.  Collections → `CollectionsController`.
 5.  Feed → `FeedController` (largest and most entangled; last of the data
     slices).
@@ -64,6 +68,8 @@ Each slice lands as its own PR with CI green before the next starts.
     delegates to it with the same method signatures.
 *   `FavoritesController` extracted: toggle and bulk remove, keeping the
     `favoriteExtras` cleanup and the single removal message in the controller.
+*   `WallpaperActionsController` extracted (~290 lines): download/share/apply
+    flows with their progress state and cancellation token.
 
 ## When to stop
 

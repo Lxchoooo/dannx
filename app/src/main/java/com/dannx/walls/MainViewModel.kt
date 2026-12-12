@@ -113,8 +113,6 @@ class MainViewModel(
     /** Pruebas lo reemplazan por su scheduler; en la app es el IO real. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private var actionJob: Job? = null
-    private var actionToken = 0
     private var refreshJob: Job? = null
     private var loadMoreJob: Job? = null
     private var dailyJob: Job? = null
@@ -182,6 +180,16 @@ class MainViewModel(
         state = _state,
         prefs = prefs,
         strings = strings,
+    )
+    private val wallpaperActionsController = WallpaperActionsController(
+        scope = viewModelScope,
+        state = _state,
+        actionState = _actionState,
+        prefs = prefs,
+        actions = actions,
+        strings = strings,
+        wallpaperById = { id -> _state.value.wallpaperById(id) },
+        userMessage = { error -> error.userMessage() },
     )
 
     init {
@@ -3279,258 +3287,6 @@ class MainViewModel(
         }
     }
 
-    /**
-     * Marca el inicio de una acción y descarta cualquier acción anterior. El
-     * token evita que el cierre tardío de una descarga cancelada borre el
-     * progreso de la acción que la reemplazó.
-     */
-    private fun beginAction(action: UiAction, progress: Int? = null): Int {
-        actionToken += 1
-        actionJob?.cancel()
-        actionJob = null
-        _actionState.value = ActionState(active = action, progress = progress)
-        _state.update { it.copy(message = null, messageAction = null) }
-        return actionToken
-    }
-
-    private fun finishAction(token: Int) {
-        if (token != actionToken) return
-        actionJob = null
-        _actionState.value = ActionState()
-    }
-
-    fun download(wallpaper: Wallpaper) {
-        val known = prefs.downloadedUri(wallpaper.id)
-        if (known != null && actions.exists(known)) {
-            _state.update { it.copy(downloadPrompt = DownloadPrompt(wallpaper.id, known)) }
-            return
-        }
-        startDownload(wallpaper)
-    }
-
-    fun dismissDownloadPrompt() {
-        _state.update { it.copy(downloadPrompt = null) }
-    }
-
-    fun downloadAgain(wallpaperId: String) {
-        val wallpaper = _state.value.wallpaperById(wallpaperId)
-        _state.update { it.copy(downloadPrompt = null) }
-        if (wallpaper != null) {
-            startDownload(wallpaper)
-        }
-    }
-
-    private fun startDownload(wallpaper: Wallpaper) {
-        val token = beginAction(UiAction.DOWNLOAD, progress = 0)
-        actionJob = viewModelScope.launch {
-            try {
-                val uri = actions.saveToGallery(wallpaper) { done, total ->
-                    val percent = if (total > 0) {
-                        ((done * 100) / total).toInt().coerceIn(0, 100)
-                    } else {
-                        0
-                    }
-                    if (token == actionToken) {
-                        _actionState.update { it.copy(progress = percent) }
-                    }
-                }
-                if (token != actionToken) return@launch
-                prefs.rememberDownload(wallpaper.id, uri)
-                finishAction(token)
-                _state.update {
-                    it.copy(
-                        downloadedIds = it.downloadedIds + wallpaper.id,
-                        message = strings.get(R.string.msg_saved_gallery),
-                        messageAction = MessageAction.OpenFile(
-                            label = strings.get(R.string.action_open),
-                            uri = uri,
-                        ),
-                    )
-                }
-            } catch (error: CancellationException) {
-                finishAction(token)
-                throw error
-            } catch (error: Exception) {
-                finishAction(token)
-                if (token == actionToken) {
-                    _state.update {
-                        it.copy(
-                            message = error.userMessage(),
-                            messageAction = MessageAction.RetryDownload(
-                                label = strings.get(R.string.action_retry),
-                                wallpaperId = wallpaper.id,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun downloadMany(wallpapers: List<Wallpaper>) {
-        if (wallpapers.isEmpty()) return
-        val token = beginAction(UiAction.DOWNLOAD, progress = 0)
-        actionJob = viewModelScope.launch {
-            var saved = 0
-            var failed = 0
-            val savedIds = mutableSetOf<String>()
-            try {
-                wallpapers.forEachIndexed { index, wallpaper ->
-                    try {
-                        val uri = actions.saveToGallery(wallpaper) { done, total ->
-                            val itemProgress = if (total > 0) {
-                                done.toFloat() / total
-                            } else {
-                                0f
-                            }
-                            val percent = (((index + itemProgress) / wallpapers.size) * 100)
-                                .toInt()
-                                .coerceIn(0, 100)
-                            if (token == actionToken) {
-                                _actionState.update { it.copy(progress = percent) }
-                            }
-                        }
-                        prefs.rememberDownload(wallpaper.id, uri)
-                        savedIds += wallpaper.id
-                        saved += 1
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        failed += 1
-                    }
-                }
-                if (token != actionToken) return@launch
-                finishAction(token)
-                _state.update {
-                    it.copy(
-                        downloadedIds = it.downloadedIds + savedIds,
-                        message = strings.get(R.string.msg_saved_many, saved, failed),
-                        messageAction = null,
-                    )
-                }
-            } catch (error: CancellationException) {
-                finishAction(token)
-                throw error
-            }
-        }
-    }
-
-    fun shareMany(wallpapers: List<Wallpaper>) {
-        if (wallpapers.isEmpty()) return
-        val token = beginAction(UiAction.SHARE)
-        actionJob = viewModelScope.launch {
-            try {
-                val images = actions.prepareShareMany(wallpapers)
-                actions.shareMany(images, strings.get(R.string.selection_share))
-                finishAction(token)
-            } catch (error: CancellationException) {
-                finishAction(token)
-                throw error
-            } catch (_: Exception) {
-                finishAction(token)
-                if (token == actionToken) {
-                    _state.update {
-                        it.copy(
-                            message = strings.get(R.string.msg_share_many_failed),
-                            messageAction = null,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun setWallpaper(wallpaper: Wallpaper, target: WallpaperTarget) {
-        val token = beginAction(UiAction.APPLY)
-        actionJob = viewModelScope.launch {
-            try {
-                val applied = actions.setAsWallpaper(wallpaper, target)
-                if (token != actionToken) return@launch
-                finishAction(token)
-                _state.update {
-                    it.copy(
-                        message = appliedMessage(applied),
-                        messageAction = null,
-                        applyTick = it.applyTick + 1,
-                    )
-                }
-            } catch (error: CancellationException) {
-                finishAction(token)
-                throw error
-            } catch (error: Exception) {
-                finishAction(token)
-                if (token == actionToken) {
-                    _state.update {
-                        it.copy(
-                            message = strings.get(R.string.msg_apply_failed),
-                            messageAction = null,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Deja lista la foto del fondo animado. El selector del sistema se abre
-     * desde la ficha, que es la única que puede lanzar una actividad.
-     */
-    fun prepareLiveWallpaper(wallpaper: Wallpaper) {
-        val token = beginAction(UiAction.APPLY)
-        actionJob = viewModelScope.launch {
-            try {
-                actions.prepareLiveWallpaper(wallpaper)
-                if (token != actionToken) return@launch
-                finishAction(token)
-                _state.update { it.copy(liveReadyTick = it.liveReadyTick + 1) }
-            } catch (error: CancellationException) {
-                finishAction(token)
-                throw error
-            } catch (error: Exception) {
-                finishAction(token)
-                if (token == actionToken) {
-                    _state.update {
-                        it.copy(
-                            message = strings.get(R.string.msg_apply_failed),
-                            messageAction = null,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * El editor aplica la imagen por su cuenta y avisa acá para mostrar el
-     * mismo mensaje que el flujo anterior.
-     */
-    fun onWallpaperApplied(target: WallpaperTarget) {
-        _state.update {
-            it.copy(
-                message = appliedMessage(target),
-                messageAction = null,
-                applyTick = it.applyTick + 1,
-            )
-        }
-    }
-
-    /** El editor dejó activo el fondo animado del sistema. */
-    fun onLiveWallpaperApplied() {
-        _state.update {
-            it.copy(
-                message = strings.get(R.string.msg_applied_live),
-                messageAction = null,
-                applyTick = it.applyTick + 1,
-            )
-        }
-    }
-
-    private fun appliedMessage(target: WallpaperTarget): String = when (target) {
-        WallpaperTarget.SYSTEM -> strings.get(R.string.msg_applied_system)
-        WallpaperTarget.LOCK -> strings.get(R.string.msg_applied_lock)
-        WallpaperTarget.BOTH -> strings.get(R.string.msg_applied_both)
-    }
-
     /** Mensaje localizado para el usuario, sin texto crudo del servidor. */
     private fun Throwable.userMessage(): String = when (kind()) {
         ErrorKind.OFFLINE -> strings.get(R.string.error_offline)
@@ -3544,44 +3300,6 @@ class MainViewModel(
     private fun Throwable.uploadMessage(): String = when (kind()) {
         ErrorKind.UNEXPECTED -> strings.get(R.string.msg_upload_failed)
         else -> userMessage()
-    }
-
-    fun cancelAction() {
-        val active = _actionState.value.active ?: return
-        actionToken += 1
-        actionJob?.cancel()
-        actionJob = null
-        _actionState.value = ActionState()
-        val message = when (active) {
-            UiAction.DOWNLOAD -> strings.get(R.string.msg_download_cancelled)
-            UiAction.APPLY -> strings.get(R.string.msg_apply_cancelled)
-            UiAction.SHARE -> strings.get(R.string.msg_action_cancelled)
-        }
-        _state.update { it.copy(message = message, messageAction = null) }
-    }
-
-    fun share(wallpaper: Wallpaper) {
-        val token = beginAction(UiAction.SHARE)
-        actionJob = viewModelScope.launch {
-            try {
-                val image = actions.prepareShare(wallpaper)
-                actions.share(image, wallpaper.title)
-                finishAction(token)
-            } catch (error: CancellationException) {
-                finishAction(token)
-                throw error
-            } catch (error: Exception) {
-                finishAction(token)
-                if (token == actionToken) {
-                    _state.update {
-                        it.copy(
-                            message = strings.get(R.string.msg_share_failed),
-                            messageAction = null,
-                        )
-                    }
-                }
-            }
-        }
     }
 
     fun clearMessage() {
@@ -3643,6 +3361,46 @@ class MainViewModel(
 
     /** Quita varios favoritos de una vez, con un solo aviso al terminar. */
     fun removeFavorites(ids: Set<String>) = favoritesController.removeFavorites(ids)
+
+    /** Descarga un fondo a la galería o pide confirmación si ya está guardado. */
+    fun download(wallpaper: Wallpaper) = wallpaperActionsController.download(wallpaper)
+
+    /** Descarta el aviso de descarga ya guardada. */
+    fun dismissDownloadPrompt() =
+        wallpaperActionsController.dismissDownloadPrompt()
+
+    /** Descarga de nuevo un fondo ya guardado, sin volver a preguntar. */
+    fun downloadAgain(wallpaperId: String) =
+        wallpaperActionsController.downloadAgain(wallpaperId)
+
+    /** Descarga varios fondos a la galería, con un solo aviso al terminar. */
+    fun downloadMany(wallpapers: List<Wallpaper>) =
+        wallpaperActionsController.downloadMany(wallpapers)
+
+    /** Comparte varios fondos juntos. */
+    fun shareMany(wallpapers: List<Wallpaper>) =
+        wallpaperActionsController.shareMany(wallpapers)
+
+    /** Aplica un fondo en el destino elegido (sistema, bloqueo o ambos). */
+    fun setWallpaper(wallpaper: Wallpaper, target: WallpaperTarget) =
+        wallpaperActionsController.setWallpaper(wallpaper, target)
+
+    /** Deja lista la foto del fondo animado para el selector del sistema. */
+    fun prepareLiveWallpaper(wallpaper: Wallpaper) =
+        wallpaperActionsController.prepareLiveWallpaper(wallpaper)
+
+    /** El editor aplicó un fondo: muestra el mismo aviso que el flujo directo. */
+    fun onWallpaperApplied(target: WallpaperTarget) =
+        wallpaperActionsController.onWallpaperApplied(target)
+
+    /** El editor dejó activo el fondo animado del sistema. */
+    fun onLiveWallpaperApplied() = wallpaperActionsController.onLiveWallpaperApplied()
+
+    /** Cancela la descarga, el aplicado o la compartida en curso. */
+    fun cancelAction() = wallpaperActionsController.cancelAction()
+
+    /** Comparte un fondo. */
+    fun share(wallpaper: Wallpaper) = wallpaperActionsController.share(wallpaper)
 
     private fun restoreSession() {
         if (!api.isConfigured) return
