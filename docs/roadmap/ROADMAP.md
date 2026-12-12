@@ -85,8 +85,9 @@ maintain them.
       (shipped as the private `dannx-admin` companion repository).
 - [ ] **Signed release distributed outside GitHub**, with checksum and
       attestation verification.
-- [ ] **Widgets and automatic rotation**: wallpaper of the day or change every
-      few hours.
+- [x] **Daily wallpaper widget** on the home screen.
+- [ ] **Automatic rotation**: change the wallpaper every few hours on its
+      own.
 - [x] **More languages**, starting with Portuguese and French.
 
 ## Quality and CI

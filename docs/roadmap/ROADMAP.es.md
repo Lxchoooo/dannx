@@ -87,7 +87,8 @@ están probados y cuando hay tiempo para mantenerlos.
       (publicado como repositorio privado acompañante `dannx-admin`).
 - [ ] **Release firmado distribuido fuera de GitHub**, con verificación de
       checksum y atestación.
-- [ ] **Widgets y rotación automática**: fondo del día o cambio cada pocas horas.
+- [x] **Widget del fondo del día** en la pantalla de inicio.
+- [ ] **Rotación automática**: cambiar el fondo cada pocas horas por sí solo.
 - [x] **Más idiomas**, empezando por portugués y francés.
 
 ## Calidad y CI

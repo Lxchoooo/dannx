@@ -6,6 +6,23 @@ the repository history.
 
 ## Unreleased
 
+## v1.9.3
+
+### Home screen
+
+- Daily wallpaper widget: long-press the home screen, pick DannX, and the
+  wallpaper chosen for today sits right there. Tap it to open the app. It
+  refreshes once a day and always matches the in-app daily card.
+
+### Screens
+
+- Empty and error states speak in a warmer voice in all four languages
+  ("The wall is still bare", "Nothing matches — yet", "The signal faded").
+- Messages (snackbar) use the app's large rounded shape, empty-state badges
+  breathe gently (Lite mode and reduced motion keep them still), and the
+  onboarding pager dots can now be tapped to jump between pages while the
+  main button presses with a spring.
+
 ## v1.9.2
 
 ### Performance
