@@ -1,4 +1,4 @@
-# Política de privacidad — DannX
+# Política de privacidad: DannX
 
 [English](PRIVACY.md) | Español
 
@@ -42,8 +42,8 @@ DannX guarda lo siguiente en el almacenamiento privado de la app:
 Las imágenes que guardás se escriben en `Pictures/DannX`, en la galería del
 dispositivo, y permanecen ahí hasta que las borres.
 
-Si tenés activado el respaldo de Android, algunos datos de la app —como
-favoritos, colecciones y preferencias— pueden incluirse en el respaldo que
+Si tenés activado el respaldo de Android, algunos datos de la app (como
+favoritos, colecciones y preferencias) pueden incluirse en el respaldo que
 administra Google. Las imágenes en caché y los archivos temporales no se
 incluyen. Podés controlar esta opción en los ajustes de Android.
 
