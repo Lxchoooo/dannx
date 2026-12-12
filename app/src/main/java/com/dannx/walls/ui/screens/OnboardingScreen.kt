@@ -23,6 +23,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,6 +81,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -90,6 +94,7 @@ import com.dannx.walls.R
 import com.dannx.walls.ui.components.scallopedBadgeShape
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -277,6 +282,11 @@ fun OnboardingScreen(
                     ).coerceIn(0f, 1f)
                     val presence = 1f - distance
                     val dotWidth = 8.dp + 22.dp * presence
+                    val pageLabel = stringResource(
+                        R.string.onboarding_page_of,
+                        index + 1,
+                        pages.size,
+                    )
                     Box(
                         Modifier
                             .padding(horizontal = 4.dp)
@@ -288,13 +298,40 @@ fun OnboardingScreen(
                                     accents[index],
                                     presence,
                                 ),
-                            ),
+                            )
+                            // Cada punto lleva a su página sin pasar por el
+                            // botón: mismo desplazamiento que al avanzar.
+                            .clickable(
+                                enabled = !finishing && index != pagerState.currentPage,
+                                onClickLabel = pageLabel,
+                            ) {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(
+                                        page = index,
+                                        animationSpec = tween(
+                                            durationMillis = 420,
+                                            easing = FastOutSlowInEasing,
+                                        ),
+                                    )
+                                }
+                            }
+                            .semantics { contentDescription = pageLabel },
                     )
                 }
             }
 
             val isLast = pagerState.currentPage == pages.lastIndex
+            // El botón confirma el toque con una escala corta, igual que las
+            // tarjetas: el resorte compartido de presión la apaga en Lite.
+            val ctaInteraction = remember { MutableInteractionSource() }
+            val ctaPressed by ctaInteraction.collectIsPressedAsState()
+            val ctaScale by animateFloatAsState(
+                targetValue = if (ctaPressed) 0.97f else 1f,
+                animationSpec = Motion.press(motionOff),
+                label = "onboardingCtaPress",
+            )
             Button(
+                interactionSource = ctaInteraction,
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     when {
@@ -319,6 +356,8 @@ fun OnboardingScreen(
                         val p = stage(intro.value, 0.45f, 1f)
                         alpha = p
                         translationY = (1f - p) * 18.dp.toPx()
+                        scaleX = ctaScale
+                        scaleY = ctaScale
                     },
                 enabled = !finishing,
                 shape = CircleShape,

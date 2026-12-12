@@ -185,6 +185,7 @@ fun EmptyState(
                 icon = icon,
                 size = 64.dp,
                 iconSize = 30.dp,
+                idleBreathing = true,
             )
         }
         EmptyStateStage(index = 1) {
