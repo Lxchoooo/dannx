@@ -1,4 +1,4 @@
-# Privacy Policy — DannX
+# Privacy Policy: DannX
 
 English | [Español](PRIVACY.es.md)
 
@@ -40,8 +40,8 @@ DannX stores the following in its private app storage:
 Images you save are written to `Pictures/DannX` in your device's gallery. They
 remain there until you delete them.
 
-If Android backup is enabled on your device, some app data — such as favourites,
-collections and preferences — may be included in the backup managed by Google.
+If Android backup is enabled on your device, some app data (such as favourites,
+collections and preferences) may be included in the backup managed by Google.
 Cached images and temporary files are not included. You can control this option
 in Android Settings.
 
