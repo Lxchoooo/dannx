@@ -17,7 +17,8 @@ Al participar, aceptás seguir nuestro [Código de Conducta](CODE_OF_CONDUCT.es.
 ## Requisitos
 
 - JDK 17.
-- Android SDK 37. La app apunta a SDK 36 y soporta Android 10 (API 29) o superior.
+- Android SDK 37.1 (API 37 con `compileSdkMinor = 1`, requerido por Compose
+  1.13). La app apunta a SDK 36 y soporta Android 10 (API 29) o superior.
 - Usá el wrapper de Gradle que está en el repo (`./gradlew`), no una instalación
   local de Gradle.
 
