@@ -1,6 +1,6 @@
 # MainViewModel Split
 
-*   **Status:** in progress — slice 1 (appearance) merged
+*   **Status:** in progress — slices 1 (appearance) and 2 (favorites) merged
 *   **Date:** 2026-11-16
 
 ---
@@ -46,9 +46,11 @@ visible surface.
 ## Slices
 
 1.  **Appearance** → `AppearanceController` (merged).
-2.  Wallpaper actions → `WallpaperActionsController`.
-3.  Collections → `CollectionsController`.
-4.  Favorites (small; can ride along with collections or feed).
+2.  **Favorites** → `FavoritesController` (merged): `toggleFavorite` and
+    `removeFavorites`. `loadMissingFavorites` stays in the ViewModel because
+    it also touches the network and the feed cache.
+3.  Wallpaper actions → `WallpaperActionsController`.
+4.  Collections → `CollectionsController`.
 5.  Feed → `FeedController` (largest and most entangled; last of the data
     slices).
 6.  Studio → `StudioController` (largest cluster).
@@ -60,6 +62,8 @@ Each slice lands as its own PR with CI green before the next starts.
 *   `AppearanceController` extracted (~90 lines): appearance store, editor
     on apply, reset, cache size/clear and onboarding completion. MainViewModel
     delegates to it with the same method signatures.
+*   `FavoritesController` extracted: toggle and bulk remove, keeping the
+    `favoriteExtras` cleanup and the single removal message in the controller.
 
 ## When to stop
 

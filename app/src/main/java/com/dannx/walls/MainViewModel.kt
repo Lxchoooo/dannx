@@ -178,6 +178,11 @@ class MainViewModel(
         appCache = appCache,
         strings = strings,
     )
+    private val favoritesController = FavoritesController(
+        state = _state,
+        prefs = prefs,
+        strings = strings,
+    )
 
     init {
         restoreSession()
@@ -1360,30 +1365,6 @@ class MainViewModel(
     fun setSelectedUploadUri(uri: String?) {
         savedState[KEY_UPLOAD_URI] = uri
         _state.update { it.copy(selectedUploadUri = uri) }
-    }
-
-    fun toggleFavorite(id: String) {
-        val favorites = prefs.toggleFavorite(id)
-        _state.update {
-            it.copy(
-                favorites = favorites,
-                favoriteExtras = it.favoriteExtras.filter { wall -> wall.id in favorites },
-            )
-        }
-    }
-
-    fun removeFavorites(ids: Set<String>) {
-        if (ids.isEmpty()) return
-        prefs.removeFavorites(ids)
-        _state.update {
-            val favorites = it.favorites - ids
-            it.copy(
-                favorites = favorites,
-                favoriteExtras = it.favoriteExtras.filter { wall -> wall.id in favorites },
-                message = strings.get(R.string.msg_favorites_removed),
-                messageAction = null,
-            )
-        }
     }
 
     /**
@@ -3656,6 +3637,12 @@ class MainViewModel(
      * Marca la bienvenida como vista; [UiState.onboardingDone] abre la app.
      */
     fun completeOnboarding() = appearanceController.completeOnboarding()
+
+    /** Marca o desmarca un fondo como favorito. */
+    fun toggleFavorite(id: String) = favoritesController.toggleFavorite(id)
+
+    /** Quita varios favoritos de una vez, con un solo aviso al terminar. */
+    fun removeFavorites(ids: Set<String>) = favoritesController.removeFavorites(ids)
 
     private fun restoreSession() {
         if (!api.isConfigured) return
