@@ -6,6 +6,13 @@ the repository history.
 
 ## Unreleased
 
+## v1.9.4
+
+### Home screen
+
+- Fixed the daily wallpaper widget showing only its dark background: the
+  image is now sized down before it reaches the home screen.
+
 ## v1.9.3
 
 ### Home screen
