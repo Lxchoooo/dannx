@@ -145,7 +145,16 @@ class Prefs(context: Context) : LocalStore {
         }
     }
 
+    // Época de la sesión: sube al borrarla para que una respuesta de red
+    // capturada antes del cierre no vuelva a guardar tokens después.
+    @Volatile
+    private var generation = 0
+
+    override val sessionGeneration: Int
+        get() = generation
+
     override fun clearSession() {
+        generation += 1
         sessionPrefs.edit {
             remove(KEY_ACCESS_TOKEN)
             remove(KEY_REFRESH_TOKEN)
@@ -192,6 +201,11 @@ class Prefs(context: Context) : LocalStore {
         val updated = downloads().toMutableMap().apply { put(wallpaperId, uri) }
         downloadsCache = updated
         prefs.edit { putString(KEY_DOWNLOADS, json.encodeToString(updated)) }
+    }
+
+    override fun clearDownloads() {
+        downloadsCache = emptyMap()
+        prefs.edit { remove(KEY_DOWNLOADS) }
     }
 
     override fun onboardingDone(): Boolean = prefs.getBoolean(KEY_ONBOARDING_DONE, false)

@@ -271,10 +271,15 @@ class WallsApi(
     override suspend fun signIn(email: String, password: String): AdminSession =
         withContext(Dispatchers.IO) {
             ensureConfigured()
+            val generation = prefs.sessionGeneration
             val auth = authenticate(
                 path = "token?grant_type=password",
                 payload = json.encodeToString(LoginRequest(email.trim(), password)),
             )
+            // Si hubo un cierre de sesión mientras tanto, no resucitarla.
+            if (prefs.sessionGeneration != generation) {
+                throw DannXError.SessionExpired
+            }
             val resolved = auth.user?.email ?: email.trim()
             prefs.saveSession(
                 email = resolved,
@@ -286,49 +291,94 @@ class WallsApi(
         }
 
     override suspend fun refreshSession(): AdminSession? =
-        refreshMutex.withLock { refreshSessionOnce() }
+        refreshMutex.withLock {
+            (refreshSessionOnce() as? RefreshOutcome.Renewed)?.session
+        }
+
+    /**
+     * Revoca la sesión en el servidor al cerrarla. Best-effort: un fallo de
+     * red no debe impedir el cierre local, pero el token copiado deja de
+     * valer en cuanto el servidor lo revoca.
+     */
+    override suspend fun revokeSession(accessToken: String?) {
+        if (accessToken.isNullOrBlank() || !isConfigured) return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val request = Request.Builder()
+                    .url("$baseUrl/auth/v1/logout")
+                    .header("apikey", anonKey)
+                    .header("Authorization", "Bearer $accessToken")
+                    .post(ByteArray(0).toRequestBody(null))
+                    .build()
+                client.newCall(request).execute().use { it.close() }
+            }
+        }
+    }
+
+    private sealed interface RefreshOutcome {
+        data class Renewed(val session: AdminSession) : RefreshOutcome
+
+        /** El servidor rechazó el refresh token: la sesión murió. */
+        data object Rejected : RefreshOutcome
+
+        /** Fallo transitorio (red/servidor): la sesión guardada se conserva. */
+        data class Transient(val error: DannXError) : RefreshOutcome
+    }
 
     /**
      * Renueva el token solo si nadie lo renovó ya. Dos respuestas 401
      * simultáneas comparten una única rotación del refresh token.
      */
-    private suspend fun renewSession(failedToken: String): AdminSession? =
+    private suspend fun renewSession(failedToken: String): RefreshOutcome =
         refreshMutex.withLock {
             val current = prefs.accessToken
             if (current != null && current != failedToken) {
-                return@withLock AdminSession(
-                    email = prefs.adminEmail.orEmpty(),
-                    token = current,
-                    userId = prefs.userId.orEmpty(),
+                return@withLock RefreshOutcome.Renewed(
+                    AdminSession(
+                        email = prefs.adminEmail.orEmpty(),
+                        token = current,
+                        userId = prefs.userId.orEmpty(),
+                    ),
                 )
             }
             refreshSessionOnce()
         }
 
-    private suspend fun refreshSessionOnce(): AdminSession? {
-        if (!isConfigured) return null
-        val refresh = prefs.refreshToken ?: return null
+    private suspend fun refreshSessionOnce(): RefreshOutcome {
+        if (!isConfigured) return RefreshOutcome.Rejected
+        val generation = prefs.sessionGeneration
+        val refresh = prefs.refreshToken ?: return RefreshOutcome.Rejected
         return withContext(Dispatchers.IO) {
             try {
                 val auth = authenticate(
                     path = "token?grant_type=refresh_token",
                     payload = json.encodeToString(RefreshRequest(refresh)),
                 )
+                // Si hubo un cierre de sesión durante la llamada, o la
+                // cuenta cambió, no volver a guardar tokens: la sesión
+                // que el usuario cerró no debe resucitar.
+                if (prefs.sessionGeneration != generation || prefs.refreshToken != refresh) {
+                    return@withContext RefreshOutcome.Rejected
+                }
                 val email = auth.user?.email ?: prefs.adminEmail ?: ""
                 val id = auth.user?.id ?: prefs.userId.orEmpty()
                 prefs.saveSession(email, auth.accessToken, auth.refreshToken, id)
-                AdminSession(email, auth.accessToken, id)
+                RefreshOutcome.Renewed(AdminSession(email, auth.accessToken, id))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: DannXError) {
                 // Un rechazo del refresh token puede llegar como 400/401/403.
                 // Los errores de red o del servidor no borran la sesión.
-                if (error !is DannXError.Offline && error !is DannXError.Server) {
+                if (error is DannXError.Offline || error is DannXError.Server) {
+                    RefreshOutcome.Transient(error)
+                } else {
                     prefs.clearSession()
+                    RefreshOutcome.Rejected
                 }
-                null
-            } catch (_: Exception) {
-                null
+            } catch (error: Exception) {
+                RefreshOutcome.Transient(
+                    DannXError.Offline(error.message.orEmpty()),
+                )
             }
         }
     }
@@ -1521,11 +1571,17 @@ class WallsApi(
             return first.readBody(allowConflict)
         }
         val renewed = renewSession(currentToken)
-        if (renewed == null) {
-            prefs.clearSession()
-            throw DannXError.SessionExpired
+        val renewedSession = when (renewed) {
+            is RefreshOutcome.Renewed -> renewed.session
+            RefreshOutcome.Rejected -> {
+                prefs.clearSession()
+                throw DannXError.SessionExpired
+            }
+            // Fallo transitorio: la sesión guardada se conserva para el
+            // próximo intento en vez de descartarla como si hubiera vencido.
+            is RefreshOutcome.Transient -> throw renewed.error
         }
-        val second = client.runRequest(build(renewed.token))
+        val second = client.runRequest(build(renewedSession.token))
         if (second.code == 401) {
             prefs.clearSession()
             throw DannXError.SessionExpired

@@ -282,7 +282,8 @@ internal fun LoginCard(
     onSignIn: (String, String) -> Unit,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    // La contraseña no se guarda en saved state: sobreviviría al sign-out.
+    var password by remember { mutableStateOf("") }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -340,7 +341,11 @@ internal fun LoginCard(
             )
             Spacer(Modifier.height(18.dp))
             Button(
-                onClick = { onSignIn(email, password) },
+                onClick = {
+                    val submitted = password
+                    password = ""
+                    onSignIn(email, submitted)
+                },
                 modifier = Modifier.fillMaxWidth(),
                 shape = CircleShape,
                 enabled = !state.authBusy,

@@ -134,6 +134,8 @@ class MainViewModel(
     private var studioJob: Job? = null
     private var uploadJob: Job? = null
     private var favoritesJob: Job? = null
+    /** Inicio de sesión y restauración: se cancelan al cerrar sesión. */
+    private var authJob: Job? = null
     private val _state = MutableStateFlow(
         UiState(
             favorites = prefs.favorites(),
@@ -1189,7 +1191,7 @@ class MainViewModel(
             _state.update { it.copy(message = strings.get(R.string.msg_enter_credentials)) }
             return
         }
-        viewModelScope.launch {
+        authJob = viewModelScope.launch {
             _state.update { it.copy(authBusy = true) }
             try {
                 val session = api.signIn(email, password)
@@ -1233,6 +1235,7 @@ class MainViewModel(
     }
 
     fun signOut() {
+        authJob?.cancel()
         studioJob?.cancel()
         refreshJob?.cancel()
         loadMoreJob?.cancel()
@@ -1240,7 +1243,17 @@ class MainViewModel(
         detailJob?.cancel()
         collectionsController.cancelDetailLoad()
         uploadJob?.cancel()
+        favoritesJob?.cancel()
+        wallpaperActionsController.cancelAction()
+        decoyOpenedInThisProcess = false
+        // Revocar en el servidor antes de borrar el token local: un token
+        // copiado no debe seguir vivo tras cerrar sesión.
+        val accessToken = prefs.accessToken
         prefs.clearSession()
+        prefs.removeFavorites(prefs.favorites())
+        prefs.clearRecentSearches()
+        prefs.clearDownloads()
+        viewModelScope.launch { api.revokeSession(accessToken) }
         savedState[KEY_UPLOAD_URI] = null
         val fallback = mergedWithLocal(
             _state.value.collectionItems.filter { it.isLocal || it.isPublic },
@@ -1250,6 +1263,10 @@ class MainViewModel(
                 session = null,
                 sessionValidated = false,
                 adminWallpapers = emptyList(),
+                trashWallpapers = emptyList(),
+                favorites = emptySet(),
+                recentSearches = emptyList(),
+                downloadedIds = emptySet(),
                 collectionItems = fallback,
                 collections = if (fallback.isEmpty()) {
                     LoadState.Empty
@@ -2855,7 +2872,7 @@ class MainViewModel(
 
     private fun restoreSession() {
         if (!api.isConfigured) return
-        viewModelScope.launch {
+        authJob = viewModelScope.launch {
             val session = api.refreshSession()
             if (session == null) {
                 // Si el refresh token fue rechazado, la implementación borra
@@ -2866,10 +2883,12 @@ class MainViewModel(
                         val publicCollections = it.collectionItems.filter {
                             c -> c.isLocal || c.isPublic
                         }
+                        decoyOpenedInThisProcess = false
                         it.copy(
                             session = null,
                             sessionValidated = false,
                             adminWallpapers = emptyList(),
+                            trashWallpapers = emptyList(),
                             collectionItems = publicCollections,
                             collections = if (publicCollections.isEmpty()) {
                                 LoadState.Empty
@@ -3079,6 +3098,7 @@ class MainViewModel(
         message: String,
     ): UiState {
         val expired = error is DannXError.SessionExpired
+        if (expired) decoyOpenedInThisProcess = false
         val publicCollections = if (expired) {
             collectionItems.filter { it.isLocal || it.isPublic }
         } else {
