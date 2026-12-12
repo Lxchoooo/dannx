@@ -945,6 +945,8 @@ class MainViewModel(
     private fun UiState.wallpaperById(id: String): Wallpaper? =
         (wallpapers + adminWallpapers).firstOrNull { it.id == id }
             ?: (detailWallpaper as? LoadState.Content<Wallpaper>)?.data?.takeIf { it.id == id }
+
+    /**
      * Conserva los fondos viejos que no vinieron en la página nueva para que
      * el modo offline siga teniendo contenido, sin pasar el límite de la caché.
      */
@@ -2411,6 +2413,7 @@ class MainViewModel(
         }.map { it.id }
         reorderFeatured(ids)
     }
+
     fun addTag(tag: String, wallpaperIds: List<String>) {
         val clean = tag.trim().take(40)
         if (clean.isBlank() || wallpaperIds.isEmpty()) {

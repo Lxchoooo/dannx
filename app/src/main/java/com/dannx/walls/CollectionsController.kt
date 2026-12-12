@@ -14,6 +14,7 @@ import com.dannx.walls.data.LOCAL_COLLECTION_PREFIX
 import com.dannx.walls.data.LocalStore
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCollection
+import com.dannx.walls.data.isLocal
 import com.dannx.walls.data.WallpapersRepository
 import com.dannx.walls.R
 import com.dannx.walls.util.StringResolver
@@ -652,5 +653,3 @@ private fun UiState.collectionDetailDeleted(collectionId: String): UiState {
         detailCollection = null,
     )
 }
-
-/**
