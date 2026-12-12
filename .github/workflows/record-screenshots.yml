@@ -61,10 +61,17 @@ jobs:
           dir="$HOME/.m2/repository/$base"
           mkdir -p "$dir"
           cd "$dir"
-          if [ -s "$jar" ]; then
-            echo "android-all ya estaba en el repositorio local"
+          # SHA-512 fijado acá (no el del espejo): se verifica igual en
+          # cache hit que tras descargar. Al subir Robolectric/SDK, actualizarlo.
+          expected_sha512="7cdc0b1306e7865f1acd25a363073149654caee5b8e278c5ae37ff4724185724eff39f0b0111800b521e640bb28698d9d2e655134a801569a0f07470e7b5f455"
+          verify_jar() {
+            [ -s "$1" ] && [ "$(sha512sum "$1" | cut -d' ' -f1)" = "$expected_sha512" ]
+          }
+          if verify_jar "$jar"; then
+            echo "android-all ya estaba y verificado contra el SHA-512 fijado"
             exit 0
           fi
+          rm -f "$jar"
           # Un espejo que se queda a media transferencia no puede colgar el job
           # entero: `timeout` corta el intento y se pasa al siguiente espejo.
           # El límite de velocidad corta antes un enlace que dejó de avanzar.
@@ -76,9 +83,7 @@ jobs:
             if timeout 240 curl -fL --retry 3 --retry-delay 5 --retry-max-time 45 \
                  --connect-timeout 30 --speed-limit 10240 --speed-time 30 \
                  -o "$jar.part" "$repo/$base/$jar"; then
-              expected="$(curl -fsSL --retry 3 "$repo/$base/$jar.sha512" | tr -d '[:space:]')"
-              actual="$(sha512sum "$jar.part" | cut -d' ' -f1)"
-              if [ -n "$expected" ] && [ "$expected" = "$actual" ]; then
+              if verify_jar "$jar.part"; then
                 mv "$jar.part" "$jar"
                 echo "android-all descargado y verificado"
                 exit 0

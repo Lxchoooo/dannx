@@ -299,7 +299,7 @@ fun WallpaperDto.toWallpaper(baseUrl: String): Wallpaper = Wallpaper(
     title = title.ifBlank { "Sin título" },
     category = categories?.name?.takeIf { it.isNotBlank() }
         ?: category.ifBlank { "Abstracto" },
-    imageUrl = "$baseUrl/storage/v1/object/public/wallpapers/$storagePath",
+    imageUrl = publicObjectUrl(baseUrl, storagePath),
     author = author.ifBlank { "DannX" },
     width = width,
     height = height,
@@ -316,6 +316,24 @@ fun WallpaperDto.toWallpaper(baseUrl: String): Wallpaper = Wallpaper(
     archivedAt = archivedAt.orEmpty(),
     deletedAt = deletedAt.orEmpty(),
 )
+
+/**
+ * URL pública de un objeto del bucket. Un storage_path con segmentos vacíos,
+ * punto, backslash o delimitadores no debe escapar el prefijo público: en
+ * ese caso la imagen queda vacía en vez de apuntar a otro objeto.
+ */
+private fun publicObjectUrl(baseUrl: String, storagePath: String): String {
+    val valid = storagePath.isNotBlank() &&
+        storagePath.split('/').none { segment ->
+            segment.isEmpty() || segment == "." || segment == ".." ||
+                segment.any { it == '\\' || it == '?' || it == '#' || it == '%' }
+        }
+    if (!valid) return ""
+    val encoded = storagePath.split('/').joinToString("/") { segment ->
+        java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+    }
+    return "$baseUrl/storage/v1/object/public/wallpapers/$encoded"
+}
 
 fun List<AppSettingDto>.toAppSettings(): AppSettings {
     val values = associate { it.key to it.value }

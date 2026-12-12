@@ -23,7 +23,15 @@ object AppLinks {
 }
 
 fun openUrl(context: Context, url: String) {
+    // Solo enlaces https a github.com: html_url viene de la respuesta de la
+    // API de releases y no debe poder abrir otro esquema ni host.
+    val uri = url.toUri()
+    val target = if (uri.scheme == "https" && uri.host == "github.com") {
+        uri
+    } else {
+        AppLinks.Releases.toUri()
+    }
     runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        context.startActivity(Intent(Intent.ACTION_VIEW, target))
     }
 }

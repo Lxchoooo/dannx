@@ -1619,10 +1619,22 @@ class WallsApi(
     }
 
     private suspend fun deleteObject(fileName: String) {
+        // Un storage_path del servidor no debe escapar el prefijo wallpapers.
+        val segments = fileName.split('/')
+        if (segments.any { segment ->
+                segment.isEmpty() || segment == "." || segment == ".." ||
+                    segment.any { it == '\\' || it == '?' || it == '#' || it == '%' }
+            }
+        ) {
+            throw DannXError.Unexpected("Ruta de imagen inválida.")
+        }
+        val encoded = segments.joinToString("/") { segment ->
+            java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+        }
         executeAuthorized(
             build = { token ->
                 Request.Builder()
-                    .url("$baseUrl/storage/v1/object/wallpapers/$fileName")
+                    .url("$baseUrl/storage/v1/object/wallpapers/$encoded")
                     .header("apikey", anonKey)
                     .header("Authorization", "Bearer $token")
                     .delete()
