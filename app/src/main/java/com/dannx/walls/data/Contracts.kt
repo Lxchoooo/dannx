@@ -84,6 +84,12 @@ interface WallpapersRepository {
     suspend fun saveAppSettings(settings: AppSettings): AppSettings
     suspend fun signIn(email: String, password: String): AdminSession
     suspend fun refreshSession(): AdminSession?
+
+    /**
+     * Revoca la sesión en el servidor (best-effort): al cerrar sesión, un
+     * refresh token copiado no debe seguir siendo válido.
+     */
+    suspend fun revokeSession(accessToken: String?)
     suspend fun uploadWallpaper(
         uri: Uri,
         title: String,
@@ -192,11 +198,18 @@ interface LocalStore {
     fun session(): AdminSession?
     fun saveSession(email: String, access: String?, refresh: String?, id: String?)
     fun clearSession()
+
+    /**
+     * Época de la sesión local: sube en cada [clearSession]. Las respuestas
+     * de red capturadas antes del cierre no deben guardar tokens después.
+     */
+    val sessionGeneration: Int
     fun localCollections(): List<WallpaperCollection>
     fun saveLocalCollections(items: List<WallpaperCollection>)
     fun downloadedIds(): Set<String>
     fun downloadedUri(wallpaperId: String): String?
     fun rememberDownload(wallpaperId: String, uri: String)
+    fun clearDownloads()
     fun onboardingDone(): Boolean
     fun completeOnboarding()
 
