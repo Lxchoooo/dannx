@@ -129,6 +129,13 @@ class FakeRepository : WallpapersRepository {
 
     override suspend fun refreshSession(): AdminSession? = session
 
+    var revokedToken: String? = null
+        private set
+
+    override suspend fun revokeSession(accessToken: String?) {
+        revokedToken = accessToken
+    }
+
     override suspend fun uploadWallpaper(
         uri: Uri,
         title: String,
@@ -374,7 +381,13 @@ class FakeStore : LocalStore {
         storedSession = AdminSession(email, access.orEmpty(), id.orEmpty())
     }
 
+    private var generation = 0
+
+    override val sessionGeneration: Int
+        get() = generation
+
     override fun clearSession() {
+        generation += 1
         storedSession = null
     }
 
@@ -390,6 +403,10 @@ class FakeStore : LocalStore {
 
     override fun rememberDownload(wallpaperId: String, uri: String) {
         downloads[wallpaperId] = uri
+    }
+
+    override fun clearDownloads() {
+        downloads.clear()
     }
 
     override fun onboardingDone(): Boolean = onboardingDone
