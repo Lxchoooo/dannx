@@ -639,4 +639,7 @@
     <string name="shared_image_applied">Wallpaper applied.</string>
     <string name="shared_image_applied_many">%1$d of %2$d applied.</string>
     <string name="shared_image_error">Couldn\'t open or apply this image.</string>
+    <string name="widget_daily_label">Wallpaper of the day</string>
+    <string name="widget_daily_description">The wallpaper picked for today, right on your home screen.</string>
+    <string name="widget_daily_title">Wallpaper of the day</string>
 </resources>

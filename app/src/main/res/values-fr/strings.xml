@@ -637,4 +637,7 @@
     <string name="shared_image_applied">Fond d\'écran appliqué.</string>
     <string name="shared_image_applied_many">%1$d sur %2$d appliqués.</string>
     <string name="shared_image_error">Impossible d\'ouvrir ou d\'appliquer cette image.</string>
+    <string name="widget_daily_label">Fond du jour</string>
+    <string name="widget_daily_description">Le fond choisi pour aujourd\'hui, sur votre écran d\'accueil.</string>
+    <string name="widget_daily_title">Fond du jour</string>
 </resources>
