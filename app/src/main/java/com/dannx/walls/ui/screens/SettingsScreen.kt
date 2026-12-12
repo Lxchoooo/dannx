@@ -73,8 +73,6 @@ import com.dannx.walls.ui.components.SettingsCardHeader
 import com.dannx.walls.ui.components.SettingsIcon
 import com.dannx.walls.ui.components.SettingsRow
 import com.dannx.walls.ui.components.StaggeredAppear
-import com.dannx.walls.ui.components.UpdateDialog
-import com.dannx.walls.ui.update.UpdateState
 import com.dannx.walls.ui.update.UpdateViewModel
 import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.formatFileSize
@@ -109,7 +107,6 @@ fun SettingsScreen(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val launchPromptEnabled by updateViewModel.launchPromptEnabled
         .collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
@@ -480,19 +477,6 @@ fun SettingsScreen(
                 TextButton(onClick = { confirmSignOut = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
-            },
-        )
-    }
-
-    if (updateState !is UpdateState.Idle) {
-        UpdateDialog(
-            state = updateState,
-            onDismiss = updateViewModel::dismiss,
-            onDownload = updateViewModel::download,
-            onCancelDownload = updateViewModel::cancelDownload,
-            onInstall = { updateViewModel.install(context) },
-            onOpenRelease = { release ->
-                openUrl(context, release.htmlUrl.ifBlank { AppLinks.Releases })
             },
         )
     }

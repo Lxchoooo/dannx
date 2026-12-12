@@ -111,6 +111,7 @@ import com.dannx.walls.ui.components.EmptyState
 import com.dannx.walls.ui.components.ErrorState
 import com.dannx.walls.ui.components.FloatingDock
 import com.dannx.walls.ui.components.FloatingDockHeight
+import com.dannx.walls.ui.components.UpdateDialog
 import com.dannx.walls.ui.components.LocalBackdropGlass
 import com.dannx.walls.ui.components.LocalLastAccent
 import com.dannx.walls.ui.components.LocalSharedTransitionScope
@@ -132,7 +133,9 @@ import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.MotionDuration
 import com.dannx.walls.ui.update.UpdateState
 import com.dannx.walls.ui.update.UpdateViewModel
+import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.WallpaperFiles
+import com.dannx.walls.util.openUrl
 
 private data class TopLevelTab(
     val route: String,
@@ -1194,6 +1197,22 @@ private fun MainApp(
             }
             DebugFpsOverlay(Modifier.fillMaxSize())
         }
+    }
+
+    // El diálogo del actualizador vive acá, por encima de todas las rutas:
+    // desde el cartel del Inicio también hay que ver el progreso, la
+    // verificación y el botón de instalar sin tener que ir a Ajustes.
+    if (updateState !is UpdateState.Idle) {
+        UpdateDialog(
+            state = updateState,
+            onDismiss = updateViewModel::dismiss,
+            onDownload = updateViewModel::download,
+            onCancelDownload = updateViewModel::cancelDownload,
+            onInstall = { updateViewModel.install(context) },
+            onOpenRelease = { release ->
+                openUrl(context, release.htmlUrl.ifBlank { AppLinks.Releases })
+            },
+        )
     }
 }
 
