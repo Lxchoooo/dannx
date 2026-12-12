@@ -220,6 +220,9 @@ interface LocalStore {
      */
     fun dailyWallpaper(date: String): Wallpaper?
     fun rememberDailyWallpaper(date: String, wallpaper: Wallpaper)
+
+    /** Olvida la elección diaria guardada (al archivarla, borrarla o purgarla). */
+    fun clearDailyWallpaper()
 }
 
 /**
