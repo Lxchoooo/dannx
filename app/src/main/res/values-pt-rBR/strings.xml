@@ -637,4 +637,7 @@
     <string name="shared_image_applied">Papel de parede aplicado.</string>
     <string name="shared_image_applied_many">%1$d de %2$d aplicados.</string>
     <string name="shared_image_error">Não foi possível abrir ou aplicar esta imagem.</string>
+    <string name="widget_daily_label">Papel de parede do dia</string>
+    <string name="widget_daily_description">O papel de parede escolhido para hoje, na sua tela inicial.</string>
+    <string name="widget_daily_title">Papel de parede do dia</string>
 </resources>
