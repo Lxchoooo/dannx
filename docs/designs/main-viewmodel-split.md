@@ -1,7 +1,7 @@
 # MainViewModel Split
 
-*   **Status:** in progress — slices 1 (appearance), 2 (favorites) and
-    3 (wallpaper actions) merged
+*   **Status:** in progress — slices 1 (appearance), 2 (favorites),
+    3 (wallpaper actions) and 4 (collections) merged
 *   **Date:** 2026-11-16
 
 ---
@@ -54,7 +54,10 @@ visible surface.
     share, apply, live wallpaper and cancellation, with the action token.
     The error-message map and the by-id lookup stay in the ViewModel and are
     passed in as lambdas.
-4.  Collections → `CollectionsController`.
+4.  **Collections** → `CollectionsController` (merged): detail loading and
+    CRUD mutations, with the detail-state `UiState` extensions. Shared
+    helpers (feed cache writes, local save, quiet reload, error mapping)
+    stay in the ViewModel and are passed as lambdas.
 5.  Feed → `FeedController` (largest and most entangled; last of the data
     slices).
 6.  Studio → `StudioController` (largest cluster).
@@ -70,6 +73,9 @@ Each slice lands as its own PR with CI green before the next starts.
     `favoriteExtras` cleanup and the single removal message in the controller.
 *   `WallpaperActionsController` extracted (~290 lines): download/share/apply
     flows with their progress state and cancellation token.
+*   `CollectionsController` extracted (~590 lines): collection detail
+    resolution (memory → cache → network) and all mutations, local and
+    remote.
 
 ## When to stop
 
