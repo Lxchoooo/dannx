@@ -70,7 +70,9 @@ jobs:
           # El límite de velocidad corta antes un enlace que dejó de avanzar.
           # `--retry-max-time` importa: un 429 trae un Retry-After de horas y,
           # sin tope, cada espejo quemaba los 240 s esperando antes de rendirse.
-          for repo in https://repo1.maven.org/maven2 https://repo.maven.apache.org/maven2; do
+          # El espejo de Google Cloud es el primero: replica Maven Central y
+          # no comparte el límite por IP compartida de los runners.
+          for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2 https://repo.maven.apache.org/maven2; do
             if timeout 240 curl -fL --retry 3 --retry-delay 5 --retry-max-time 45 \
                  --connect-timeout 30 --speed-limit 10240 --speed-time 30 \
                  -o "$jar.part" "$repo/$base/$jar"; then
