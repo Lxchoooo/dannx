@@ -551,7 +551,7 @@ class WallsApi(
             .header("Accept", "application/json")
             .build()
         return client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
+            val body = response.body?.readCappedString().orEmpty()
             if (!response.isSuccessful) return@use null
             val items = runCatching { decodeList<WallpaperDto>(body) }.getOrNull() ?: return@use null
             items.firstOrNull()?.toWallpaper(baseUrl)?.takeIf { it.storagePath.isNotBlank() }
@@ -1505,7 +1505,7 @@ class WallsApi(
             .header("Accept", "application/json")
             .build()
         return client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
+            val body = response.body?.readCappedString().orEmpty()
             if (!response.isSuccessful) {
                 throw errorFor(response.code, body)
             }
@@ -1545,7 +1545,7 @@ class WallsApi(
             .post(payload.toRequestBody(JSON_MEDIA))
             .build()
         return client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
+            val body = response.body?.readCappedString().orEmpty()
             if (!response.isSuccessful) {
                 throw errorFor(response.code, body)
             }

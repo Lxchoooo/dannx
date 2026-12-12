@@ -2,6 +2,7 @@ package com.dannx.walls.data.update
 
 import android.content.Context
 import com.dannx.walls.data.WallsApi
+import com.dannx.walls.data.readCappedString
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
@@ -102,6 +103,9 @@ class GitHubUpdateRepository(
                 val body = response.body
                     ?: throw UpdateError.Download("Respuesta vacía")
                 val total = body.contentLength()
+                if (total > MAX_APK_BYTES) {
+                    throw UpdateError.Download("La actualización supera el tamaño máximo permitido.")
+                }
                 val digest = MessageDigest.getInstance("SHA-256")
                 var downloaded = 0L
                 body.byteStream().use { input ->
@@ -114,6 +118,11 @@ class GitHubUpdateRepository(
                             output.write(buffer, 0, read)
                             digest.update(buffer, 0, read)
                             downloaded += read
+                            if (downloaded > MAX_APK_BYTES) {
+                                throw UpdateError.Download(
+                                    "La actualización supera el tamaño máximo permitido.",
+                                )
+                            }
                             onProgress(downloaded, total)
                         }
                     }
@@ -170,7 +179,7 @@ class GitHubUpdateRepository(
             .get()
             .build()
         return client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
+            val body = response.body?.readCappedString().orEmpty()
             if (!response.isSuccessful) {
                 if (response.code == 404) throw notFound
                 throw UpdateError.Network("HTTP ${response.code}")
@@ -203,5 +212,8 @@ class GitHubUpdateRepository(
         const val UPDATES_FOLDER = "updates"
         const val USER_AGENT = "DannX-Android"
         val HASH_PATTERN = Regex("^[a-fA-F0-9]{64}$")
+
+        /** Tope de la descarga de actualización (el APK real pesa ~5 MB). */
+        const val MAX_APK_BYTES = 128L * 1024 * 1024
     }
 }

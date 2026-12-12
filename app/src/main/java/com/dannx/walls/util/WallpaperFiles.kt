@@ -120,6 +120,9 @@ class WallpaperFiles(
     private val applier: WallpaperApplier = AndroidWallpaperApplier(context),
 ) : WallpaperActions {
     private val defaultBufferSize = 64 * 1024
+
+    /** Tope por imagen descargada o copiada (el bucket limita objetos a 25 MiB). */
+    private val maxImageBytes = 32L * 1024 * 1024
     private val maxSharedFiles = 8
     private val sharedMaxAgeMs = 6 * 60 * 60 * 1000L
     private val prefixSize = 16
@@ -164,8 +167,11 @@ class WallpaperFiles(
                             currentCoroutineContext().ensureActive()
                             val read = input.read(buffer)
                             if (read < 0) break
-                            output.write(buffer, 0, read)
                             downloaded += read
+                            if (downloaded > maxImageBytes) {
+                                throw IOException("La imagen supera el tamaño máximo permitido.")
+                            }
+                            output.write(buffer, 0, read)
                             onProgress(downloaded, total)
                         }
                         output.flush()
@@ -238,8 +244,11 @@ class WallpaperFiles(
                             currentCoroutineContext().ensureActive()
                             val chunk = input.read(buffer)
                             if (chunk < 0) break
-                            output.write(buffer, 0, chunk)
                             downloaded += chunk
+                            if (downloaded > maxImageBytes) {
+                                throw IOException("La imagen supera el tamaño máximo permitido.")
+                            }
+                            output.write(buffer, 0, chunk)
                             onProgress(downloaded, total)
                         }
                         currentCoroutineContext().ensureActive()
@@ -364,7 +373,20 @@ class WallpaperFiles(
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw IOException("No se pudo abrir la imagen compartida.")
                 input.use { source ->
-                    temp.outputStream().use { output -> source.copyTo(output) }
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(defaultBufferSize)
+                        var copied = 0L
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = source.read(buffer)
+                            if (read < 0) break
+                            copied += read
+                            if (copied > maxImageBytes) {
+                                throw IOException("La imagen supera el tamaño máximo permitido.")
+                            }
+                            output.write(buffer, 0, read)
+                        }
+                    }
                 }
                 val bitmap = decodeCroppedBitmap(temp, layout.width, layout.height)
                 try {
