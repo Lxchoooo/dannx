@@ -16,8 +16,8 @@ By participating, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Requirements
 
 - JDK 17.
-- Android SDK 37. The app targets SDK 36 and supports Android 10 (API 29) and
-  newer.
+- Android SDK 37.1 (API 37 with `compileSdkMinor = 1`, required by Compose
+  1.13). The app targets SDK 36 and supports Android 10 (API 29) and newer.
 - Use the committed Gradle wrapper (`./gradlew`), not a local Gradle install.
 
 The app works with its built-in demo feed. To point it at a Supabase project,
