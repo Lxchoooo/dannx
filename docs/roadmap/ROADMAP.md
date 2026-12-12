@@ -67,7 +67,7 @@ maintain them.
 
 ## Next
 
-- [ ] **Baseline profile and Macrobenchmark** to improve startup and scrolling
+- [x] **Baseline profile and Macrobenchmark** to improve startup and scrolling
       on low-end devices.
   - [x] `:benchmark` module with startup and feed-scroll benchmarks, and a
         manual CI job that runs them on an emulator.
@@ -81,7 +81,8 @@ maintain them.
 
 ## Product
 
-- [ ] **Web admin panel** for managing wallpapers without using the app.
+- [x] **Web admin panel** for managing wallpapers without using the app
+      (shipped as the private `dannx-admin` companion repository).
 - [ ] **Signed release distributed outside GitHub**, with checksum and
       attestation verification.
 - [ ] **Widgets and automatic rotation**: wallpaper of the day or change every
