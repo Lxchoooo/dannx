@@ -96,8 +96,9 @@ están probados y cuando hay tiempo para mantenerlos.
       favoritos.
 - [ ] Tests instrumentados para descargar y para el editor.
 - [x] Screenshot tests con Roborazzi: bienvenida, Sobre, señuelo y estados en
-      los 4 idiomas y claro/oscuro; `verifyRoborazziDebug` corre en la CI y los
-      dorados se regeneran con el workflow `Record screenshots`.
+      los 4 idiomas y claro/oscuro. Están excluidos de los tests unitarios
+      normales (son los más lentos) y solo corren con `-Pscreenshots`; los
+      dorados se regeneran a demanda con el workflow `Record screenshots`.
 - [x] `actionlint` para los workflows y `shellcheck` para los scripts.
 - [x] `zizmor` para GitHub Actions.
 - [x] Notas de release generadas desde un archivo versionado en inglés.

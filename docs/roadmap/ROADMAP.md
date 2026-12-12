@@ -95,8 +95,10 @@ maintain them.
       selection.
 - [ ] Instrumented tests for downloading and for the editor.
 - [x] Screenshot tests with Roborazzi: onboarding, About, decoy and states in
-      the 4 languages and light/dark; `verifyRoborazziDebug` runs in CI and the
-      goldens are regenerated with the `Record screenshots` workflow.
+      the 4 languages and light/dark. They are excluded from the regular unit
+      tests (they are the slowest) and only run with `-Pscreenshots`; the
+      goldens are regenerated on demand with the `Record screenshots`
+      workflow.
 - [x] `actionlint` checks for workflows and `shellcheck` for scripts.
 - [x] `zizmor` checks for GitHub Actions.
 - [x] Release notes generated from a versioned English file.
