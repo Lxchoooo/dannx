@@ -13,11 +13,13 @@
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
 
-    <View
+    <!-- ImageView pelado como fondo: RemoteViews no admite View genérico. -->
+    <ImageView
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:layout_gravity="bottom"
-        android:background="@drawable/widget_scrim" />
+        android:background="@drawable/widget_scrim"
+        android:contentDescription="@null" />
 
     <TextView
         android:id="@+id/widget_title"
