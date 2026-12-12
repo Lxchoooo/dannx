@@ -5,9 +5,12 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.util.Log
 import android.widget.RemoteViews
 import androidx.core.graphics.drawable.toBitmap
 import coil.Coil
+import coil.request.ErrorResult
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.dannx.walls.MainActivity
@@ -29,7 +32,10 @@ import java.time.LocalDate
  * la app y el widget coinciden sin pisarse la caché.
  *
  * La imagen se baja con el `ImageLoader` de la app (misma caché de disco) y
- * se entrega como bitmap de software, que es lo que RemoteViews exige.
+ * se entrega como bitmap de software, que es lo que RemoteViews exige. El
+ * bitmap se achica a un presupuesto de bytes seguro para Binder (~1 MB):
+ * un bitmap grande hace que `updateAppWidget` descarte la vista entera y el
+ * widget quede en su fondo neutro.
  */
 class DailyWallpaperWidget : AppWidgetProvider() {
 
@@ -66,9 +72,11 @@ class DailyWallpaperWidget : AppWidgetProvider() {
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 // Sin red ni fondo disponible el widget queda con su fondo
                 // neutro; la próxima actualización del sistema lo reintenta.
+                // Se registra para poder diagnosticar desde logcat.
+                Log.w(TAG, "No se pudo actualizar el widget", error)
             } finally {
                 pending.finish()
             }
@@ -86,21 +94,47 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         return picked
     }
 
-    private suspend fun loadDailyBitmap(context: Context) =
-        loadDaily(context)?.let { wallpaper ->
-            val url = wallpaper.thumbUrl.ifBlank { wallpaper.imageUrl }
-            if (url.isBlank()) {
+    private suspend fun loadDailyBitmap(context: Context): Bitmap? {
+        val wallpaper = loadDaily(context) ?: run {
+            Log.w(TAG, "Sin fondo diario disponible (¿sin red en el primer uso?)")
+            return null
+        }
+        val url = wallpaper.thumbUrl.ifBlank { wallpaper.imageUrl }
+        if (url.isBlank()) return null
+        val result = Coil.imageLoader(context).execute(
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(480)
+                .allowHardware(false)
+                .build(),
+        )
+        return when (result) {
+            is SuccessResult -> result.drawable.toBitmap().fitWidgetBudget()
+            is ErrorResult -> {
+                Log.w(TAG, "Coil no pudo bajar el fondo del widget", result.throwable)
                 null
-            } else {
-                val result = Coil.imageLoader(context).execute(
-                    ImageRequest.Builder(context)
-                        .data(url)
-                        .size(800)
-                        .allowHardware(false)
-                        .build(),
-                )
-                // Bitmap de software: RemoteViews no acepta hardware.
-                (result as? SuccessResult)?.drawable?.toBitmap()
             }
         }
+    }
+
+    /**
+     * Achica el bitmap para que entre en un parcel de Binder: el límite de
+     * transacción es ~1 MB y un ARGB de 800 px lo supera varias veces.
+     */
+    private fun Bitmap.fitWidgetBudget(maxBytes: Int = 850_000): Bitmap {
+        val pixels = width.toLong() * height
+        val bytes = pixels * 4
+        if (bytes <= maxBytes) return this
+        val scale = kotlin.math.sqrt(maxBytes.toDouble() / bytes).toFloat()
+        return Bitmap.createScaledBitmap(
+            this,
+            (width * scale).toInt().coerceAtLeast(1),
+            (height * scale).toInt().coerceAtLeast(1),
+            true,
+        )
+    }
+
+    private companion object {
+        const val TAG = "DailyWidget"
+    }
 }
