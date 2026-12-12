@@ -131,8 +131,6 @@ class MainViewModel(
     private var detailJob: Job? = null
     private var detailToken = 0
     private var relatedJob: Job? = null
-    private var collectionDetailJob: Job? = null
-    private var collectionDetailToken = 0
     private var studioJob: Job? = null
     private var uploadJob: Job? = null
     private var favoritesJob: Job? = null
@@ -189,6 +187,20 @@ class MainViewModel(
         actions = actions,
         strings = strings,
         wallpaperById = { id -> _state.value.wallpaperById(id) },
+        userMessage = { error -> error.userMessage() },
+    )
+    private val collectionsController = CollectionsController(
+        scope = viewModelScope,
+        state = _state,
+        prefs = prefs,
+        api = api,
+        cache = cache,
+        strings = strings,
+        cacheFeedItems = { items -> cacheFeed(items) },
+        saveLocalCollections = { items -> saveLocalCollections(items) },
+        isLocalCollection = { id -> isLocalCollection(id) },
+        reloadCollectionsQuietly = { reloadCollectionsQuietly() },
+        afterError = { state, error -> state.afterError(error) },
         userMessage = { error -> error.userMessage() },
     )
 
@@ -930,259 +942,9 @@ class MainViewModel(
         }
         return collected
     }
-
-    /**
-     * Resuelve una colección y todos sus fondos. Si la colección o alguna de
-     * sus imágenes no está en memoria, la busca en caché y luego en el
-     * servidor, sin cerrar la pantalla si algo falla.
-     */
-    fun loadCollectionDetail(id: String, force: Boolean = false) {
-        val collectionId = id.trim()
-        if (collectionId.isBlank()) {
-            _state.update {
-                it.copy(
-                    detailCollectionId = id,
-                    detailCollection = LoadState.Error(
-                        strings.get(R.string.detail_collection_missing),
-                        ErrorKind.UNEXPECTED,
-                    ),
-                )
-            }
-            return
-        }
-        val current = _state.value
-        if (!force && current.detailCollectionId == collectionId &&
-            current.detailCollection is LoadState.Content
-        ) {
-            return
-        }
-        current.collectionItems.firstOrNull { it.id == collectionId }?.let { collection ->
-            if (!force && current.collectionDetailIsComplete(collection)) {
-                collectionDetailToken += 1
-                collectionDetailJob?.cancel()
-                _state.update {
-                    it.copy(
-                        detailCollectionId = collectionId,
-                        detailCollection = LoadState.Content(
-                            CollectionDetailData(collection, it.wallpapersFor(collection)),
-                        ),
-                        detailCollectionRefreshing = false,
-                    )
-                }
-                return
-            }
-        }
-        if (!force && current.detailCollectionId == collectionId &&
-            current.detailCollection is LoadState.Loading &&
-            collectionDetailJob?.isActive == true
-        ) {
-            return
-        }
-
-        val token = ++collectionDetailToken
-        collectionDetailJob?.cancel()
-        collectionDetailJob = viewModelScope.launch {
-            _state.update {
-                if (collectionDetailToken != token) {
-                    it
-                } else {
-                    val onScreen = it.detailCollectionId == collectionId &&
-                        it.detailCollection is LoadState.Content
-                    // Si ya hay contenido a la vista, la recarga no lo
-                    // reemplaza por la pantalla de carga: solo enciende el
-                    // indicador del gesto de actualizar.
-                    if (force && onScreen) {
-                        it.copy(detailCollectionRefreshing = true)
-                    } else {
-                        it.copy(
-                            detailCollectionId = collectionId,
-                            detailCollection = LoadState.Loading,
-                            detailCollectionRefreshing = false,
-                        )
-                    }
-                }
-            }
-            try {
-                val hasSession = _state.value.sessionValidated && _state.value.session != null
-                val collection = _state.value.collectionItems
-                    .firstOrNull { it.id == collectionId }
-                    ?: prefs.localCollections().firstOrNull { it.id == collectionId }
-                    ?: cache.readCollections().firstOrNull {
-                        it.id == collectionId && (it.isLocal || it.isPublic || hasSession)
-                    }
-                    ?: api.loadCollection(collectionId)
-                    ?: throw CollectionNotFound()
-                if (collectionDetailToken != token) return@launch
-                if (_state.value.collectionItems.none { it.id == collection.id }) {
-                    _state.update {
-                        it.copy(collectionItems = listOf(collection) + it.collectionItems)
-                    }
-                }
-                val known = _state.value.wallpapersFor(collection).associateBy { it.id }
-                val cached = if (collection.wallpaperIds.any { it !in known }) {
-                    val fromCache = cache.readWallpapers()
-                    if (collectionDetailToken != token) return@launch
-                    fromCache.associateBy { it.id }
-                } else {
-                    emptyMap()
-                }
-                val missing = collection.wallpaperIds.filter { it !in known && it !in cached }
-                val fetched = if (missing.isNotEmpty()) {
-                    val loaded = api.loadWallpapersByIds(missing)
-                    if (collectionDetailToken != token) return@launch
-                    loaded.also { items -> if (items.isNotEmpty()) cacheFeed(items) }
-                } else {
-                    emptyList()
-                }
-                if (collectionDetailToken != token) return@launch
-                val byId = known + cached + fetched.associateBy { it.id }
-                val items = collection.wallpaperIds.mapNotNull { byId[it] }
-                _state.update {
-                    it.copy(
-                        detailCollectionId = collectionId,
-                        detailCollection = LoadState.Content(
-                            CollectionDetailData(collection, items),
-                        ),
-                    )
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: CollectionNotFound) {
-                if (collectionDetailToken == token) {
-                    _state.update {
-                        it.copy(
-                            detailCollectionId = collectionId,
-                            detailCollection = LoadState.Error(
-                                strings.get(R.string.detail_collection_missing),
-                                ErrorKind.UNEXPECTED,
-                            ),
-                        )
-                    }
-                }
-            } catch (error: Exception) {
-                if (collectionDetailToken == token) {
-                    _state.update {
-                        val onScreen = it.detailCollectionId == collectionId &&
-                            it.detailCollection is LoadState.Content
-                        if (onScreen) {
-                            // La recarga falló pero lo que ya estaba sigue
-                            // en pantalla: se avisa sin cerrar la vista.
-                            it.copy(message = error.userMessage())
-                        } else {
-                            it.copy(
-                                detailCollectionId = collectionId,
-                                detailCollection = LoadState.Error(error.userMessage(), error.kind()),
-                            )
-                        }
-                    }
-                }
-            } finally {
-                // Si otro token tomó el relevo, él pone sus propios flags.
-                if (collectionDetailToken == token) {
-                    _state.update { it.copy(detailCollectionRefreshing = false) }
-                }
-            }
-        }
-    }
-
-    fun clearCollectionDetail() {
-        collectionDetailToken += 1
-        collectionDetailJob?.cancel()
-        _state.update {
-            it.copy(
-                detailCollectionId = null,
-                detailCollection = null,
-                detailCollectionRefreshing = false,
-            )
-        }
-    }
-
-    private class CollectionNotFound : Exception()
-
     private fun UiState.wallpaperById(id: String): Wallpaper? =
         (wallpapers + adminWallpapers).firstOrNull { it.id == id }
             ?: (detailWallpaper as? LoadState.Content<Wallpaper>)?.data?.takeIf { it.id == id }
-
-    private fun UiState.wallpapersFor(collection: WallpaperCollection): List<Wallpaper> {
-        val byId = (wallpapers + adminWallpapers).associateBy { it.id }
-        return collection.wallpaperIds.mapNotNull { byId[it] }
-    }
-
-    private fun UiState.collectionDetailIsComplete(collection: WallpaperCollection): Boolean {
-        val known = (wallpapers + adminWallpapers).map { it.id }.toSet()
-        return collection.wallpaperIds.all { it in known }
-    }
-
-    private fun UiState.collectionDetailUpdated(
-        collectionId: String,
-        name: String,
-        description: String,
-        isPublic: Boolean,
-    ): UiState {
-        val detail = detailCollection as? LoadState.Content<CollectionDetailData> ?: return this
-        if (detail.data.collection.id != collectionId) return this
-        return copy(
-            detailCollection = LoadState.Content(
-                detail.data.copy(
-                    collection = detail.data.collection.copy(
-                        name = name,
-                        description = description,
-                        isPublic = isPublic,
-                    ),
-                ),
-            ),
-        )
-    }
-
-    private fun UiState.collectionDetailWithout(
-        collectionId: String,
-        wallpaperId: String,
-    ): UiState {
-        val detail = detailCollection as? LoadState.Content<CollectionDetailData> ?: return this
-        if (detail.data.collection.id != collectionId) return this
-        val collection = detail.data.collection.copy(
-            wallpaperIds = detail.data.collection.wallpaperIds.filterNot {
-                it == wallpaperId
-            },
-        )
-        return copy(
-            detailCollection = LoadState.Content(
-                detail.data.copy(
-                    collection = collection,
-                    wallpapers = detail.data.wallpapers.filterNot { it.id == wallpaperId },
-                ),
-            ),
-        )
-    }
-
-    private fun UiState.collectionDetailWithWallpapers(
-        collectionId: String,
-        wallpaperIds: List<String>,
-    ): UiState {
-        val detail = detailCollection as? LoadState.Content<CollectionDetailData> ?: return this
-        if (detail.data.collection.id != collectionId) return this
-        val selected = wallpaperIds.distinct()
-        val byId = detail.data.wallpapers.associateBy { it.id }
-        return copy(
-            detailCollection = LoadState.Content(
-                detail.data.copy(
-                    collection = detail.data.collection.copy(wallpaperIds = selected),
-                    wallpapers = selected.mapNotNull { byId[it] },
-                ),
-            ),
-        )
-    }
-
-    private fun UiState.collectionDetailDeleted(collectionId: String): UiState {
-        val detail = detailCollection as? LoadState.Content<CollectionDetailData> ?: return this
-        if (detail.data.collection.id != collectionId) return this
-        return copy(
-            detailCollectionId = null,
-            detailCollection = null,
-        )
-    }
-
-    /**
      * Conserva los fondos viejos que no vinieron en la página nueva para que
      * el modo offline siga teniendo contenido, sin pasar el límite de la caché.
      */
@@ -1474,7 +1236,7 @@ class MainViewModel(
         loadMoreJob?.cancel()
         filterJob?.cancel()
         detailJob?.cancel()
-        collectionDetailJob?.cancel()
+        collectionsController.cancelDetailLoad()
         uploadJob?.cancel()
         prefs.clearSession()
         savedState[KEY_UPLOAD_URI] = null
@@ -2649,120 +2411,6 @@ class MainViewModel(
         }.map { it.id }
         reorderFeatured(ids)
     }
-
-    fun updateCollection(
-        collectionId: String,
-        name: String,
-        description: String,
-        isPublic: Boolean,
-    ) {
-        val clean = name.trim().take(CollectionNameLimit)
-        if (clean.isBlank()) {
-            _state.update { it.copy(message = strings.get(R.string.msg_collection_name_required)) }
-            return
-        }
-        val cleanDescription = description.trim().take(CollectionDescriptionLimit)
-        val localOnly =
-            _state.value.collectionItems.firstOrNull { it.id == collectionId }?.isLocal == true
-        val visible = if (localOnly) false else isPublic
-        if (_state.value.isDemo || localOnly) {
-            _state.update {
-                val updated = it.collectionItems.map { c ->
-                    if (c.id == collectionId) {
-                        c.copy(
-                            name = clean,
-                            description = cleanDescription,
-                            isPublic = if (c.isLocal) false else visible,
-                        )
-                    } else {
-                        c
-                    }
-                }
-                saveLocalCollections(updated)
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_collection_updated),
-                ).collectionDetailUpdated(
-                    collectionId = collectionId,
-                    name = clean,
-                    description = cleanDescription,
-                    isPublic = if (localOnly) false else visible,
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(collectionBusy = true) }
-            try {
-                val updated = api.updateCollection(
-                    id = collectionId,
-                    name = clean,
-                    description = cleanDescription,
-                    isPublic = visible,
-                )
-                _state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = it.collectionItems.map { c ->
-                            if (c.id == collectionId) {
-                                c.copy(
-                                    name = updated.name,
-                                    description = updated.description,
-                                    isPublic = updated.isPublic,
-                                )
-                            } else {
-                                c
-                            }
-                        },
-                        message = strings.get(R.string.msg_collection_updated),
-                    ).collectionDetailUpdated(
-                        collectionId = collectionId,
-                        name = updated.name,
-                        description = updated.description,
-                        isPublic = updated.isPublic,
-                    )
-                }
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-                reloadCollectionsQuietly()
-            }
-        }
-    }
-
-    fun reorderCollection(collectionId: String, wallpaperIds: List<String>) {
-        if (_state.value.isDemo || isLocalCollection(collectionId)) {
-            _state.update {
-                val updated = it.collectionItems.map { c ->
-                    if (c.id == collectionId) c.copy(wallpaperIds = wallpaperIds) else c
-                }
-                saveLocalCollections(updated)
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_order_updated),
-                ).collectionDetailWithWallpapers(collectionId, wallpaperIds)
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(collectionBusy = true) }
-            try {
-                api.reorderCollection(collectionId, wallpaperIds)
-                _state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = it.collectionItems.map { c ->
-                            if (c.id == collectionId) c.copy(wallpaperIds = wallpaperIds) else c
-                        },
-                        message = strings.get(R.string.msg_order_updated),
-                    ).collectionDetailWithWallpapers(collectionId, wallpaperIds)
-                }
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-                reloadCollectionsQuietly()
-            }
-        }
-    }
-
     fun addTag(tag: String, wallpaperIds: List<String>) {
         val clean = tag.trim().take(40)
         if (clean.isBlank() || wallpaperIds.isEmpty()) {
@@ -3044,249 +2692,6 @@ class MainViewModel(
             savedState[KEY_TAG_CATALOG] = ArrayList(catalog)
         }
     }
-
-    fun createCollection(
-        name: String,
-        description: String,
-        isPublic: Boolean,
-        onDevice: Boolean = false,
-    ) {
-        val cleanName = name.trim().take(CollectionNameLimit)
-        if (cleanName.isBlank()) {
-            _state.update { it.copy(message = strings.get(R.string.msg_collection_name_required)) }
-            return
-        }
-        val cleanDescription = description.trim().take(CollectionDescriptionLimit)
-        val session = _state.value.session
-        // Sin sesión no hay cuenta: la colección vive solo en el teléfono.
-        if (_state.value.isDemo || session == null || onDevice) {
-            val created = WallpaperCollection(
-                id = "$LOCAL_COLLECTION_PREFIX${UUID.randomUUID()}",
-                name = cleanName,
-                description = cleanDescription,
-                ownerId = LOCAL_COLLECTION_OWNER,
-                ownerName = strings.get(R.string.owner_you),
-                isPublic = false,
-            )
-            val updated = listOf(created) + _state.value.collectionItems
-            saveLocalCollections(updated)
-            _state.update {
-                it.copy(
-                    collectionItems = updated,
-                    collections = LoadState.Content(updated),
-                    message = strings.get(R.string.msg_collection_created, cleanName),
-                    collectionCreatedTick = it.collectionCreatedTick + 1,
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(collectionBusy = true) }
-            try {
-                val created = api.createCollection(cleanName, cleanDescription, isPublic)
-                _state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = listOf(created) + it.collectionItems,
-                        message = strings.get(R.string.msg_collection_created, cleanName),
-                        collectionCreatedTick = it.collectionCreatedTick + 1,
-                    )
-                }
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-            }
-        }
-    }
-
-    fun addToCollection(collectionId: String, wallpaper: Wallpaper) {
-        val target = _state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
-        if (wallpaper.id in target.wallpaperIds) {
-            _state.update { it.copy(message = strings.get(R.string.msg_already_in_collection, target.name)) }
-            return
-        }
-        if (_state.value.isDemo || target.isLocal) {
-            val updated = _state.value.collectionItems.map { collection ->
-                if (collection.id == collectionId) {
-                    collection.copy(wallpaperIds = collection.wallpaperIds + wallpaper.id)
-                } else {
-                    collection
-                }
-            }
-            saveLocalCollections(updated)
-            _state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_saved_in_collection, target.name),
-                )
-            }
-            return
-        }
-        if (_state.value.session == null) {
-            _state.update { it.copy(message = strings.get(R.string.msg_login_to_save)) }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(collectionBusy = true) }
-            try {
-                api.addToCollection(collectionId, wallpaper.id)
-                val updated = _state.value.collectionItems.map { collection ->
-                    if (collection.id == collectionId) {
-                        collection.copy(wallpaperIds = collection.wallpaperIds + wallpaper.id)
-                    } else {
-                        collection
-                    }
-                }
-                _state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = updated,
-                        message = strings.get(R.string.msg_saved_in_collection, target.name),
-                    )
-                }
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-                reloadCollectionsQuietly()
-            }
-        }
-    }
-
-    fun removeFromCollection(collectionId: String, wallpaperId: String) {
-        if (_state.value.isDemo || isLocalCollection(collectionId)) {
-            val updated = _state.value.collectionItems.map { collection ->
-                if (collection.id == collectionId) {
-                    collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
-                } else {
-                    collection
-                }
-            }
-            saveLocalCollections(updated)
-            _state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_removed_from_collection),
-                ).collectionDetailWithout(collectionId, wallpaperId)
-            }
-            return
-        }
-        if (_state.value.session == null) {
-            _state.update { it.copy(message = strings.get(R.string.msg_login_to_edit_collections)) }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(collectionBusy = true) }
-            try {
-                api.removeFromCollection(collectionId, wallpaperId)
-                val updated = _state.value.collectionItems.map { collection ->
-                    if (collection.id == collectionId) {
-                        collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
-                    } else {
-                        collection
-                    }
-                }
-                _state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = updated,
-                        message = strings.get(R.string.msg_removed_from_collection),
-                    ).collectionDetailWithout(collectionId, wallpaperId)
-                }
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-                reloadCollectionsQuietly()
-            }
-        }
-    }
-
-    /**
-     * Reemplaza la selección completa de fondos de una colección en dos
-     * operaciones, en vez de una llamada por cada alta y baja.
-     */
-    fun setCollectionWallpapers(collectionId: String, wallpaperIds: List<String>) {
-        val target = _state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
-        val selected = wallpaperIds.distinct()
-        if (_state.value.isDemo || target.isLocal) {
-            val updated = _state.value.collectionItems.map { collection ->
-                if (collection.id == collectionId) {
-                    collection.copy(wallpaperIds = selected)
-                } else {
-                    collection
-                }
-            }
-            saveLocalCollections(updated)
-            _state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_collection_renamed, target.name),
-                ).collectionDetailWithWallpapers(collectionId, selected)
-            }
-            return
-        }
-        if (_state.value.session == null) {
-            _state.update { it.copy(message = strings.get(R.string.msg_login_to_edit_collections)) }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(collectionBusy = true) }
-            try {
-                api.setCollectionWallpapers(collectionId, selected)
-                _state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = it.collectionItems.map { collection ->
-                            if (collection.id == collectionId) {
-                                collection.copy(wallpaperIds = selected)
-                            } else {
-                                collection
-                            }
-                        },
-                        message = strings.get(R.string.msg_collection_renamed, target.name),
-                    ).collectionDetailWithWallpapers(collectionId, selected)
-                }
-            } catch (error: CancellationException) {
-                _state.update { it.copy(collectionBusy = false) }
-                throw error
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-                reloadCollectionsQuietly()
-            }
-        }
-    }
-
-    fun deleteCollection(collectionId: String) {
-        val target = _state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
-        if (_state.value.isDemo || target.isLocal) {
-            val updated = _state.value.collectionItems.filterNot { it.id == collectionId }
-            saveLocalCollections(updated)
-            _state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_collection_deleted, target.name),
-                ).collectionDetailDeleted(collectionId)
-            }
-            return
-        }
-        if (_state.value.session == null) {
-            _state.update { it.copy(message = strings.get(R.string.msg_login_to_delete_collections)) }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(collectionBusy = true) }
-            try {
-                api.deleteCollection(collectionId)
-                _state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = it.collectionItems.filterNot { c -> c.id == collectionId },
-                        message = strings.get(R.string.msg_collection_deleted, target.name),
-                    ).collectionDetailDeleted(collectionId)
-                }
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-                reloadCollectionsQuietly()
-            }
-        }
-    }
-
     /** Mensaje localizado para el usuario, sin texto crudo del servidor. */
     private fun Throwable.userMessage(): String = when (kind()) {
         ErrorKind.OFFLINE -> strings.get(R.string.error_offline)
@@ -3401,6 +2806,49 @@ class MainViewModel(
 
     /** Comparte un fondo. */
     fun share(wallpaper: Wallpaper) = wallpaperActionsController.share(wallpaper)
+
+    /** Carga una colección y sus fondos, desde memoria, caché o red. */
+    fun loadCollectionDetail(id: String, force: Boolean = false) =
+        collectionsController.loadCollectionDetail(id, force)
+
+    /** Descarta el detalle abierto y cancela su carga. */
+    fun clearCollectionDetail() = collectionsController.clearCollectionDetail()
+
+    /** Renombra una colección y actualiza su descripción y visibilidad. */
+    fun updateCollection(
+        collectionId: String,
+        name: String,
+        description: String,
+        isPublic: Boolean,
+    ) = collectionsController.updateCollection(collectionId, name, description, isPublic)
+
+    /** Reordena los fondos de una colección. */
+    fun reorderCollection(collectionId: String, wallpaperIds: List<String>) =
+        collectionsController.reorderCollection(collectionId, wallpaperIds)
+
+    /** Crea una colección en el teléfono o en la cuenta, según la sesión. */
+    fun createCollection(
+        name: String,
+        description: String,
+        isPublic: Boolean,
+        onDevice: Boolean = false,
+    ) = collectionsController.createCollection(name, description, isPublic, onDevice)
+
+    /** Suma un fondo a una colección. */
+    fun addToCollection(collectionId: String, wallpaper: Wallpaper) =
+        collectionsController.addToCollection(collectionId, wallpaper)
+
+    /** Quita un fondo de una colección. */
+    fun removeFromCollection(collectionId: String, wallpaperId: String) =
+        collectionsController.removeFromCollection(collectionId, wallpaperId)
+
+    /** Reemplaza todos los fondos de una colección de una vez. */
+    fun setCollectionWallpapers(collectionId: String, wallpaperIds: List<String>) =
+        collectionsController.setCollectionWallpapers(collectionId, wallpaperIds)
+
+    /** Borra una colección entera. */
+    fun deleteCollection(collectionId: String) =
+        collectionsController.deleteCollection(collectionId)
 
     private fun restoreSession() {
         if (!api.isConfigured) return
