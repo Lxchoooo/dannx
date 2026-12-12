@@ -3,6 +3,8 @@ package com.dannx.walls.ui.update
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import java.security.MessageDigest
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
@@ -237,6 +239,36 @@ class UpdateViewModel(
             else -> return
         }
         val appContext = context.applicationContext
+        // El APK debe traer el mismo paquete y la misma clave que la app
+        // instalada: el checksum viene de la misma release y no autentica
+        // al publicador.
+        val packageManager = appContext.packageManager
+        fun signerDigests(info: android.content.pm.PackageInfo?): Set<String> =
+            info?.signingInfo?.signingCertificateHistory?.map { certificate ->
+                MessageDigest.getInstance("SHA-256")
+                    .digest(certificate.encoded)
+                    .joinToString("") { byte -> "%02x".format(byte) }
+            }?.toSet().orEmpty()
+        val archiveInfo = packageManager.getPackageArchiveInfo(
+            file.absolutePath,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        )
+        val installedInfo = packageManager.getPackageInfo(
+            appContext.packageName,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        )
+        val archiveDigests = signerDigests(archiveInfo)
+        if (
+            archiveInfo?.packageName != appContext.packageName ||
+            archiveDigests.isEmpty() ||
+            archiveDigests != signerDigests(installedInfo)
+        ) {
+            _state.value = UpdateState.Error(
+                strings.get(R.string.update_error_install),
+                release,
+            )
+            return
+        }
         if (!appContext.packageManager.canRequestPackageInstalls()) {
             _state.value = UpdateState.Permission(file, release)
             runCatching {
