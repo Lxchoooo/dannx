@@ -244,6 +244,15 @@ class Prefs(context: Context) : LocalStore {
         }
     }
 
+    override fun clearDailyWallpaper() {
+        dailyWallpaperCache = null
+        dailyWallpaperLoaded = false
+        prefs.edit {
+            remove(KEY_DAILY_DATE)
+            remove(KEY_DAILY_WALLPAPER)
+        }
+    }
+
     private fun downloads(): Map<String, String> {
         downloadsCache?.let { return it }
         val loaded = runCatching {

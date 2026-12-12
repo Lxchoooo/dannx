@@ -425,6 +425,11 @@ class FakeStore : LocalStore {
         dailyDate = date
         dailySaved = wallpaper
     }
+
+    override fun clearDailyWallpaper() {
+        dailyDate = null
+        dailySaved = null
+    }
 }
 
 class FakeCache : FeedCacheStore {

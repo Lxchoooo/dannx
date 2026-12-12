@@ -269,6 +269,15 @@ class CollectionsController(
                     description = cleanDescription,
                     isPublic = visible,
                 )
+                // La copia cacheada debe reflejar el cambio (p. ej. privada):
+                // si no, loadFromCache la sigue sirviendo como pública.
+                runCatching {
+                    cache.writeCollections(
+                        cache.readCollections().map { cached ->
+                            if (cached.id == collectionId) updated else cached
+                        },
+                    )
+                }
                 state.update {
                     it.copy(
                         collectionBusy = false,
@@ -560,6 +569,11 @@ class CollectionsController(
             state.update { it.copy(collectionBusy = true) }
             try {
                 api.deleteCollection(collectionId)
+                runCatching {
+                    cache.writeCollections(
+                        cache.readCollections().filterNot { it.id == collectionId },
+                    )
+                }
                 state.update {
                     it.copy(
                         collectionBusy = false,

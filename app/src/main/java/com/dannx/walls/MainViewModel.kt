@@ -1999,6 +1999,8 @@ class MainViewModel(
             _state.update { it.copy(studioBusy = true) }
             try {
                 val updated = api.replaceWallpaperImage(wallpaper, uri)
+                removeFromWallpaperCache(setOf(wallpaperId))
+                clearDailyIfWithdrawn(setOf(wallpaperId))
                 _state.update {
                     it.copy(
                         studioBusy = false,
@@ -2042,6 +2044,7 @@ class MainViewModel(
                     },
                 )
             }
+            if (archived) clearDailyIfWithdrawn(setOf(wallpaperId))
             return
         }
         viewModelScope.launch {
@@ -2050,6 +2053,7 @@ class MainViewModel(
                 api.archiveWallpaper(wallpaperId, archived)
                 if (archived) {
                     removeFromWallpaperCache(setOf(wallpaperId))
+                    clearDailyIfWithdrawn(setOf(wallpaperId))
                 }
                 _state.update {
                     val adminUpdated = it.adminWallpapers.map { w ->
@@ -2100,7 +2104,10 @@ class MainViewModel(
             _state.update {
                 it.withTrash(targets, message)
             }
-            viewModelScope.launch { removeFromWallpaperCache(ids) }
+            viewModelScope.launch {
+                removeFromWallpaperCache(ids)
+                clearDailyIfWithdrawn(ids)
+            }
             return
         }
         viewModelScope.launch {
@@ -2111,6 +2118,7 @@ class MainViewModel(
                     it.withTrash(targets, message).copy(studioBusy = false)
                 }
                 removeFromWallpaperCache(ids)
+                clearDailyIfWithdrawn(ids)
             } catch (error: Exception) {
                 handleBulkFailure(error)
             }
@@ -2212,6 +2220,7 @@ class MainViewModel(
      * lista queden apuntando a un fondo que ya no existe.
      */
     private suspend fun cleanupAfterPurge(ids: Set<String>) {
+        clearDailyIfWithdrawn(ids)
         prefs.removeFavorites(ids)
         saveLocalCollections(
             prefs.localCollections().map { collection ->
@@ -2240,6 +2249,13 @@ class MainViewModel(
         }
     }
 
+    /** Si el fondo del día quedó archivado, borrado o purgado, se olvida en memoria y disco. */
+    private fun clearDailyIfWithdrawn(ids: Set<String>) {
+        if (_state.value.dailyWallpaper?.id !in ids) return
+        prefs.clearDailyWallpaper()
+        _state.update { it.copy(dailyWallpaper = null) }
+    }
+
     private fun UiState.withPurged(ids: Set<String>, message: String): UiState = copy(
         wallpapers = wallpapers.filterNot { it.id in ids },
         adminWallpapers = adminWallpapers.filterNot { it.id in ids },
@@ -2253,6 +2269,27 @@ class MainViewModel(
                 collection.copy(wallpaperIds = collection.wallpaperIds.filterNot { it in ids })
             }
         },
+        detailCollection = (detailCollection as? LoadState.Content<CollectionDetailData>)
+            ?.let { content ->
+                val data = content.data
+                if (
+                    data.collection.wallpaperIds.none { it in ids } &&
+                    data.wallpapers.none { it.id in ids }
+                ) {
+                    content
+                } else {
+                    LoadState.Content(
+                        data.copy(
+                            collection = data.collection.copy(
+                                wallpaperIds = data.collection.wallpaperIds
+                                    .filterNot { it in ids },
+                            ),
+                            wallpapers = data.wallpapers.filterNot { it.id in ids },
+                        ),
+                    )
+                }
+            } ?: detailCollection,
+        dailyWallpaper = if (dailyWallpaper?.id in ids) null else dailyWallpaper,
         message = message,
     )
 
@@ -2314,12 +2351,20 @@ class MainViewModel(
                     },
                 )
             }
+            if (archived) {
+                clearDailyIfWithdrawn(ids)
+                viewModelScope.launch { removeFromWallpaperCache(ids) }
+            }
             return
         }
         viewModelScope.launch {
             _state.update { it.copy(studioBusy = true) }
             try {
                 api.bulkSetArchived(targets.map { it.id }, archived)
+                if (archived) {
+                    removeFromWallpaperCache(ids)
+                    clearDailyIfWithdrawn(ids)
+                }
                 _state.update {
                     it.withBulkArchived(targets, archived).copy(
                         studioBusy = false,
