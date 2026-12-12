@@ -40,7 +40,7 @@
     <string name="download_duplicate_body">Cette image est déjà dans votre galerie. Vous pouvez l\'ouvrir ou en enregistrer une nouvelle copie.</string>
     <string name="download_again">Télécharger à nouveau</string>
 
-    <string name="state_error_title">Impossible de le charger</string>
+    <string name="state_error_title">Le signal s\'est coupé</string>
     <string name="state_retry">Réessayer</string>
     <string name="detail_wallpaper_missing">Nous n\'avons pas trouvé ce fond d\'écran. Il n\'est peut-être plus disponible.</string>
     <string name="detail_collection_missing">Nous n\'avons pas trouvé cette collection. Elle n\'est peut-être plus disponible.</string>
@@ -49,16 +49,16 @@
     <string name="state_offline_body">Vérifiez votre connexion et réessayez.</string>
     <string name="state_offline">Hors connexion : on affiche ce que vous aviez déjà enregistré.</string>
     <string name="state_offline_detail">Hors connexion : télécharger, appliquer et partager nécessitent internet.</string>
-    <string name="state_empty_feed_title">Aucun fond d\'écran pour le moment</string>
-    <string name="state_empty_feed_body">Dès qu\'ils seront publiés, vous les verrez ici.</string>
-    <string name="state_empty_filter_title">Aucun résultat</string>
-    <string name="state_empty_filter_body">Essayez d\'autres mots ou effacez les filtres.</string>
+    <string name="state_empty_feed_title">Le mur est encore nu</string>
+    <string name="state_empty_feed_body">Les nouveaux fonds apparaissent ici dès qu\'ils sont publiés.</string>
+    <string name="state_empty_filter_title">Rien ne correspond… pour l\'instant</string>
+    <string name="state_empty_filter_body">Essayez d\'autres mots, ou desserrez un peu les filtres.</string>
     <string name="state_clear_filters">Effacer les filtres</string>
     <string name="state_empty_favorites_title">Votre collection commence ici</string>
-    <string name="state_empty_favorites_body">Touchez le cœur d\'un fond d\'écran pour l\'enregistrer.</string>
+    <string name="state_empty_favorites_body">Touchez le cœur d\'un fond d\'écran et il vous attendra ici.</string>
     <string name="state_explore">Explorer les fonds d\'écran</string>
     <string name="state_empty_collections_title">Votre première collection commence ici</string>
-    <string name="state_empty_collections_body">Créez un dossier avec ce que vous aimez : une série, une couleur, une saison.</string>
+    <string name="state_empty_collections_body">Rassemblez ce que vous aimez — une série, une couleur, une saison — et gardez-le ensemble.</string>
 
     <!-- Decoy screen for the Studio secret access -->
     <string name="decoy_title">Rien à voir ici</string>
@@ -171,8 +171,8 @@
     <string name="collection_create_new">Créer une nouvelle collection</string>
     <string name="collection_delete">Supprimer la collection</string>
     <string name="collection_delete_body">« %1$s » sera retirée de votre profil. Les fonds d\'écran resteront disponibles dans le flux.</string>
-    <string name="collection_empty_title">Cette collection est vide</string>
-    <string name="collection_empty_body">Vous n\'avez pas encore enregistré de fonds d\'écran ici. Ouvrez-en un et touchez l\'icône des collections pour l\'ajouter.</string>
+    <string name="collection_empty_title">Un dossier vide, plein de projets</string>
+    <string name="collection_empty_body">Ouvrez un fond d\'écran et ajoutez-le ici avec l\'icône des collections.</string>
     <string name="collection_remove_item">Retirer de la collection</string>
     <plurals name="collection_meta">
         <item quantity="one">%1$d fond d\'écran · %2$s</item>
@@ -555,7 +555,7 @@
     <string name="filter_contrast">Contraste</string>
 
     <!-- App-generated messages -->
-    <string name="error_offline">Pas de connexion. Vérifiez votre internet et réessayez.</string>
+    <string name="error_offline">Pas de signal pour le moment. Vérifiez votre connexion et réessayez.</string>
     <string name="error_server">Le serveur a des problèmes. Réessayez dans un instant.</string>
     <string name="error_session">Votre session a expiré. Connectez-vous à nouveau.</string>
     <string name="error_permission">Vous n\'avez pas la permission pour cette action.</string>
