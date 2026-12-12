@@ -31,6 +31,8 @@ val releaseKeyPassword = configValue("ANDROID_KEY_PASSWORD")
 android {
     namespace = "com.dannx.walls"
     compileSdk = 37
+    // Compose 1.13 (BOM 2026.11.01) exige la API 37.1 o posterior.
+    compileSdkMinor = 1
 
     signingConfigs {
         if (releaseStorePath.isNotBlank() && file(releaseStorePath).exists()) {

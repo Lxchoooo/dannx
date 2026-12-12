@@ -8,6 +8,8 @@ plugins {
 android {
     namespace = "com.dannx.walls.benchmark"
     compileSdk = 37
+    // Igual que :app, para compilar contra la misma API 37.1.
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 29
