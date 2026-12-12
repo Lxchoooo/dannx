@@ -1248,7 +1248,7 @@ class MainViewModel(
         decoyOpenedInThisProcess = false
         // Revocar en el servidor antes de borrar el token local: un token
         // copiado no debe seguir vivo tras cerrar sesión.
-        val accessToken = prefs.accessToken
+        val accessToken = prefs.session()?.token
         prefs.clearSession()
         prefs.removeFavorites(prefs.favorites())
         prefs.clearRecentSearches()
