@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.os.Environment
 import android.provider.MediaStore
-import android.util.Log
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,10 +13,7 @@ import com.dannx.walls.data.Wallpaper
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.net.InetAddress
-import java.net.ServerSocket
 import java.util.Collections
-import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,9 +33,9 @@ class WallpaperDownloadTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun downloadToFileWritesServedImageAndReportsProgress() = runBlocking {
+    fun downloadToFileWritesServedImageAndReportsProgress(): Unit = runBlocking {
         val bytes = pngBytes(width = 48, height = 72)
-        val server = LoopbackServer(bytes)
+        val server = LoopbackImageServer(bytes)
         val folder = File(context.cacheDir, "download-test-${System.currentTimeMillis()}")
         val destination = File(folder, "wall.png")
         val progress = Collections.synchronizedList(mutableListOf<Pair<Long, Long>>())
@@ -69,7 +65,7 @@ class WallpaperDownloadTest {
 
     @Test
     fun downloadToFileRejectsNonImageResponse() {
-        val server = LoopbackServer(
+        val server = LoopbackImageServer(
             bytes = "this is not an image".toByteArray(),
             contentType = "text/plain",
         )
@@ -98,9 +94,9 @@ class WallpaperDownloadTest {
     }
 
     @Test
-    fun saveToGalleryStoresImageUnderDannXPictures() = runBlocking {
+    fun saveToGalleryStoresImageUnderDannXPictures(): Unit = runBlocking {
         val bytes = pngBytes(width = 48, height = 72)
-        val server = LoopbackServer(bytes)
+        val server = LoopbackImageServer(bytes)
         var savedUri: String? = null
         try {
             val files = WallpaperFiles(context)
@@ -152,49 +148,5 @@ class WallpaperDownloadTest {
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
         bitmap.recycle()
         return output.toByteArray()
-    }
-
-    /**
-     * Servidor HTTP mínimo en loopback: responde una vez y se apaga.
-     * Mismo patrón que el servidor del test de aplicar fondos.
-     */
-    private class LoopbackServer(
-        private val bytes: ByteArray,
-        private val contentType: String = "image/png",
-    ) {
-        private val socket = ServerSocket(
-            0,
-            1,
-            InetAddress.getByName("127.0.0.1"),
-        )
-        private val worker = thread(name = "download-test-server") {
-            runCatching {
-                socket.soTimeout = 10_000
-                socket.accept().use { client ->
-                    client.soTimeout = 10_000
-                    val input = client.getInputStream().bufferedReader()
-                    while (true) {
-                        val line = input.readLine() ?: break
-                        if (line.isEmpty()) break
-                    }
-                    val header = "HTTP/1.1 200 OK\r\n" +
-                        "Content-Type: $contentType\r\n" +
-                        "Content-Length: ${bytes.size}\r\n" +
-                        "Connection: close\r\n\r\n"
-                    client.getOutputStream().apply {
-                        write(header.toByteArray())
-                        write(bytes)
-                        flush()
-                    }
-                }
-            }.onFailure { Log.w("WallpaperDownloadTest", "Servidor de prueba", it) }
-        }
-
-        fun url(): String = "http://127.0.0.1:${socket.localPort}/wall.png"
-
-        fun stop() {
-            runCatching { socket.close() }
-            worker.join(2_000)
-        }
     }
 }
