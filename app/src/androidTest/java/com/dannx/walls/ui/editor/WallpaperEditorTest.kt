@@ -20,6 +20,7 @@ import com.dannx.walls.util.LoopbackImageServer
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,10 +28,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Apertura del editor contra un servidor en loopback: la pantalla carga la
- * imagen, muestra sus controles y el botón de volver cierra sin aplicar.
- * El flujo completo de aplicar desde el editor queda para una pasada
- * posterior con un destino controlado.
+ * Editor contra un servidor en loopback: la pantalla carga la imagen y
+ * muestra sus controles; volver cierra sin aplicar y el botón de aplicar
+ * abre el selector de destino, desde donde se aplica a la pantalla de
+ * inicio del emulador.
  */
 @RunWith(AndroidJUnit4::class)
 class WallpaperEditorTest {
@@ -46,21 +47,7 @@ class WallpaperEditorTest {
         val closed = AtomicBoolean(false)
         val applied = AtomicReference<String?>(null)
         try {
-            rule.setContent {
-                DannXTheme(darkTheme = false) {
-                    WallpaperEditorScreen(
-                        wallpaper = Wallpaper(
-                            id = "editor-1",
-                            title = "Editor test",
-                            category = "Test",
-                            imageUrl = server.url(),
-                        ),
-                        onBack = { closed.set(true) },
-                        onApplied = { applied.set(it.name) },
-                        onAppliedLive = {},
-                    )
-                }
-            }
+            showEditor(server, closed, applied)
 
             val applyText = context.getString(R.string.action_apply)
             rule.waitUntilExactlyOneExists(hasText(applyText), TIMEOUT_MS)
@@ -74,6 +61,52 @@ class WallpaperEditorTest {
             assertFalse(applied.get() != null)
         } finally {
             server.stop()
+        }
+    }
+
+    @Test
+    fun applyingFromEditorReportsHomeScreenTarget() {
+        val server = LoopbackImageServer(pngBytes(width = 64, height = 96))
+        val closed = AtomicBoolean(false)
+        val applied = AtomicReference<String?>(null)
+        try {
+            showEditor(server, closed, applied)
+
+            val applyText = context.getString(R.string.action_apply)
+            rule.waitUntilExactlyOneExists(hasText(applyText), TIMEOUT_MS)
+            rule.onNodeWithText(applyText).performClick()
+
+            val homeText = context.getString(R.string.apply_system)
+            rule.waitUntilExactlyOneExists(hasText(homeText), TIMEOUT_MS)
+            rule.onNodeWithText(homeText).performClick()
+
+            rule.waitUntil(timeoutMillis = TIMEOUT_MS) { applied.get() != null }
+            assertEquals("SYSTEM", applied.get())
+            assertFalse(closed.get())
+        } finally {
+            server.stop()
+        }
+    }
+
+    private fun showEditor(
+        server: LoopbackImageServer,
+        closed: AtomicBoolean,
+        applied: AtomicReference<String?>,
+    ) {
+        rule.setContent {
+            DannXTheme(darkTheme = false) {
+                WallpaperEditorScreen(
+                    wallpaper = Wallpaper(
+                        id = "editor-1",
+                        title = "Editor test",
+                        category = "Test",
+                        imageUrl = server.url(),
+                    ),
+                    onBack = { closed.set(true) },
+                    onApplied = { applied.set(it.name) },
+                    onAppliedLive = {},
+                )
+            }
         }
     }
 
