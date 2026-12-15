@@ -68,10 +68,10 @@ names, and it still measures frames when the feed is empty or loading.
 Benchmarks run on demand, never as part of a pull request:
 
 ```bash
-gh workflow run android.yml --ref main
+gh workflow run benchmark.yml --ref main
 ```
 
-The `benchmark` job starts an API 34 emulator, builds `:app:benchmark` and
+The `benchmark` workflow starts an API 34 emulator, builds `:app:benchmark` and
 `:benchmark:benchmark`, runs the three benchmarks and uploads the JSON reports
 and Perfetto traces as the `benchmark-results` artifact.
 
