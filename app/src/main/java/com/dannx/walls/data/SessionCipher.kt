@@ -10,7 +10,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Cifra los tokens de sesión antes de guardarlos en preferencias.
+ * Cifra los valores de sesión antes de guardarlos en preferencias.
  *
  * Formato guardado: `v1:<iv en base64>:<ciphertext en base64>`. Un valor sin
  * el prefijo es texto plano de una versión anterior y quien guarda decide
