@@ -95,7 +95,8 @@ maintain them.
 - [x] R8 mapping published as a CI artifact.
 - [x] Instrumented tests for applying a wallpaper and for the favourites
       selection.
-- [ ] Instrumented tests for downloading and for the editor.
+- [x] Instrumented tests for downloading, saving to the gallery, and
+  applying from the editor.
 - [x] Screenshot tests with Roborazzi: onboarding, About, decoy and states in
       the 4 languages and light/dark. They are excluded from the regular unit
       tests (they are the slowest) and only run with `-Pscreenshots`; the
