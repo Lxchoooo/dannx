@@ -7,6 +7,10 @@ url="${SUPABASE_URL:-}"
 key="${SUPABASE_SERVICE_ROLE_KEY:-}"
 
 if [[ -z "$url" || -z "$key" ]]; then
+    if [[ "${GITHUB_EVENT_NAME:-}" == "schedule" ]]; then
+        echo "::error::SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY no están configurados; la limpieza programada de Storage no puede omitirse en silencio."
+        exit 1
+    fi
     echo "::warning::SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY no están configurados; se omite la limpieza de Storage."
     exit 0
 fi

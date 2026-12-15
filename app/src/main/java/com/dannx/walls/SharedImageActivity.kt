@@ -257,6 +257,11 @@ private fun targetLabel(target: WallpaperTarget): Int = when (target) {
     WallpaperTarget.BOTH -> R.string.apply_both
 }
 
+// Un lote compartido no necesita más de diez fondos. Sin tope, compartir
+// media galería deja la vista previa y la aplicación recorriendo cientos de
+// imágenes una por una.
+private const val MAX_SHARED_IMAGES = 10
+
 private fun Intent.sharedImageUris(): List<Uri> {
     val uris = when (action) {
         Intent.ACTION_SEND -> listOfNotNull(streamUri())
@@ -264,7 +269,7 @@ private fun Intent.sharedImageUris(): List<Uri> {
         Intent.ACTION_VIEW -> listOfNotNull(data)
         else -> emptyList()
     }
-    return uris.distinct()
+    return uris.distinct().take(MAX_SHARED_IMAGES)
 }
 
 private fun Intent.streamUri(): Uri? =
