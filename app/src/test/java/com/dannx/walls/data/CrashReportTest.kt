@@ -71,8 +71,9 @@ class CrashReportTest {
         )
 
         assertFalse(report.contains("\nfake-line:"))
-        assertFalse(report.contains("injected2\n"))
+        assertFalse(report.lines().any { it.startsWith("injected2") })
         assertEquals(1, report.lines().count { it.startsWith("device:") })
+        assertTrue(report.lines().contains("device: Pixel injected2"))
     }
 
     private fun sampleError(message: String): IllegalStateException =
