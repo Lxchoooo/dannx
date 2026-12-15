@@ -6,6 +6,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -65,6 +71,7 @@ import com.dannx.walls.R
 import com.dannx.walls.UiState
 import com.dannx.walls.data.ColorContrast
 import com.dannx.walls.data.ColorPaletteStyle
+import com.dannx.walls.data.LastCrashStore
 import com.dannx.walls.data.LiveMotion
 import com.dannx.walls.data.ThemeMode
 import com.dannx.walls.ui.components.ColorSettingsCard
@@ -119,6 +126,10 @@ fun SettingsScreen(
     var confirmClearCache by rememberSaveable { mutableStateOf(false) }
     var confirmResetAppearance by rememberSaveable { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    var showCrashReport by rememberSaveable { mutableStateOf(false) }
+    // El informe se lee una vez al entrar a Ajustes: vive en almacenamiento
+    // privado y solo cambia cuando la app se cierra de forma inesperada.
+    val lastCrashReport = remember(context) { LastCrashStore.create(context).load() }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -393,6 +404,11 @@ fun SettingsScreen(
             staggeredItem(15) {
                 SettingsCard {
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                        if (lastCrashReport != null) {
+                            TextButton(onClick = { showCrashReport = true }) {
+                                Text(stringResource(R.string.settings_crash_title))
+                            }
+                        }
                         TextButton(onClick = { confirmResetAppearance = true }) {
                             Text(stringResource(R.string.settings_reset))
                         }
@@ -478,6 +494,56 @@ fun SettingsScreen(
                     Text(stringResource(R.string.action_cancel))
                 }
             },
+        )
+    }
+
+    if (showCrashReport && lastCrashReport != null) {
+        val report = lastCrashReport
+        AlertDialog(
+            onDismissRequest = { showCrashReport = false },
+            title = { Text(stringResource(R.string.settings_crash_title), modifier = Modifier.semantics { heading() }) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.settings_crash_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SelectionContainer {
+                        Text(
+                            report,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { shareCrashReport(context, report) }) {
+                    Text(stringResource(R.string.settings_crash_share))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCrashReport = false }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
+}
+
+private fun shareCrashReport(context: Context, report: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, report)
+    }
+    runCatching {
+        context.startActivity(
+            Intent.createChooser(send, context.getString(R.string.settings_crash_share)),
         )
     }
 }

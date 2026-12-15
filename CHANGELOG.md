@@ -11,6 +11,9 @@ the repository history.
 - Session tokens, email and user id are now encrypted on the device before
 being stored. If the stored values can no longer be decrypted, the session
 reads as signed out and the user signs in again.
+- If the app closes unexpectedly, only the most recent crash report is kept,
+on the device. It can be viewed and shared by hand from Settings and is
+never sent automatically.
 
 ### Sharing
 

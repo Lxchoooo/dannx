@@ -2,7 +2,7 @@
 
 [English](PRIVACY.md) | Español
 
-Última actualización: 2026-11-09
+Última actualización: 2026-12-15
 
 DannX es una app de fondos de pantalla para Android, de código abierto y
 distribuida a través de GitHub Releases. Esta política explica qué guarda la app
@@ -38,6 +38,12 @@ DannX guarda lo siguiente en el almacenamiento privado de la app:
   temporal.
 - Copias temporales de las imágenes que decidís compartir, guardadas en la caché
   de la app.
+- El informe del cierre inesperado más reciente, si la app se cerró así. Queda
+  en el almacenamiento privado, nunca se envía automáticamente y se puede ver y
+  compartir a mano desde Ajustes. Contiene la versión de la app, la versión de
+  Android, el modelo del teléfono, la hora, el tipo de excepción y su pila. No
+  contiene tokens de sesión, correos ni mensajes de la excepción ni otros datos
+  personales. Un cierre nuevo reemplaza al informe anterior.
 
 Las imágenes que guardás se escriben en `Pictures/DannX`, en la galería del
 dispositivo, y permanecen ahí hasta que las borres.

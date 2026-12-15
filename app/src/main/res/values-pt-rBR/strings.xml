@@ -267,6 +267,9 @@
     <string name="settings_update_prompt">Avisar sobre atualizações ao abrir</string>
     <string name="settings_update_prompt_hint">Anuncia as versões novas na tela inicial quando você abre o DannX.</string>
     <string name="settings_advanced">Avançado</string>
+    <string name="settings_crash_title">Relatório da última falha</string>
+    <string name="settings_crash_body">Salvo apenas neste aparelho. Nada é enviado automaticamente: compartilhe manualmente se quiser relatar a falha.</string>
+    <string name="settings_crash_share">Compartilhar</string>
     <string name="settings_reset">Redefinir configurações</string>
     <string name="settings_reset_body">O tema, as cores e o movimento voltam ao padrão do app. Seus favoritos e coleções não são afetados.</string>
     <string name="settings_sign_out">Sair da conta</string>

@@ -2,7 +2,7 @@
 
 English | [Español](PRIVACY.es.md)
 
-Last updated: 2026-11-09
+Last updated: 2026-12-15
 
 DannX is an open-source wallpaper app for Android, distributed through GitHub
 Releases. This policy explains what the app keeps on your device, what it sends
@@ -36,6 +36,12 @@ DannX stores the following in its private app storage:
 - The result of the last update check and, if you accept an update, the
   downloaded installer file in temporary storage.
 - Temporary copies of images you choose to share, kept in the app cache.
+- The most recent crash report, if the app closed unexpectedly. It stays in
+  private storage, is never sent automatically, and can be viewed and shared
+  by hand from Settings. It contains the app version, the Android version,
+  the device model, the time, the exception type and its stack trace. It does
+  not contain session tokens, email addresses, exception messages or other
+  personal data. A new crash replaces the previous report.
 
 Images you save are written to `Pictures/DannX` in your device's gallery. They
 remain there until you delete them.
