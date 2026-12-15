@@ -96,7 +96,8 @@ están probados y cuando hay tiempo para mantenerlos.
 - [x] Mapping de R8 publicado como artifact de CI.
 - [x] Tests instrumentados para aplicar un fondo y para la selección de
       favoritos.
-- [ ] Tests instrumentados para descargar y para el editor.
+- [x] Tests instrumentados para descargar, guardar en la galería y aplicar
+      desde el editor.
 - [x] Screenshot tests con Roborazzi: bienvenida, Sobre, señuelo y estados en
       los 4 idiomas y claro/oscuro. Están excluidos de los tests unitarios
       normales (son los más lentos) y solo corren con `-Pscreenshots`; los

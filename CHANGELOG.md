@@ -21,7 +21,7 @@ images, so a large selection cannot stall the preview or the apply flow.
 
 - Instrumented tests now cover downloading an image to disk, saving it to
 the system gallery including rejecting a response that is not an image, and
-opening the image editor on an emulator.
+opening the image editor and applying a wallpaper from it on an emulator.
 
 ## v1.9.4
 
