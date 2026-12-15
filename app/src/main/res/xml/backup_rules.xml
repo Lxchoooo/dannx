@@ -7,4 +7,7 @@
          viajar en un respaldo que otro dispositivo pueda restaurar. -->
     <exclude domain="sharedpref" path="dannx_updates.xml" />
     <exclude domain="file" path="live/" />
+    <!-- El informe del último cierre queda solo en este teléfono: la persona
+         lo comparte a mano desde Ajustes si quiere, y no viaja en respaldos. -->
+    <exclude domain="file" path="crash-reports/" />
 </full-backup-content>

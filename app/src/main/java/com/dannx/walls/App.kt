@@ -1,15 +1,56 @@
 package com.dannx.walls
 
 import android.app.Application
+import android.os.Build
+import android.os.Process
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.dannx.walls.data.CrashReports
+import com.dannx.walls.data.LastCrashStore
 import com.dannx.walls.data.WallsApi
 import java.util.concurrent.TimeUnit
+import kotlin.system.exitProcess
 import okhttp3.OkHttpClient
 
 class App : Application(), ImageLoaderFactory {
+
+    override fun onCreate() {
+        super.onCreate()
+        installCrashCapture()
+    }
+
+    /**
+     * Guarda solo el último cierre inesperado, en el almacenamiento privado.
+     * El informe no se envía a ningún lado: se ve y se comparte a mano desde
+     * Ajustes. El manejador anterior sigue a cargo del cierre del proceso.
+     */
+    private fun installCrashCapture() {
+        val store = LastCrashStore.create(applicationContext)
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                store.save(
+                    CrashReports.build(
+                        threadName = thread.name,
+                        error = error,
+                        versionName = BuildConfig.VERSION_NAME,
+                        versionCode = BuildConfig.VERSION_CODE,
+                        sdkInt = Build.VERSION.SDK_INT,
+                        deviceModel = Build.MODEL,
+                        timestampMillis = System.currentTimeMillis(),
+                    ),
+                )
+            }
+            if (previous != null) {
+                previous.uncaughtException(thread, error)
+            } else {
+                Process.killProcess(Process.myPid())
+                exitProcess(1)
+            }
+        }
+    }
     override fun newImageLoader(): ImageLoader {
         val context = this
         return ImageLoader.Builder(context)

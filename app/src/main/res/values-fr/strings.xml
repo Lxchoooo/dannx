@@ -267,6 +267,9 @@
     <string name="settings_update_prompt">Annoncer les mises à jour au lancement</string>
     <string name="settings_update_prompt_hint">Annonce les nouvelles versions sur l\'accueil à l\'ouverture de DannX.</string>
     <string name="settings_advanced">Avancé</string>
+    <string name="settings_crash_title">Rapport du dernier plantage</string>
+    <string name="settings_crash_body">Enregistré uniquement sur cet appareil. Rien n’est envoyé automatiquement : partagez-le manuellement pour signaler le problème.</string>
+    <string name="settings_crash_share">Partager</string>
     <string name="settings_reset">Réinitialiser les paramètres</string>
     <string name="settings_reset_body">Le thème, les couleurs et le mouvement reviennent aux valeurs d\'origine. Vos favoris et collections ne sont pas touchés.</string>
     <string name="settings_sign_out">Se déconnecter</string>
