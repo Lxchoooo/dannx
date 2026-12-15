@@ -8,9 +8,9 @@ the repository history.
 
 ### Privacy
 
-- Session tokens are now encrypted on the device before being stored. If the
-stored tokens can no longer be decrypted, the session reads as signed out
-and the user signs in again.
+- Session tokens, email and user id are now encrypted on the device before
+being stored. If the stored values can no longer be decrypted, the session
+reads as signed out and the user signs in again.
 
 ### Sharing
 
@@ -19,8 +19,9 @@ images, so a large selection cannot stall the preview or the apply flow.
 
 ### Tests
 
-- Instrumented tests now cover downloading an image to disk and saving it
-to the system gallery, including rejecting a response that is not an image.
+- Instrumented tests now cover downloading an image to disk, saving it to
+the system gallery including rejecting a response that is not an image, and
+opening the image editor on an emulator.
 
 ## v1.9.4
 

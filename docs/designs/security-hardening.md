@@ -17,12 +17,14 @@ pending.
   release job requests only the scopes it uses.
 - **Pull requests never see the signing key**: the release keystore is only
   restored for `main` and tag builds, so a PR checks out code that cannot read
-  it. Debug APKs from PRs use the standard debug signature.
+  it. Debug builds use the standard debug signature in every environment;
+  only release builds receive the release key.
 - **Release integrity**: every tag and rolling release publishes
   `DannX.apk.sha256` and generates a build provenance attestation.
 - **Private reporting**: `SECURITY.md` points to GitHub Security Advisories.
 - **No secrets in the repository**: signing material lives in GitHub secrets;
-  session tokens are excluded from Android backups.
+  stored session values are encrypted at rest with a device-held key and
+  excluded from Android backups.
 
 ## GitHub settings
 
@@ -41,8 +43,9 @@ GitHub UI or API. Verified with the API on 2026-11-15:
   its assets replaced.
 - **Default `GITHUB_TOKEN`**: read-only, and workflows cannot approve pull
   requests.
-- **Ruleset for `main`**: requires `checks` and `debug`, blocks force-pushes and
-  deletions, with an `always` bypass for the Admin role.
+- **Ruleset for `main`**: requires pull requests and the Android CI
+  `checks` job, blocks force-pushes and deletions, with an `always` bypass
+  for the Admin role.
 
 Still pending:
 
