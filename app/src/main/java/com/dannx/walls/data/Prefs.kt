@@ -35,25 +35,26 @@ class Prefs(
             return
         }
         if (legacyAccess != null || legacyRefresh != null) {
-            // Los tokens entran ya cifrados: este archivo no debe volver a
-            // tenerlos en claro, ni siquiera como paso de la migración. Si el
-            // cifrado falla acá, la migración se reintenta en el próximo
-            // arranque y el archivo viejo conserva sus valores hasta entonces.
-            val encryptedAccess = try {
-                legacyAccess?.let(cipher::encrypt)
-            } catch (_: Exception) {
-                return
-            }
-            val encryptedRefresh = try {
-                legacyRefresh?.let(cipher::encrypt)
+            // Los valores de sesión entran ya cifrados: este archivo no debe
+            // volver a tenerlos en claro, ni siquiera como paso de la
+            // migración. Si el cifrado falla acá, la migración se reintenta
+            // en el próximo arranque y el archivo viejo conserva sus valores
+            // hasta entonces.
+            val encrypted = try {
+                SessionValues(
+                    access = legacyAccess?.let(cipher::encrypt),
+                    refresh = legacyRefresh?.let(cipher::encrypt),
+                    email = legacyEmail?.let(cipher::encrypt),
+                    userId = legacyUser?.let(cipher::encrypt),
+                )
             } catch (_: Exception) {
                 return
             }
             sessionPrefs.edit {
-                putString(KEY_ACCESS_TOKEN, encryptedAccess)
-                putString(KEY_REFRESH_TOKEN, encryptedRefresh)
-                putString(KEY_ADMIN_EMAIL, legacyEmail)
-                putString(KEY_USER_ID, legacyUser)
+                putString(KEY_ACCESS_TOKEN, encrypted.access)
+                putString(KEY_REFRESH_TOKEN, encrypted.refresh)
+                putString(KEY_ADMIN_EMAIL, encrypted.email)
+                putString(KEY_USER_ID, encrypted.userId)
             }
         }
         // Los datos viejos salen de "dannx" aunque no haya tokens: ese archivo
@@ -67,25 +68,23 @@ class Prefs(
     }
 
     /**
-     * Cifra en el lugar los tokens que una versión anterior dejó en claro en
+     * Cifra en el lugar los valores que una versión anterior dejó en claro en
      * `dannx_session`. Si el cifrado falla al arrancar, los valores quedan
      * como están y se reintenta en el próximo inicio: arrancar la app no
      * depende de que el almacén de claves responda.
      */
     private fun encryptStoredTokens() {
         try {
-            val storedAccess = sessionPrefs.getString(KEY_ACCESS_TOKEN, null)
-            val storedRefresh = sessionPrefs.getString(KEY_REFRESH_TOKEN, null)
-            val encryptedAccess = storedAccess
-                ?.takeUnless(KeystoreSessionCipher::isEncrypted)
-                ?.let(cipher::encrypt)
-            val encryptedRefresh = storedRefresh
-                ?.takeUnless(KeystoreSessionCipher::isEncrypted)
-                ?.let(cipher::encrypt)
-            if (encryptedAccess == null && encryptedRefresh == null) return
+            val encrypted = SESSION_KEYS.mapNotNull { key ->
+                val stored = sessionPrefs.getString(key, null)
+                val value = stored
+                    ?.takeUnless(KeystoreSessionCipher::isEncrypted)
+                    ?.let(cipher::encrypt)
+                if (value == null) null else key to value
+            }
+            if (encrypted.isEmpty()) return
             sessionPrefs.edit {
-                if (encryptedAccess != null) putString(KEY_ACCESS_TOKEN, encryptedAccess)
-                if (encryptedRefresh != null) putString(KEY_REFRESH_TOKEN, encryptedRefresh)
+                encrypted.forEach { (key, value) -> putString(key, value) }
             }
         } catch (_: Exception) {
             // Quedan en claro hasta el próximo arranque; ver el comentario
@@ -93,14 +92,14 @@ class Prefs(
         }
     }
 
-    private fun readToken(key: String): String? {
+    private fun readSecret(key: String): String? {
         val stored = sessionPrefs.getString(key, null) ?: return null
         // Sin prefijo es un valor legado en claro (el arranque lo cifra ya);
         // con prefijo solo vale si el cifrado se puede abrir.
         return if (KeystoreSessionCipher.isEncrypted(stored)) cipher.decrypt(stored) else stored
     }
 
-    private fun storeToken(key: String, value: String?) {
+    private fun storeSecret(key: String, value: String?) {
         sessionPrefs.edit {
             if (value == null) remove(key) else putString(key, cipher.encrypt(value))
         }
@@ -166,20 +165,20 @@ class Prefs(
     }
 
     var accessToken: String?
-        get() = readToken(KEY_ACCESS_TOKEN)
-        set(value) = storeToken(KEY_ACCESS_TOKEN, value)
+        get() = readSecret(KEY_ACCESS_TOKEN)
+        set(value) = storeSecret(KEY_ACCESS_TOKEN, value)
 
     var refreshToken: String?
-        get() = readToken(KEY_REFRESH_TOKEN)
-        set(value) = storeToken(KEY_REFRESH_TOKEN, value)
+        get() = readSecret(KEY_REFRESH_TOKEN)
+        set(value) = storeSecret(KEY_REFRESH_TOKEN, value)
 
     var adminEmail: String?
-        get() = sessionPrefs.getString(KEY_ADMIN_EMAIL, null)
-        set(value) = sessionPrefs.edit { putString(KEY_ADMIN_EMAIL, value) }
+        get() = readSecret(KEY_ADMIN_EMAIL)
+        set(value) = storeSecret(KEY_ADMIN_EMAIL, value)
 
     var userId: String?
-        get() = sessionPrefs.getString(KEY_USER_ID, null)
-        set(value) = sessionPrefs.edit { putString(KEY_USER_ID, value) }
+        get() = readSecret(KEY_USER_ID)
+        set(value) = storeSecret(KEY_USER_ID, value)
 
     override fun session(): AdminSession? {
         val email = adminEmail ?: return null
@@ -198,11 +197,13 @@ class Prefs(
         // escritura: si falla, no se guarda nada a medias ni en claro.
         val encryptedAccess = access?.let(cipher::encrypt)
         val encryptedRefresh = refresh?.let(cipher::encrypt)
+        val encryptedEmail = cipher.encrypt(email)
+        val encryptedUserId = id?.let(cipher::encrypt)
         sessionPrefs.edit {
-            putString(KEY_ADMIN_EMAIL, email)
+            putString(KEY_ADMIN_EMAIL, encryptedEmail)
             if (access == null) remove(KEY_ACCESS_TOKEN) else putString(KEY_ACCESS_TOKEN, encryptedAccess)
             if (refresh == null) remove(KEY_REFRESH_TOKEN) else putString(KEY_REFRESH_TOKEN, encryptedRefresh)
-            if (id == null) remove(KEY_USER_ID) else putString(KEY_USER_ID, id)
+            if (id == null) remove(KEY_USER_ID) else putString(KEY_USER_ID, encryptedUserId)
         }
     }
 
@@ -325,6 +326,13 @@ class Prefs(
         return loaded
     }
 
+    private data class SessionValues(
+        val access: String?,
+        val refresh: String?,
+        val email: String?,
+        val userId: String?,
+    )
+
     private companion object {
         const val KEY_FAVORITES = "favorites"
         const val KEY_RECENT_SEARCHES = "recent_searches"
@@ -335,6 +343,7 @@ class Prefs(
         const val KEY_REFRESH_TOKEN = "refresh_token"
         const val KEY_ADMIN_EMAIL = "admin_email"
         const val KEY_USER_ID = "user_id"
+        val SESSION_KEYS = listOf(KEY_ACCESS_TOKEN, KEY_REFRESH_TOKEN, KEY_ADMIN_EMAIL, KEY_USER_ID)
         const val KEY_LOCAL_COLLECTIONS = "local_collections"
         const val KEY_DOWNLOADS = "downloads"
         const val KEY_ONBOARDING_DONE = "onboarding_done"

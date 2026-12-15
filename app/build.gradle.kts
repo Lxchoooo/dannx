@@ -73,13 +73,6 @@ android {
     val releaseSigning = signingConfigs.findByName("release")
 
     buildTypes {
-        // Solo para builds locales con el keystore configurado: firmar el APK
-        // de debug con la clave de release permite instalarlo encima de la
-        // versión publicada. CI no le pasa el keystore a los builds de PR, así
-        // que ahí se usa la firma de depuración habitual.
-        if (releaseSigning != null) {
-            getByName("debug").signingConfig = releaseSigning
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

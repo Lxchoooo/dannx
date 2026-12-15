@@ -46,13 +46,21 @@ class PrefsSessionTest {
 
         val storedAccess = sessionPrefs.getString("access_token", null)
         val storedRefresh = sessionPrefs.getString("refresh_token", null)
+        val storedEmail = sessionPrefs.getString("admin_email", null)
+        val storedUserId = sessionPrefs.getString("user_id", null)
         assertTrue(storedAccess!!.startsWith("v1:"))
         assertFalse(storedAccess.contains("access-token-plain"))
         assertTrue(storedRefresh!!.startsWith("v1:"))
         assertFalse(storedRefresh.contains("refresh-token-plain"))
+        assertTrue(storedEmail!!.startsWith("v1:"))
+        assertFalse(storedEmail.contains("admin@example.com"))
+        assertTrue(storedUserId!!.startsWith("v1:"))
+        assertFalse(storedUserId.contains("user-1"))
 
         assertEquals("access-token-plain", prefs.accessToken)
         assertEquals("refresh-token-plain", prefs.refreshToken)
+        assertEquals("admin@example.com", prefs.adminEmail)
+        assertEquals("user-1", prefs.userId)
         assertEquals(
             AdminSession("admin@example.com", "access-token-plain", "user-1"),
             prefs.session(),
@@ -84,7 +92,9 @@ class PrefsSessionTest {
 
         assertEquals("legacy-access", prefs.accessToken)
         assertEquals("legacy-refresh", prefs.refreshToken)
+        assertEquals("admin@example.com", prefs.adminEmail)
         assertTrue(sessionPrefs.getString("access_token", null)!!.startsWith("v1:"))
+        assertTrue(sessionPrefs.getString("admin_email", null)!!.startsWith("v1:"))
         assertNull(legacyPrefs.getString("access_token", null))
         assertNull(legacyPrefs.getString("refresh_token", null))
         assertNull(legacyPrefs.getString("admin_email", null))
@@ -95,14 +105,20 @@ class PrefsSessionTest {
         sessionPrefs.edit()
             .putString("access_token", "stored-access")
             .putString("refresh_token", "stored-refresh")
+            .putString("admin_email", "stored@example.com")
+            .putString("user_id", "stored-user")
             .commit()
 
         val prefs = Prefs(context, cipher = FakeSessionCipher())
 
         assertTrue(sessionPrefs.getString("access_token", null)!!.startsWith("v1:"))
         assertTrue(sessionPrefs.getString("refresh_token", null)!!.startsWith("v1:"))
+        assertTrue(sessionPrefs.getString("admin_email", null)!!.startsWith("v1:"))
+        assertTrue(sessionPrefs.getString("user_id", null)!!.startsWith("v1:"))
         assertEquals("stored-access", prefs.accessToken)
         assertEquals("stored-refresh", prefs.refreshToken)
+        assertEquals("stored@example.com", prefs.adminEmail)
+        assertEquals("stored-user", prefs.userId)
     }
 
     @Test
