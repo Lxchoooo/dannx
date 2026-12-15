@@ -124,7 +124,7 @@ class WallpaperDownloadTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals(
                     "${Environment.DIRECTORY_PICTURES}/DannX",
-                    cursor.getString(0),
+                    cursor.getString(0)?.trimEnd('/'),
                 )
             }
         } finally {
