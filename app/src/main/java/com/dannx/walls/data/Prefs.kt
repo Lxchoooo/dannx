@@ -6,7 +6,10 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-class Prefs(context: Context) : LocalStore {
+class Prefs(
+    context: Context,
+    private val cipher: SessionCipher = KeystoreSessionCipher(),
+) : LocalStore {
     private val prefs = context.getSharedPreferences("dannx", Context.MODE_PRIVATE)
     private val sessionPrefs =
         context.getSharedPreferences("dannx_session", Context.MODE_PRIVATE)
@@ -14,6 +17,7 @@ class Prefs(context: Context) : LocalStore {
 
     init {
         migrateSession()
+        encryptStoredTokens()
     }
 
     /**
@@ -31,9 +35,23 @@ class Prefs(context: Context) : LocalStore {
             return
         }
         if (legacyAccess != null || legacyRefresh != null) {
+            // Los tokens entran ya cifrados: este archivo no debe volver a
+            // tenerlos en claro, ni siquiera como paso de la migración. Si el
+            // cifrado falla acá, la migración se reintenta en el próximo
+            // arranque y el archivo viejo conserva sus valores hasta entonces.
+            val encryptedAccess = try {
+                legacyAccess?.let(cipher::encrypt)
+            } catch (_: Exception) {
+                return
+            }
+            val encryptedRefresh = try {
+                legacyRefresh?.let(cipher::encrypt)
+            } catch (_: Exception) {
+                return
+            }
             sessionPrefs.edit {
-                putString(KEY_ACCESS_TOKEN, legacyAccess)
-                putString(KEY_REFRESH_TOKEN, legacyRefresh)
+                putString(KEY_ACCESS_TOKEN, encryptedAccess)
+                putString(KEY_REFRESH_TOKEN, encryptedRefresh)
                 putString(KEY_ADMIN_EMAIL, legacyEmail)
                 putString(KEY_USER_ID, legacyUser)
             }
@@ -45,6 +63,46 @@ class Prefs(context: Context) : LocalStore {
             remove(KEY_REFRESH_TOKEN)
             remove(KEY_ADMIN_EMAIL)
             remove(KEY_USER_ID)
+        }
+    }
+
+    /**
+     * Cifra en el lugar los tokens que una versión anterior dejó en claro en
+     * `dannx_session`. Si el cifrado falla al arrancar, los valores quedan
+     * como están y se reintenta en el próximo inicio: arrancar la app no
+     * depende de que el almacén de claves responda.
+     */
+    private fun encryptStoredTokens() {
+        try {
+            val storedAccess = sessionPrefs.getString(KEY_ACCESS_TOKEN, null)
+            val storedRefresh = sessionPrefs.getString(KEY_REFRESH_TOKEN, null)
+            val encryptedAccess = storedAccess
+                ?.takeUnless(KeystoreSessionCipher::isEncrypted)
+                ?.let(cipher::encrypt)
+            val encryptedRefresh = storedRefresh
+                ?.takeUnless(KeystoreSessionCipher::isEncrypted)
+                ?.let(cipher::encrypt)
+            if (encryptedAccess == null && encryptedRefresh == null) return
+            sessionPrefs.edit {
+                if (encryptedAccess != null) putString(KEY_ACCESS_TOKEN, encryptedAccess)
+                if (encryptedRefresh != null) putString(KEY_REFRESH_TOKEN, encryptedRefresh)
+            }
+        } catch (_: Exception) {
+            // Quedan en claro hasta el próximo arranque; ver el comentario
+            // de esta función.
+        }
+    }
+
+    private fun readToken(key: String): String? {
+        val stored = sessionPrefs.getString(key, null) ?: return null
+        // Sin prefijo es un valor legado en claro (el arranque lo cifra ya);
+        // con prefijo solo vale si el cifrado se puede abrir.
+        return if (KeystoreSessionCipher.isEncrypted(stored)) cipher.decrypt(stored) else stored
+    }
+
+    private fun storeToken(key: String, value: String?) {
+        sessionPrefs.edit {
+            if (value == null) remove(key) else putString(key, cipher.encrypt(value))
         }
     }
 
@@ -108,12 +166,12 @@ class Prefs(context: Context) : LocalStore {
     }
 
     var accessToken: String?
-        get() = sessionPrefs.getString(KEY_ACCESS_TOKEN, null)
-        set(value) = sessionPrefs.edit { putString(KEY_ACCESS_TOKEN, value) }
+        get() = readToken(KEY_ACCESS_TOKEN)
+        set(value) = storeToken(KEY_ACCESS_TOKEN, value)
 
     var refreshToken: String?
-        get() = sessionPrefs.getString(KEY_REFRESH_TOKEN, null)
-        set(value) = sessionPrefs.edit { putString(KEY_REFRESH_TOKEN, value) }
+        get() = readToken(KEY_REFRESH_TOKEN)
+        set(value) = storeToken(KEY_REFRESH_TOKEN, value)
 
     var adminEmail: String?
         get() = sessionPrefs.getString(KEY_ADMIN_EMAIL, null)
@@ -136,11 +194,14 @@ class Prefs(context: Context) : LocalStore {
         id: String?,
     ) {
         // Una sola transacción para que una interrupción no deje una sesión
-        // mezclada entre dos inicios de sesión.
+        // mezclada entre dos inicios de sesión. El cifrado va antes de la
+        // escritura: si falla, no se guarda nada a medias ni en claro.
+        val encryptedAccess = access?.let(cipher::encrypt)
+        val encryptedRefresh = refresh?.let(cipher::encrypt)
         sessionPrefs.edit {
             putString(KEY_ADMIN_EMAIL, email)
-            if (access == null) remove(KEY_ACCESS_TOKEN) else putString(KEY_ACCESS_TOKEN, access)
-            if (refresh == null) remove(KEY_REFRESH_TOKEN) else putString(KEY_REFRESH_TOKEN, refresh)
+            if (access == null) remove(KEY_ACCESS_TOKEN) else putString(KEY_ACCESS_TOKEN, encryptedAccess)
+            if (refresh == null) remove(KEY_REFRESH_TOKEN) else putString(KEY_REFRESH_TOKEN, encryptedRefresh)
             if (id == null) remove(KEY_USER_ID) else putString(KEY_USER_ID, id)
         }
     }
