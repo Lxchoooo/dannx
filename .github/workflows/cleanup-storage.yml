@@ -1,7 +1,9 @@
 name: Cleanup storage
 
 # Procesa la cola que llena purge_expired_wallpapers(). Requiere el secret
-# SUPABASE_SERVICE_ROLE_KEY; si falta, el job avisa y termina sin fallar.
+# SUPABASE_SERVICE_ROLE_KEY. En corrida programada ese secret es obligatorio:
+# sin él el job falla a propósito, para que el olvido no quede en silencio.
+# En corrida manual (workflow_dispatch) sin el secret solo avisa y termina.
 
 on:
   schedule:
