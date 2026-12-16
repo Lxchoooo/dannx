@@ -1,9 +1,20 @@
 name: Benchmark
 
-# Solo a mano: un emulador no da números representativos y cada corrida
-# cuesta varios minutos. `gh workflow run benchmark.yml`.
+# Dos caminos: la medición completa solo a mano (un emulador no da números
+# representativos y cada corrida cuesta varios minutos), y una compilación en
+# las PR que tocan el módulo, que es lo único que atrapa a tiempo una rotura de
+# R8 en las variantes de medición.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "benchmark/**"
+      - "app/src/benchmark/**"
+      - "app/build.gradle.kts"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/benchmark.yml"
 
 permissions:
   contents: read
@@ -13,9 +24,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Solo compila las variantes de medición, sin emulador: su valor es detectar
+  # que el módulo o su copia de release dejaron de compilar antes de `main`.
+  # Se llama así y no `build` para no confundirse con el job del APK release.
+  benchmark-build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      - name: Assemble the benchmark variants
+        run: ./gradlew :benchmark:assembleBenchmark :app:assembleBenchmark
+
   # Macrobenchmark: arranque y fluidez del feed sobre la variante release.
   # También genera el perfil de arranque que se versiona en la app.
   benchmark:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
