@@ -1,20 +1,15 @@
 name: CodeQL
 
 on:
+  # Sin `pull_request` a propósito: el análisis limpio tarda ~3:20 y era el
+  # techo de cada PR. Corre en `main` y en el semanal, así un hallazgo se ve
+  # igual, solo que después del merge.
   push:
     branches: [main]
     paths-ignore:
       - "**.md"
       - "docs/**"
       - "LICENSE"
-  pull_request:
-    branches: [main]
-    paths:
-      - "app/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
-      - "gradle/**"
-      - ".github/workflows/codeql.yml"
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:

@@ -28,11 +28,43 @@ permissions:
   contents: read
 
 jobs:
-  # Compuerta de corrección: lint y tests. Corre en paralelo con el build
-  # release; la publicación espera a que este job termine bien. No produce
-  # ningún APK instalable: el único artefacto para el teléfono es el release
-  # firmado del job `build`.
-  checks:
+  # Dos compuertas en paralelo: lint por un lado, tests por otro. Antes eran
+  # un solo job de ~3:40 y el tiempo se sumaba; separadas compiten por runners
+  # distintos. La publicación espera a las dos. Ninguna produce un APK
+  # instalable: el único artefacto para el teléfono es el release firmado de
+  # `build`.
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      - name: Lint
+        run: ./gradlew lintDebug
+
+      # El reporte solo se conserva cuando algo falla: en verde no hace falta
+      # y ensucia la lista de artefactos.
+      - name: Upload lint report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 7
+
+  tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -57,21 +89,11 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-android-all-14-robolectric-10818077-i7
 
-      # Los instrumentados solo corren en tags o a mano: sin este paso, un
-      # cambio de firma podía romperlos y el push no se enteraba.
-      - name: Lint, unit tests and instrumented test APK
-        run: ./gradlew lintDebug testDebugUnitTest assembleDebugAndroidTest
-
-      # Los reportes solo se conservan cuando algo falla: en verde no hacen
-      # falta y ensucian la lista de artefactos.
-      - name: Upload lint report
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: lint-report
-          path: app/build/reports/lint-results-debug.html
-          if-no-files-found: ignore
-          retention-days: 7
+      # Los instrumentados solo corren en tags o a mano, pero compilar su APK
+      # en cada PR sigue siendo la red que atrapa un cambio de firma o de
+      # fuente antes de que llegue a `main`.
+      - name: Unit tests and instrumented test APK
+        run: ./gradlew testDebugUnitTest assembleDebugAndroidTest
 
       - name: Upload test report
         if: failure()
@@ -160,7 +182,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Build release sin lint ni tests: esas compuertas viven en `checks`.
+  # Build release sin lint ni tests: esas compuertas viven en `lint` y `tests`.
   # lintVitalRelease se excluye porque lintDebug ya es la compuerta completa.
   build:
     if: >-
@@ -243,10 +265,11 @@ jobs:
         if: always()
         run: echo "ANDROID_KEYSTORE_PATH=" >> "$GITHUB_ENV"
 
-  # Publica solo versiones numeradas (tags) después de que lint/tests y el
-  # build release hayan pasado. Los pushes a main no crean releases.
+  # Publica solo versiones numeradas (tags) después de que lint, tests, el
+  # build release y el instrumentado hayan pasado. Los pushes a main no crean
+  # releases.
   publish:
-    needs: [checks, build]
+    needs: [lint, tests, build, instrumented]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
