@@ -6,6 +6,8 @@ the repository history.
 
 ## Unreleased
 
+## v1.9.5
+
 ### Privacy
 
 - Session tokens, email and user id are now encrypted on the device before
