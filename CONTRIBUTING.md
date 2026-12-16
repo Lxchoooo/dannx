@@ -80,7 +80,8 @@ docs/          # screenshots, designs and database migrations
 - Use clear commit messages. Spanish or English are both fine.
 - Fill in the pull request template: what changed, why, and how you tested it.
 - UI changes should include a screenshot or a short recording.
-- `checks` (lint + unit tests) and `debug` must be green before merging.
+- `lint` and `tests` must be green before merging; the branch ruleset requires
+  both. `benchmark-build` must also be green when it runs.
 - Never commit secrets, keystores, tokens, `local.properties`, or build outputs.
 
 ## Translations

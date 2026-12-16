@@ -83,8 +83,8 @@ docs/          # capturas, diseños y migraciones de la base
 - Usá mensajes de commit claros. Español o inglés, los dos están bien.
 - Completá la plantilla de la PR: qué cambió, por qué y cómo lo probaste.
 - Los cambios de UI deberían incluir una captura o un video corto.
-- `checks` (lint + tests unitarios) y `debug` tienen que estar verdes antes de
-  mergear.
+- `lint` y `tests` tienen que estar verdes antes de mergear; el ruleset exige
+  los dos. `benchmark-build` también, cuando corre.
 - Nunca commitees secretos, keystores, tokens, `local.properties` ni artefactos
   de build.
 

@@ -33,10 +33,9 @@ Out of scope: issues in third-party services, the Android system, or other apps.
 - The schema and policies live in `docs/migraciones/`. The migration workflow
   verifies that `collections.is_public` exists, that RLS is enabled on
   collections and items, and that the policies use that column.
-- `main` rejects deletions and force-pushes; pull requests require the `checks`
-  and `debug` checks (with a bypass for the admin role). `debug` runs only on
-  pull requests. Actions are pinned to SHA and the repository enforces SHA
-  pinning.
+- `main` rejects deletions and force-pushes; pull requests require the `lint`
+  and `tests` checks (with a bypass for the admin role). Actions are pinned to
+  SHA and the repository enforces SHA pinning.
 - There are no write deploy keys; pushes use GitHub tokens.
 - Session tokens live in private preferences excluded from device backups.
 - The release APK does not include debug logs.
