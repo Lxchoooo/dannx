@@ -296,7 +296,14 @@ jobs:
           MAPPING=$(find mapping -name 'mapping.txt' -print -quit)
           test -n "$MAPPING"
           cp "$MAPPING" DannX-mapping.txt
-          gh release create "$GITHUB_REF_NAME" DannX.apk DannX.apk.sha256 DannX-mapping.txt \
+          # El actualizador compara nombre y código. Una build de main y la
+          # release de esa misma versión comparten nombre, así que el código
+          # es lo que permite distinguirlas.
+          printf '{"versionName":"%s","versionCode":%s}\n' \
+            "${GITHUB_REF_NAME#v}" "$GITHUB_RUN_NUMBER" > DannX.version.json
+          cat DannX.version.json
+          gh release create "$GITHUB_REF_NAME" DannX.apk DannX.apk.sha256 \
+            DannX.version.json DannX-mapping.txt \
             --title "DannX $GITHUB_REF_NAME" \
             --notes-file RELEASE_NOTES.md \
             --verify-tag

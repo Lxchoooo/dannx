@@ -22,6 +22,7 @@ import com.dannx.walls.data.update.UpdateCheckPrefs
 import com.dannx.walls.data.update.UpdateCheckStore
 import com.dannx.walls.data.update.UpdateError
 import com.dannx.walls.data.update.UpdateRepository
+import com.dannx.walls.data.update.isUpdateAvailable
 import com.dannx.walls.util.StringResolver
 import com.dannx.walls.util.get
 import com.dannx.walls.util.stringResolver
@@ -56,7 +57,7 @@ class UpdateViewModel(
      * Con [force] se ignora la caché diaria; sin él se reutiliza la última
      * consulta guardada.
      */
-    fun check(currentVersion: String, force: Boolean = false) {
+    fun check(currentVersion: String, currentCode: Int, force: Boolean = false) {
         checkJob?.cancel()
         checkJob = viewModelScope.launch {
             _state.value = UpdateState.Checking
@@ -66,10 +67,10 @@ class UpdateViewModel(
                     ?: throw UpdateError.Format
                 val current = AppVersion.parse(currentVersion)
                     ?: throw UpdateError.Format
-                if (!latest.isNewerThan(current)) {
-                    _state.value = UpdateState.UpToDate(currentVersion)
-                } else {
+                if (isUpdateAvailable(latest, release.versionCode, current, currentCode)) {
                     _state.value = UpdateState.Available(release)
+                } else {
+                    _state.value = UpdateState.UpToDate(currentVersion)
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -84,7 +85,7 @@ class UpdateViewModel(
      * muestra el diálogo si hay una versión más nueva; los errores de red no
      * interrumpen a la persona.
      */
-    fun checkInBackground(currentVersion: String) {
+    fun checkInBackground(currentVersion: String, currentCode: Int) {
         if (checkJob?.isActive == true) return
         checkJob = viewModelScope.launch {
             try {
@@ -94,7 +95,7 @@ class UpdateViewModel(
                 if (release.version == checkStore.dismissedVersion()) return@launch
                 val latest = AppVersion.parse(release.version) ?: return@launch
                 val current = AppVersion.parse(currentVersion) ?: return@launch
-                if (latest.isNewerThan(current)) {
+                if (isUpdateAvailable(latest, release.versionCode, current, currentCode)) {
                     _state.value = UpdateState.Available(release)
                 }
             } catch (error: CancellationException) {
@@ -110,7 +111,7 @@ class UpdateViewModel(
      * solo llena el cartel del Inicio, sin abrir el diálogo de la pantalla de
      * Ajustes ni interrumpir una consulta manual que ya esté en curso.
      */
-    fun checkOnLaunch(currentVersion: String) {
+    fun checkOnLaunch(currentVersion: String, currentCode: Int) {
         if (!_launchPromptEnabled.value || checkJob?.isActive == true) return
         checkJob = viewModelScope.launch {
             try {
@@ -121,7 +122,7 @@ class UpdateViewModel(
                 if (release.version == postponedVersion && now() < postponedUntil) return@launch
                 val latest = AppVersion.parse(release.version) ?: return@launch
                 val current = AppVersion.parse(currentVersion) ?: return@launch
-                if (latest.isNewerThan(current)) {
+                if (isUpdateAvailable(latest, release.versionCode, current, currentCode)) {
                     _launchPrompt.value = release
                 }
             } catch (error: CancellationException) {
