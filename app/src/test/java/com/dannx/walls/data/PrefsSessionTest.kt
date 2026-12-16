@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlinx.coroutines.Dispatchers
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -35,7 +36,7 @@ class PrefsSessionTest {
 
     @Test
     fun `saveSession guarda los tokens cifrados y los lee de vuelta`() {
-        val prefs = Prefs(context, cipher = FakeSessionCipher())
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
 
         prefs.saveSession(
             email = "admin@example.com",
@@ -69,7 +70,7 @@ class PrefsSessionTest {
 
     @Test
     fun `clearSession borra los tokens guardados`() {
-        val prefs = Prefs(context, cipher = FakeSessionCipher())
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
         prefs.saveSession("admin@example.com", "access-plain", "refresh-plain", "user-1")
 
         prefs.clearSession()
@@ -88,7 +89,7 @@ class PrefsSessionTest {
             .putString("user_id", "user-1")
             .commit()
 
-        val prefs = Prefs(context, cipher = FakeSessionCipher())
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
 
         assertEquals("legacy-access", prefs.accessToken)
         assertEquals("legacy-refresh", prefs.refreshToken)
@@ -109,7 +110,7 @@ class PrefsSessionTest {
             .putString("user_id", "stored-user")
             .commit()
 
-        val prefs = Prefs(context, cipher = FakeSessionCipher())
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
 
         assertTrue(sessionPrefs.getString("access_token", null)!!.startsWith("v1:"))
         assertTrue(sessionPrefs.getString("refresh_token", null)!!.startsWith("v1:"))
@@ -128,7 +129,7 @@ class PrefsSessionTest {
             .putString("admin_email", "admin@example.com")
             .commit()
 
-        val prefs = Prefs(context, cipher = FakeSessionCipher())
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
 
         assertNull(prefs.accessToken)
         assertNull(prefs.session())

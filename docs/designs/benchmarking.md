@@ -188,6 +188,30 @@ What the run says:
 They are still a useful reference: same emulator, same image, same command, so a
 future revision can be compared against this row.
 
+## Comparison on the pre-1.9.5 main (2026-12-16)
+
+Same API 34 emulator, five iterations. Run
+[`49678591890`](https://github.com/Lxchoooo/dannx/actions/runs/49678591890)
+on the current `main`, against the generated-profile reference rows above:
+
+| Test | Metric | Median | Min–max | Reference | Δ |
+| --- | --- | --- | --- | --- | --- |
+| `coldStartup` | `timeToInitialDisplayMs` | 516 ms | 494–551 ms | 729 ms | −29% |
+| `warmStartup` | `timeToInitialDisplayMs` | 73 ms | 68–82 ms | 57 ms | +29% |
+| `feedScroll` | `frameCount` | 72 | 71–72 | 2 frames (first run) | not comparable |
+
+A second run minutes earlier on the previous `main` revision
+([`49676156935`](https://github.com/Lxchoooo/dannx/actions/runs/49676156935))
+measured 382 ms cold and 66 ms warm. The only code difference between the
+two runs is the on-device crash-report handler installed at app start,
+which does no work beyond registering the handler. The cold-start gap
+between the pair is larger than anything that change can explain, which
+matches the earlier warning in this document: cold startup moves around
+between runs on this emulator, so treat the pair as run variance, not as
+the handler's cost. The scroll test now produces 72 frames per swipe
+instead of the 2 frames of the first measurement, so its `frameCount`
+rows are not comparable across emulator images.
+
 ## Current state and next steps
 
 *   The module, the benchmarks and the manual CI job work: run
