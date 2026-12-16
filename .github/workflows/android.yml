@@ -325,6 +325,9 @@ jobs:
           printf '{"versionName":"%s","versionCode":%s}\n' \
             "${GITHUB_REF_NAME#v}" "$GITHUB_RUN_NUMBER" > DannX.version.json
           cat DannX.version.json
+          # Un archivo mal formado no rompe la app: el actualizador lo ignora y
+          # vuelve a comparar solo por nombre. Preferimos que falle la release.
+          jq -e '.versionCode | type == "number"' DannX.version.json > /dev/null
           gh release create "$GITHUB_REF_NAME" DannX.apk DannX.apk.sha256 \
             DannX.version.json DannX-mapping.txt \
             --title "DannX $GITHUB_REF_NAME" \

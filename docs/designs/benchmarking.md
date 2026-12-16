@@ -86,9 +86,9 @@ Pull requests that touch the module only compile it:
 ./gradlew :benchmark:assembleBenchmark :app:assembleBenchmark
 ```
 
-That is the step the `checks` job runs when the `changes` job detects a
-benchmark-related file, so the cost (one extra R8 pass) is paid only when it
-matters.
+That is the step the `Benchmark` workflow runs on pull requests that touch the
+module or the Gradle files, so the cost (one extra R8 pass, no emulator) is
+paid only when it matters.
 
 ## Generating a real profile
 
