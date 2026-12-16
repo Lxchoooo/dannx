@@ -85,17 +85,16 @@ class WallpaperEditorTest {
             // estado terminal visible (aplicado o error mostrado), nunca
             // que quede girando sin respuesta.
             val applyErrorText = context.getString(R.string.editor_error_apply)
+            fun applyErrorShown(): Boolean =
+                rule.onAllNodesWithText(applyErrorText).fetchSemanticsNodes().isNotEmpty()
             rule.waitUntil(timeoutMillis = TIMEOUT_MS) {
-                applied.get() != null ||
-                    rule.onNodeWithText(applyErrorText).fetchSemanticsNode() != null
+                applied.get() != null || applyErrorShown()
             }
             val appliedTarget = applied.get()
             if (appliedTarget != null) {
                 assertEquals("SYSTEM", appliedTarget)
             } else {
-                assertTrue(
-                    rule.onNodeWithText(applyErrorText).fetchSemanticsNode() != null,
-                )
+                assertTrue(applyErrorShown())
             }
             assertFalse(closed.get())
         } finally {
