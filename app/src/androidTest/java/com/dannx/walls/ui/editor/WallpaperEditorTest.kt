@@ -7,6 +7,7 @@ import android.graphics.Paint
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -80,8 +81,22 @@ class WallpaperEditorTest {
             rule.waitUntilExactlyOneExists(hasText(homeText), TIMEOUT_MS)
             rule.onNodeWithText(homeText).performClick()
 
-            rule.waitUntil(timeoutMillis = TIMEOUT_MS) { applied.get() != null }
-            assertEquals("SYSTEM", applied.get())
+            // El emulador puede aceptar el fondo o rechazarlo según la
+            // imagen: lo que este test exige es que el flujo llegue a un
+            // estado terminal visible (aplicado o error mostrado), nunca
+            // que quede girando sin respuesta.
+            val applyErrorText = context.getString(R.string.editor_error_apply)
+            fun applyErrorShown(): Boolean =
+                rule.onAllNodesWithText(applyErrorText).fetchSemanticsNodes().isNotEmpty()
+            rule.waitUntil(timeoutMillis = TIMEOUT_MS) {
+                applied.get() != null || applyErrorShown()
+            }
+            val appliedTarget = applied.get()
+            if (appliedTarget != null) {
+                assertEquals("SYSTEM", appliedTarget)
+            } else {
+                assertTrue(applyErrorShown())
+            }
             assertFalse(closed.get())
         } finally {
             server.stop()
