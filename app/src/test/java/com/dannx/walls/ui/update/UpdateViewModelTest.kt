@@ -42,7 +42,7 @@ class UpdateViewModelTest {
 
     @Test
     fun `offers a newer release`() = runTest(dispatcher) {
-        model.check("1.5.0")
+        model.check("1.5.0", 1)
         advanceUntilIdle()
 
         val state = model.state.value
@@ -52,7 +52,39 @@ class UpdateViewModelTest {
 
     @Test
     fun `reports when the current version is already the latest`() = runTest(dispatcher) {
-        model.check("1.6.0")
+        model.check("1.6.0", 1)
+        advanceUntilIdle()
+
+        assertTrue(model.state.value is UpdateState.UpToDate)
+    }
+
+    @Test
+    fun `offers the release when the name matches and the code is higher`() = runTest(dispatcher) {
+        repository.version = "1.9.5"
+        repository.versionCode = 528
+        model.check("1.9.5", 527)
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertTrue(state is UpdateState.Available)
+        assertEquals("1.9.5", (state as UpdateState.Available).release.version)
+    }
+
+    @Test
+    fun `stays up to date when the name and the code match`() = runTest(dispatcher) {
+        repository.version = "1.9.5"
+        repository.versionCode = 528
+        model.check("1.9.5", 528)
+        advanceUntilIdle()
+
+        assertTrue(model.state.value is UpdateState.UpToDate)
+    }
+
+    @Test
+    fun `ignores a lower code on the same name`() = runTest(dispatcher) {
+        repository.version = "1.9.5"
+        repository.versionCode = 520
+        model.check("1.9.5", 527)
         advanceUntilIdle()
 
         assertTrue(model.state.value is UpdateState.UpToDate)
@@ -60,7 +92,7 @@ class UpdateViewModelTest {
 
     @Test
     fun `downloads and exposes a ready file after progress`() = runTest(dispatcher) {
-        model.check("1.5.0")
+        model.check("1.5.0", 1)
         advanceUntilIdle()
 
         model.download()
@@ -77,7 +109,7 @@ class UpdateViewModelTest {
     @Test
     fun `a failed check exposes a localized error`() = runTest(dispatcher) {
         repository.error = IllegalStateException("boom")
-        model.check("1.5.0")
+        model.check("1.5.0", 1)
         advanceUntilIdle()
 
         assertEquals("mensaje", (model.state.value as UpdateState.Error).message)
@@ -85,7 +117,7 @@ class UpdateViewModelTest {
 
     @Test
     fun `background check only surfaces a newer release`() = runTest(dispatcher) {
-        model.checkInBackground("1.5.0")
+        model.checkInBackground("1.5.0", 1)
         advanceUntilIdle()
 
         assertTrue(model.state.value is UpdateState.Available)
@@ -94,7 +126,7 @@ class UpdateViewModelTest {
     @Test
     fun `background check stays silent on network errors`() = runTest(dispatcher) {
         repository.error = IllegalStateException("boom")
-        model.checkInBackground("1.5.0")
+        model.checkInBackground("1.5.0", 1)
         advanceUntilIdle()
 
         assertTrue(model.state.value is UpdateState.Idle)
@@ -112,7 +144,7 @@ class UpdateViewModelTest {
         )
         store.cached = CachedUpdate(repository.release, checkedAt = now)
 
-        model.check("1.5.0")
+        model.check("1.5.0", 1)
         advanceUntilIdle()
 
         assertEquals(0, repository.latestCalls)
@@ -131,7 +163,7 @@ class UpdateViewModelTest {
         )
         store.cached = CachedUpdate(repository.release, checkedAt = now)
 
-        model.check("1.5.0", force = true)
+        model.check("1.5.0", 1, force = true)
         advanceUntilIdle()
 
         assertEquals(1, repository.latestCalls)
@@ -151,7 +183,7 @@ class UpdateViewModelTest {
         store.cached = CachedUpdate(repository.release, checkedAt = now)
         now += 24L * 60L * 60L * 1000L
 
-        model.check("1.5.0")
+        model.check("1.5.0", 1)
         advanceUntilIdle()
 
         assertEquals(1, repository.latestCalls)
@@ -167,10 +199,10 @@ class UpdateViewModelTest {
             checkStore = store,
         )
 
-        model.check("1.5.0")
+        model.check("1.5.0", 1)
         advanceUntilIdle()
         model.dismiss()
-        model.checkInBackground("1.5.0")
+        model.checkInBackground("1.5.0", 1)
         advanceUntilIdle()
 
         assertTrue(model.state.value is UpdateState.Idle)
@@ -200,15 +232,19 @@ class UpdateViewModelTest {
         var error: Throwable? = null
         var progressCalls = 0
         var latestCalls = 0
-        val release = ReleaseInfo(
-            version = "1.6.0",
-            tagName = "v1.6.0",
-            notes = "Changes",
-            apkUrl = "https://example.com/DannX.apk",
-            checksumUrl = "https://example.com/DannX.apk.sha256",
-            htmlUrl = "https://example.com/release",
-            publishedAt = "",
-        )
+        var version: String = "1.6.0"
+        var versionCode: Int? = null
+        val release: ReleaseInfo
+            get() = ReleaseInfo(
+                version = version,
+                versionCode = versionCode,
+                tagName = "v$version",
+                notes = "Changes",
+                apkUrl = "https://example.com/DannX.apk",
+                checksumUrl = "https://example.com/DannX.apk.sha256",
+                htmlUrl = "https://example.com/release",
+                publishedAt = "",
+            )
 
         override suspend fun latestRelease(): ReleaseInfo {
             latestCalls += 1

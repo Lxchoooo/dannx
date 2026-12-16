@@ -118,7 +118,7 @@ fun SettingsScreen(
         .collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         onRefreshCacheSize()
-        updateViewModel.checkInBackground(BuildConfig.VERSION_NAME)
+        updateViewModel.checkInBackground(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
     }
     // Las dos acciones destructivas de la pantalla confirman antes: borrar la
     // caché obliga a volver a descargar, y restablecer pierde la apariencia
@@ -364,7 +364,11 @@ fun SettingsScreen(
                         )
                         TextButton(
                             onClick = {
-                                updateViewModel.check(BuildConfig.VERSION_NAME, force = true)
+                                updateViewModel.check(
+                                    BuildConfig.VERSION_NAME,
+                                    BuildConfig.VERSION_CODE,
+                                    force = true,
+                                )
                             },
                         ) {
                             Text(stringResource(R.string.settings_check_updates))

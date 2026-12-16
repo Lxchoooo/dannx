@@ -6,6 +6,11 @@ the repository history.
 
 ## Unreleased
 
+### Updates
+
+- The in-app updater now compares the version code as well as the version name,
+so a build from `main` notices the published release of that same version.
+
 ## v1.9.5
 
 ### Privacy

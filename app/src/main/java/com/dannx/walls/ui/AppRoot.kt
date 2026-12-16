@@ -236,7 +236,7 @@ private fun MainApp(
         }
     }
     LaunchedEffect(Unit) {
-        updateViewModel.checkOnLaunch(BuildConfig.VERSION_NAME)
+        updateViewModel.checkOnLaunch(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
     }
     val wallpaperFiles = remember(context) { WallpaperFiles(context) }
     val backStackEntry by navController.currentBackStackEntryAsState()

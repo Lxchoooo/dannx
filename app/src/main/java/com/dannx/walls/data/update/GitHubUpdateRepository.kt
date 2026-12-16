@@ -57,8 +57,12 @@ class GitHubUpdateRepository(
                 ?: throw UpdateError.MissingAsset(APK_NAME)
             val checksum = release.assets.firstOrNull { it.name == CHECKSUM_NAME }
                 ?: throw UpdateError.MissingAsset(CHECKSUM_NAME)
+            // Opcional a propósito: las releases anteriores a la 1.9.6 no
+            // traen el código y tienen que seguir funcionando.
+            val versionAsset = release.assets.firstOrNull { it.name == VERSION_ASSET_NAME }
             ReleaseInfo(
                 version = version.raw,
+                versionCode = fetchVersionCode(versionAsset?.downloadUrl),
                 tagName = release.tagName,
                 notes = release.body.orEmpty(),
                 apkUrl = apk.downloadUrl,
@@ -154,6 +158,21 @@ class GitHubUpdateRepository(
         }
     }
 
+    /**
+     * Código de versión publicado con la release. Se lee de un asset aparte
+     * porque el listado de releases solo expone el nombre del tag. Si falta o
+     * viene mal, la comparación queda solo por nombre, como antes.
+     */
+    private fun fetchVersionCode(url: String?): Int? {
+        if (url.isNullOrBlank()) return null
+        return try {
+            val body = requestText(url, accept = "application/json")
+            json.decodeFromString<VersionAssetDto>(body).versionCode
+        } catch (error: Exception) {
+            null
+        }
+    }
+
     private fun fetchChecksum(url: String): String {
         val text = requestText(
             url = url,
@@ -205,10 +224,17 @@ class GitHubUpdateRepository(
         @SerialName("browser_download_url") val downloadUrl: String = "",
     )
 
+    /** Contenido de `DannX.version.json`, publicado desde la 1.9.6. */
+    @Serializable
+    private data class VersionAssetDto(
+        val versionCode: Int? = null,
+    )
+
     private companion object {
         const val REPO_URL = "https://api.github.com/repos/Lxchoooo/dannx"
         const val APK_NAME = "DannX.apk"
         const val CHECKSUM_NAME = "DannX.apk.sha256"
+        const val VERSION_ASSET_NAME = "DannX.version.json"
         const val UPDATES_FOLDER = "updates"
         const val USER_AGENT = "DannX-Android"
         val HASH_PATTERN = Regex("^[a-fA-F0-9]{64}$")

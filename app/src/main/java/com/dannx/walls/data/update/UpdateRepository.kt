@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ReleaseInfo(
     val version: String,
+    /** Código publicado junto a la release; null en las versiones anteriores. */
+    val versionCode: Int? = null,
     val tagName: String,
     val notes: String,
     val apkUrl: String,
