@@ -31,13 +31,16 @@ git tag -a vX.Y.Z -m "DannX X.Y.Z"
 git push origin vX.Y.Z
 ```
 
-The tag run repeats all the checks and then publishes `DannX.apk` and
-`DannX.apk.sha256` with the notes from step 1.
+The tag run repeats all the checks and then publishes `DannX.apk`,
+`DannX.apk.sha256`, `DannX.version.json` and `DannX-mapping.txt` with the notes
+from step 1.
 
 ## 5. Check the result
 
 - The release is not a draft or a pre-release.
-- Both assets are present and the checksum matches the APK.
+- All four assets are present. `DannX.apk.sha256` matches the APK and
+  `DannX.version.json` carries the version code of that run, which is what lets
+  the in-app updater tell a build from `main` apart from the release.
 - The APK reports the new version and installs on top of the previous one.
 
 ## After the release
