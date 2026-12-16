@@ -44,8 +44,8 @@ GitHub UI or API. Verified with the API on 2026-11-15:
 - **Default `GITHUB_TOKEN`**: read-only, and workflows cannot approve pull
   requests.
 - **Ruleset for `main`**: requires pull requests and the Android CI
-  `checks` job, blocks force-pushes and deletions, with an `always` bypass
-  for the Admin role.
+  `lint` and `tests` jobs, blocks force-pushes and deletions, with an `always`
+  bypass for the Admin role.
 
 Still pending:
 
