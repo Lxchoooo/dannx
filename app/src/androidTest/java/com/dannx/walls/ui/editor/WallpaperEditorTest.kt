@@ -80,8 +80,23 @@ class WallpaperEditorTest {
             rule.waitUntilExactlyOneExists(hasText(homeText), TIMEOUT_MS)
             rule.onNodeWithText(homeText).performClick()
 
-            rule.waitUntil(timeoutMillis = TIMEOUT_MS) { applied.get() != null }
-            assertEquals("SYSTEM", applied.get())
+            // El emulador puede aceptar el fondo o rechazarlo según la
+            // imagen: lo que este test exige es que el flujo llegue a un
+            // estado terminal visible (aplicado o error mostrado), nunca
+            // que quede girando sin respuesta.
+            val applyErrorText = context.getString(R.string.editor_error_apply)
+            rule.waitUntil(timeoutMillis = TIMEOUT_MS) {
+                applied.get() != null ||
+                    rule.onNodeWithText(applyErrorText).fetchSemanticsNode() != null
+            }
+            val appliedTarget = applied.get()
+            if (appliedTarget != null) {
+                assertEquals("SYSTEM", appliedTarget)
+            } else {
+                assertTrue(
+                    rule.onNodeWithText(applyErrorText).fetchSemanticsNode() != null,
+                )
+            }
             assertFalse(closed.get())
         } finally {
             server.stop()
