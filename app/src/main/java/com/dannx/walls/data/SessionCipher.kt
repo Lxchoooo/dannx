@@ -64,9 +64,24 @@ class KeystoreSessionCipher(
 
     private val keyLock = Any()
 
-    private fun secretKey(): SecretKey = synchronized(keyLock) {
+    // La clave se resuelve una vez por proceso: cargar el almacén en cada
+    // lectura de sesión era trabajo de más en el arranque y en cada
+    // renovación, justo donde la actividad todavía no respondió el primer
+    // frame. El ciphertext no cambia; solo se evita repetir la carga.
+    @Volatile
+    private var cachedKey: SecretKey? = null
+
+    private fun secretKey(): SecretKey {
+        cachedKey?.let { return it }
+        return synchronized(keyLock) {
+            cachedKey?.let { return@synchronized it }
+            loadOrCreateKey().also { cachedKey = it }
+        }
+    }
+
+    private fun loadOrCreateKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(alias, null) as? SecretKey)?.let { return@synchronized it }
+        (store.getKey(alias, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         val spec = KeyGenParameterSpec.Builder(
             alias,
