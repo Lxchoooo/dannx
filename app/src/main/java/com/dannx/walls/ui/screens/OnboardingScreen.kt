@@ -517,7 +517,13 @@ private fun Reveal(
 
 /**
  * Insignia de las páginas de descubrimiento: tarjeta con gradiente del acento,
- * borde de luz y una flotación lenta. En lite queda quieta y sin sombra de color.
+ * borde de luz y una flotación lenta. En lite queda quieta.
+ *
+ * Sin sombra: la sombra con tinte sobre esta forma cóncava obliga a HWUI a
+ * teselar la sombra exacta de la galleta en cada frame, y en algunos
+ * teléfonos esa teselación no termina nunca (el RenderThread queda girando
+ * en la sombra cóncava y el primer frame de la bienvenida no completa).
+ * El borde de luz ya separa la tarjeta del fondo.
  */
 @Composable
 private fun PageBadge(icon: ImageVector?, accent: Color, liteMode: Boolean) {
@@ -563,12 +569,6 @@ private fun PageBadge(icon: ImageVector?, accent: Color, liteMode: Boolean) {
                 translationY = -(t - 0.5f) * 10.dp.toPx()
                 rotationZ = (t - 0.5f) * 3f
             }
-            .shadow(
-                elevation = 18.dp,
-                shape = badgeShape,
-                ambientColor = accent.copy(alpha = 0.5f),
-                spotColor = accent.copy(alpha = 0.7f),
-            )
             .clip(badgeShape)
             .background(badgeFill)
             .border(
