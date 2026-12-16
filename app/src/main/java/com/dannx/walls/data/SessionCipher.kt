@@ -92,7 +92,7 @@ class KeystoreSessionCipher(
             .setKeySize(KEY_SIZE_BITS)
             .build()
         generator.init(spec)
-        generator.generateKey()
+        return generator.generateKey()
     }
 
     companion object {
