@@ -8,12 +8,12 @@
     <string name="onboarding_next">Siguiente</string>
     <string name="onboarding_page_of">Página %1$d de %2$d</string>
     <string name="onboarding_start">Entrar</string>
-    <string name="onboarding_title_1">No buscabas un fondo.</string>
-    <string name="onboarding_message_1">Buscabas otra forma de mirar.</string>
-    <string name="onboarding_title_2">Hay fondos que se reconocen.</string>
-    <string name="onboarding_message_2">No hace falta buscarlos: aparecen.</string>
-    <string name="onboarding_title_3">Y ya es tu pantalla.</string>
-    <string name="onboarding_message_3">Sin ceremonia.</string>
+    <string name="onboarding_title_1">No es otra app de fondos.</string>
+    <string name="onboarding_message_1">Un feed chico, elegido por personas. Se recorre, se busca y se guarda lo que gusta.</string>
+    <string name="onboarding_title_2">Encontrar uno lleva segundos.</string>
+    <string name="onboarding_message_2">Búsqueda, tags y colores — y un fondo nuevo cada día.</string>
+    <string name="onboarding_title_3">Después, tu pantalla.</string>
+    <string name="onboarding_message_3">Se aplica en inicio, bloqueo o ambos, desde su página.</string>
 
     <string name="apply_sheet_title">Aplicar como</string>
     <string name="apply_system">Pantalla de inicio</string>

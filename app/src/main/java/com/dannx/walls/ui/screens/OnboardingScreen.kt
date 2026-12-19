@@ -49,7 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Button
@@ -123,7 +123,7 @@ fun OnboardingScreen(
             OnboardingPage(
                 title = R.string.onboarding_title_2,
                 message = R.string.onboarding_message_2,
-                icon = Icons.Rounded.AutoAwesome,
+                icon = Icons.Rounded.Explore,
             ),
             OnboardingPage(
                 title = R.string.onboarding_title_3,

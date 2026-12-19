@@ -8,12 +8,12 @@
     <string name="onboarding_next">Next</string>
     <string name="onboarding_page_of">Page %1$d of %2$d</string>
     <string name="onboarding_start">Step in</string>
-    <string name="onboarding_title_1">Not another wallpaper.</string>
-    <string name="onboarding_message_1">A different way to see.</string>
-    <string name="onboarding_title_2">Some images find you first.</string>
-    <string name="onboarding_message_2">You don\'t look for them; they show up.</string>
-    <string name="onboarding_title_3">And then it\'s your screen.</string>
-    <string name="onboarding_message_3">No ceremony, no fuss.</string>
+    <string name="onboarding_title_1">Not another wallpaper app.</string>
+    <string name="onboarding_message_1">A small feed, picked by people. Scroll it, search it, save what you love.</string>
+    <string name="onboarding_title_2">Finding one takes seconds.</string>
+    <string name="onboarding_message_2">Search, tags, colors — and a new wallpaper every day.</string>
+    <string name="onboarding_title_3">Then it\'s in your hands.</string>
+    <string name="onboarding_message_3">Apply it to home, lock screen, or both, straight from its page.</string>
 
     <string name="apply_sheet_title">Apply as</string>
     <string name="apply_system">Home screen</string>
