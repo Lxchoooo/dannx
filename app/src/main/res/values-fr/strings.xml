@@ -8,12 +8,12 @@
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_page_of">Page %1$d sur %2$d</string>
     <string name="onboarding_start">Entrer</string>
-    <string name="onboarding_title_1">Pas juste un fond d\'écran.</string>
-    <string name="onboarding_message_1">Une autre façon de regarder.</string>
-    <string name="onboarding_title_2">Certains fonds se reconnaissent.</string>
-    <string name="onboarding_message_2">Pas besoin de les chercher : ils arrivent.</string>
-    <string name="onboarding_title_3">Et c\'est déjà votre écran.</string>
-    <string name="onboarding_message_3">Sans cérémonie.</string>
+    <string name="onboarding_title_1">Pas une autre appli de fonds d\'écran.</string>
+    <string name="onboarding_message_1">Un petit flux, choisi par des gens. Parcourez-le, cherchez-y, gardez vos préférés.</string>
+    <string name="onboarding_title_2">En trouver un prend quelques secondes.</string>
+    <string name="onboarding_message_2">Recherche, tags, couleurs — et un nouveau fond chaque jour.</string>
+    <string name="onboarding_title_3">Ensuite, il est à vous.</string>
+    <string name="onboarding_message_3">Appliquez-le sur l\'écran d\'accueil, de verrouillage ou les deux, depuis sa page.</string>
 
     <string name="apply_sheet_title">Appliquer comme</string>
     <string name="apply_system">Écran d\'accueil</string>

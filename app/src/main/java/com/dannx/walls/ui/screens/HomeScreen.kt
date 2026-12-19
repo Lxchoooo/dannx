@@ -44,7 +44,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.FiberNew
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -960,19 +961,6 @@ fun HomeScreen(
                 }
             }
 
-            if (plainFeed && newWallpapers.size >= 2) {
-                item(key = "new", span = { GridItemSpan(maxLineSpan) }) {
-                    HomeWallpaperRow(
-                        title = stringResource(R.string.home_section_new),
-                        icon = Icons.Rounded.AutoAwesome,
-                        wallpapers = newWallpapers,
-                        favorites = favorites,
-                        onOpen = onOpenWallpaper,
-                        onToggleFavorite = onToggleFavorite,
-                    )
-                }
-            }
-
             if (plainFeed && state.downloadedWallpapers.isNotEmpty()) {
                 item(key = "downloads", span = { GridItemSpan(maxLineSpan) }) {
                     HomeWallpaperRow(
@@ -1021,6 +1009,19 @@ fun HomeScreen(
                             onPick = onPickOrder,
                         )
                     }
+                }
+            }
+
+            if (plainFeed && newWallpapers.size >= 2) {
+                item(key = "new", span = { GridItemSpan(maxLineSpan) }) {
+                    HomeWallpaperRow(
+                        title = stringResource(R.string.home_section_new),
+                        icon = Icons.Rounded.FiberNew,
+                        wallpapers = newWallpapers,
+                        favorites = favorites,
+                        onOpen = onOpenWallpaper,
+                        onToggleFavorite = onToggleFavorite,
+                    )
                 }
             }
 
@@ -1230,7 +1231,7 @@ private fun HomeDailyCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = Icons.Rounded.CalendarToday,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(16.dp),
