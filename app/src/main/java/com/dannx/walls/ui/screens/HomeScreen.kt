@@ -125,7 +125,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil.imageLoader
+import coil3.SingletonImageLoader
 import com.dannx.walls.BuildConfig
 import com.dannx.walls.ErrorKind
 import com.dannx.walls.R
@@ -363,7 +363,7 @@ fun HomeScreen(
         }
         delay(300)
         state.wallpapers.take(PRECACHE_COUNT).forEach { wallpaper ->
-            context.imageLoader.enqueue(
+            SingletonImageLoader.get(context).enqueue(
                 wallpaperThumbRequest(context, wallpaper),
             )
         }

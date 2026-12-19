@@ -173,6 +173,7 @@ dependencies {
     implementation(libs.material.color.utilities)
 
     implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)

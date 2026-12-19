@@ -2,9 +2,11 @@ package com.dannx.walls.data
 
 import android.content.Context
 import androidx.core.graphics.drawable.toBitmap
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.SingletonImageLoader
+import coil3.asDrawable
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -31,9 +33,9 @@ class CoilWallpaperColorResolver(
             .size(SAMPLE_SIZE)
             .allowHardware(false)
             .build()
-        val drawable = (context.imageLoader.execute(request) as? SuccessResult)?.drawable
+        val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
             ?: return null
-        val bitmap = drawable.toBitmap()
+        val bitmap = image.asDrawable(context.resources).toBitmap()
         if (bitmap.width <= 0 || bitmap.height <= 0) return null
 
         return withContext(Dispatchers.Default) {
