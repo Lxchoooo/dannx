@@ -9,10 +9,11 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.core.graphics.drawable.toBitmap
-import coil.Coil
-import coil.request.ErrorResult
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.SingletonImageLoader
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.request.SuccessResult
 import com.dannx.walls.MainActivity
 import com.dannx.walls.R
 import com.dannx.walls.data.Prefs
@@ -111,7 +112,7 @@ class DailyWallpaperWidget : AppWidgetProvider() {
     private suspend fun loadDailyBitmap(context: Context, wallpaper: Wallpaper): Bitmap? {
         val url = wallpaper.thumbUrl.ifBlank { wallpaper.imageUrl }
         if (url.isBlank()) return null
-        val result = Coil.imageLoader(context).execute(
+        val result = SingletonImageLoader.get(context).execute(
             ImageRequest.Builder(context)
                 .data(url)
                 .size(480)
@@ -119,7 +120,7 @@ class DailyWallpaperWidget : AppWidgetProvider() {
                 .build(),
         )
         return when (result) {
-            is SuccessResult -> result.drawable.toBitmap().fitWidgetBudget()
+            is SuccessResult -> result.image.asDrawable(context.resources).toBitmap().fitWidgetBudget()
             is ErrorResult -> {
                 Log.w(TAG, "Coil no pudo bajar el fondo del widget", result.throwable)
                 null

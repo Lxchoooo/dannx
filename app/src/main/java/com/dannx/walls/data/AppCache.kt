@@ -1,8 +1,8 @@
 package com.dannx.walls.data
 
 import android.content.Context
-import coil.annotation.ExperimentalCoilApi
-import coil.imageLoader
+import coil3.annotation.ExperimentalCoilApi
+import coil3.SingletonImageLoader
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,12 +49,12 @@ interface ImageCacheStore {
 @OptIn(ExperimentalCoilApi::class)
 class CoilImageCache(private val context: Context) : ImageCacheStore {
     override suspend fun sizeBytes(): Long = withContext(Dispatchers.IO) {
-        runCatching { context.imageLoader.diskCache?.size ?: 0L }.getOrDefault(0L)
+        runCatching { SingletonImageLoader.get(context).diskCache?.size ?: 0L }.getOrDefault(0L)
     }
 
     override suspend fun clear() {
         withContext(Dispatchers.IO) {
-            runCatching { context.imageLoader.diskCache?.clear() }
+            runCatching { SingletonImageLoader.get(context).diskCache?.clear() }
         }
     }
 }

@@ -48,7 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.theme.DannXTheme
 import com.dannx.walls.util.WallpaperFiles

@@ -1,12 +1,15 @@
 package com.dannx.walls
 
 import android.app.Application
+import android.content.Context
 import android.os.Build
 import android.os.Process
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.bitmapFactoryMaxParallelism
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.dannx.walls.data.CrashReports
 import com.dannx.walls.data.LastCrashStore
 import com.dannx.walls.data.WallsApi
@@ -14,7 +17,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 import okhttp3.OkHttpClient
 
-class App : Application(), ImageLoaderFactory {
+class App : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
@@ -51,16 +54,15 @@ class App : Application(), ImageLoaderFactory {
             }
         }
     }
-    override fun newImageLoader(): ImageLoader {
-        val context = this
+    override fun newImageLoader(context: Context): ImageLoader {
         return ImageLoader.Builder(context)
             .crossfade(false)
             .bitmapFactoryMaxParallelism(2)
             // El caché de memoria por defecto es un cuarto de la memoria de la
             // app; con muchas miniaturas en una tablet conviene dejar aire.
             .memoryCache {
-                MemoryCache.Builder(context)
-                    .maxSizePercent(0.20)
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.20)
                     .build()
             }
             // Coil calcula el caché de disco como un porcentaje del espacio
@@ -77,13 +79,19 @@ class App : Application(), ImageLoaderFactory {
             // imágenes reutilizan el TLS ya abierto sin competir por el mismo
             // dispatcher que las llamadas de datos. Los tiempos se repiten
             // porque un builder nuevo no hereda los del cliente base.
-            .okHttpClient {
-                OkHttpClient.Builder()
-                    .connectionPool(WallsApi.defaultClient().connectionPool)
-                    .connectTimeout(15, TimeUnit.SECONDS)
-                    .readTimeout(45, TimeUnit.SECONDS)
-                    .retryOnConnectionFailure(true)
-                    .build()
+            .components {
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        callFactory = {
+                            OkHttpClient.Builder()
+                                .connectionPool(WallsApi.defaultClient().connectionPool)
+                                .connectTimeout(15, TimeUnit.SECONDS)
+                                .readTimeout(45, TimeUnit.SECONDS)
+                                .retryOnConnectionFailure(true)
+                                .build()
+                        },
+                    ),
+                )
             }
             .build()
     }

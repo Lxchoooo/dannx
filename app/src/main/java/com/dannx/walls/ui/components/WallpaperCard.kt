@@ -74,7 +74,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp as lerpDp
-import coil.request.ImageRequest
+import coil3.request.ImageRequest
+import coil3.request.allowRgb565
 import com.dannx.walls.R
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.ui.theme.LocalLiteMode

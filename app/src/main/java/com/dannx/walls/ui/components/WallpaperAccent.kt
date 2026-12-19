@@ -15,9 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmapOrNull
 import androidx.core.graphics.get
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.request.SuccessResult
 import com.dannx.walls.ui.theme.LocalLiteMode
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
@@ -106,8 +107,8 @@ private suspend fun extractAccent(context: Context, url: String): Color? {
         .size(64)
         .allowHardware(false)
         .build()
-    val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
-    val bitmap = (result as? SuccessResult)?.drawable?.toBitmapOrNull() ?: return null
+    val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
+    val bitmap = (result as? SuccessResult)?.image?.asDrawable(context.resources)?.toBitmapOrNull() ?: return null
     return withContext(Dispatchers.Default) { averageColor(bitmap) }
 }
 
