@@ -10,12 +10,14 @@ import coil3.bitmapFactoryMaxParallelism
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
 import com.dannx.walls.data.CrashReports
 import com.dannx.walls.data.LastCrashStore
 import com.dannx.walls.data.WallsApi
 import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 import okhttp3.OkHttpClient
+import okio.Path.Companion.toOkioPath
 
 class App : Application(), SingletonImageLoader.Factory {
 
@@ -71,7 +73,7 @@ class App : Application(), SingletonImageLoader.Factory {
             // pantalla de caché de Ajustes.
             .diskCache {
                 DiskCache.Builder()
-                    .directory(context.cacheDir.resolve("image_cache"))
+                    .directory(context.cacheDir.resolve("image_cache").toOkioPath())
                     .maxSizeBytes(256L * 1024 * 1024)
                     .build()
             }

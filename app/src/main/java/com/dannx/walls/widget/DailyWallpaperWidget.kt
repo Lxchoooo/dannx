@@ -10,6 +10,7 @@ import android.util.Log
 import android.widget.RemoteViews
 import androidx.core.graphics.drawable.toBitmap
 import coil3.SingletonImageLoader
+import coil3.asDrawable
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.allowHardware

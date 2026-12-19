@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmapOrNull
 import androidx.core.graphics.get
 import coil3.SingletonImageLoader
+import coil3.asDrawable
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.SuccessResult

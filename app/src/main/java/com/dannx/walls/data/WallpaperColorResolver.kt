@@ -3,6 +3,7 @@ package com.dannx.walls.data
 import android.content.Context
 import androidx.core.graphics.drawable.toBitmap
 import coil3.SingletonImageLoader
+import coil3.asDrawable
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.SuccessResult
