@@ -12,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -71,6 +72,10 @@ fun StatefulImage(
         }
     }
     val painter = rememberAsyncImagePainter(model = request)
+    // En Coil 3 el estado del painter es un StateFlow: sin coleccionarlo, las
+    // comparaciones de tipo nunca se cumplen. Empty es el primer frame, así
+    // que cuenta como cargando igual que Loading.
+    val painterState by painter.state.collectAsState()
     Box(modifier = modifier) {
         FoundationImage(
             painter = painter,
@@ -81,7 +86,8 @@ fun StatefulImage(
         if (animateLoading) {
             // Solo una imagen grande (el hero): sí conviene ver el giro y el
             // error mientras carga en primer plano.
-            when (painter.state) {
+            when (painterState) {
+                is AsyncImagePainter.State.Empty,
                 is AsyncImagePainter.State.Loading -> Box(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -98,7 +104,7 @@ fun StatefulImage(
             // sola. Con `derivedStateOf` la composición solo se invalida si
             // aparece un error.
             val failed by remember(painter) {
-                derivedStateOf { painter.state is AsyncImagePainter.State.Error }
+                derivedStateOf { painterState is AsyncImagePainter.State.Error }
             }
             if (failed) ImageError()
         }
