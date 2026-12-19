@@ -11,6 +11,8 @@ the repository history.
 - Home now has a Downloaded row with the wallpapers saved to the gallery,
 most recent first, so a download stays within reach even after it leaves
 the feed.
+- Tapping the daily wallpaper widget now opens that wallpaper instead of
+the home feed.
 
 ### Updates
 

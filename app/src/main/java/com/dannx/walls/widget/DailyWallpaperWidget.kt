@@ -26,6 +26,18 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
+ * Intent del widget: abre la app en el detalle del fondo del día. Sin fondo
+ * disponible (primer uso sin red) abre Inicio, como antes.
+ */
+internal fun dailyWallpaperIntent(context: Context, wallpaperId: String?): Intent =
+    Intent(context, MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        if (!wallpaperId.isNullOrBlank()) {
+            putExtra(MainActivity.EXTRA_WALLPAPER_ID, wallpaperId)
+        }
+    }
+
+/**
  * Widget de pantalla de inicio con el fondo del día: el mismo que muestra la
  * tarjeta en la app. Reutiliza la elección guardada en el teléfono y, si no
  * está, la pide al catálogo con la misma semilla por fecha del ViewModel, así
@@ -49,13 +61,15 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         val pending = goAsync()
         scope.launch {
             try {
-                val bitmap = loadDailyBitmap(context)
+                val wallpaper = loadDaily(context)
+                if (wallpaper == null) {
+                    Log.w(TAG, "Sin fondo diario disponible (¿sin red en el primer uso?)")
+                }
+                val bitmap = wallpaper?.let { loadDailyBitmap(context, it) }
                 val launch = PendingIntent.getActivity(
                     context,
                     0,
-                    Intent(context, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    },
+                    dailyWallpaperIntent(context, wallpaper?.id),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
                 appWidgetIds.forEach { widgetId ->
@@ -94,11 +108,7 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         return picked
     }
 
-    private suspend fun loadDailyBitmap(context: Context): Bitmap? {
-        val wallpaper = loadDaily(context) ?: run {
-            Log.w(TAG, "Sin fondo diario disponible (¿sin red en el primer uso?)")
-            return null
-        }
+    private suspend fun loadDailyBitmap(context: Context, wallpaper: Wallpaper): Bitmap? {
         val url = wallpaper.thumbUrl.ifBlank { wallpaper.imageUrl }
         if (url.isBlank()) return null
         val result = Coil.imageLoader(context).execute(
