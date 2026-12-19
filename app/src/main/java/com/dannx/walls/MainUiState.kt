@@ -167,6 +167,12 @@ data class UiState(
     val message: String? = null,
     val messageAction: MessageAction? = null,
     val downloadedIds: Set<String> = emptySet(),
+    /**
+     * Fondos descargados ya resueltos a objeto, de lo último bajado a lo
+     * primero. Incluye los que están en el feed y los que solo se pidieron
+     * por id; es la lista canónica de la fila de descargas de Inicio.
+     */
+    val downloadedExtras: List<Wallpaper> = emptyList(),
     val downloadPrompt: DownloadPrompt? = null,
     val offline: Boolean = false,
     val selectedUploadUri: String? = null,
@@ -234,6 +240,31 @@ data class UiState(
             favoriteExtras.forEach { wallpaper ->
                 if (seen.add(wallpaper.id) &&
                     wallpaper.id in favorites &&
+                    !wallpaper.isDeleted
+                ) {
+                    add(wallpaper)
+                }
+            }
+        }
+    }
+
+    val downloadedWallpapers: List<Wallpaper> by lazy {
+        // `downloadedExtras` ya viene ordenado de lo último bajado a lo
+        // primero (lo arma `loadMissingDownloads` y las descargas nuevas se
+        // anteponen); el feed solo aporta los que el extras todavía no tenga.
+        val seen = HashSet<String>(downloadedExtras.size + wallpapers.size)
+        buildList(downloadedIds.size) {
+            downloadedExtras.forEach { wallpaper ->
+                if (seen.add(wallpaper.id) &&
+                    wallpaper.id in downloadedIds &&
+                    !wallpaper.isDeleted
+                ) {
+                    add(wallpaper)
+                }
+            }
+            wallpapers.forEach { wallpaper ->
+                if (seen.add(wallpaper.id) &&
+                    wallpaper.id in downloadedIds &&
                     !wallpaper.isDeleted
                 ) {
                     add(wallpaper)

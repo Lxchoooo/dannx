@@ -134,6 +134,7 @@ class MainViewModel(
     private var studioJob: Job? = null
     private var uploadJob: Job? = null
     private var favoritesJob: Job? = null
+    private var downloadsJob: Job? = null
     /** Inicio de sesión y restauración: se cancelan al cerrar sesión. */
     private var authJob: Job? = null
     private val _state = MutableStateFlow(
@@ -1186,6 +1187,63 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Completa la fila de descargas de Inicio con los fondos que la persona
+     * guardó en el teléfono, de lo último bajado a lo primero. Los que ya
+     * están en memoria no piden red; el resto se pide por id, igual que los
+     * favoritos fuera del feed. Sin red queda lo que haya en memoria y se
+     * reintenta la próxima vez que se abre Inicio.
+     */
+    fun loadMissingDownloads() {
+        val current = _state.value
+        if (current.downloadedIds.isEmpty()) return
+        if (downloadsJob?.isActive == true) return
+        // El conjunto conserva el orden en que se bajaron (el mapa de Prefs
+        // inserta al final cada descarga nueva); al revés queda lo último
+        // bajado primero.
+        val orderedIds = current.downloadedIds.toList().asReversed()
+        val known = (current.wallpapers + current.downloadedExtras)
+            .associateBy { it.id }
+        val missing = orderedIds.filterNot { it in known }
+        if (missing.isEmpty()) {
+            val extras = orderedIds.mapNotNull { known[it] }
+            if (extras != current.downloadedExtras) {
+                _state.update { it.copy(downloadedExtras = extras) }
+            }
+            return
+        }
+        if (!current.isDemo && !isOnline()) {
+            _state.update { state ->
+                val remembered = (state.wallpapers + state.downloadedExtras)
+                    .associateBy { it.id }
+                state.copy(
+                    downloadedExtras = state.downloadedIds.toList().asReversed()
+                        .mapNotNull { remembered[it] },
+                )
+            }
+            return
+        }
+        downloadsJob = viewModelScope.launch {
+            val loaded = try {
+                api.loadWallpapersByIds(missing)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Sin red se reintenta la próxima vez que se abre Inicio.
+                emptyList()
+            }
+            if (loaded.isNotEmpty()) cacheFeed(loaded)
+            _state.update { state ->
+                val resolved = (state.wallpapers + state.downloadedExtras + loaded)
+                    .associateBy { it.id }
+                state.copy(
+                    downloadedExtras = state.downloadedIds.toList().asReversed()
+                        .mapNotNull { resolved[it] },
+                )
+            }
+        }
+    }
+
     fun signIn(email: String, password: String) {
         if (email.isBlank() || password.isBlank()) {
             _state.update { it.copy(message = strings.get(R.string.msg_enter_credentials)) }
@@ -1267,6 +1325,7 @@ class MainViewModel(
                 favorites = emptySet(),
                 recentSearches = emptyList(),
                 downloadedIds = emptySet(),
+                downloadedExtras = emptyList(),
                 collectionItems = fallback,
                 collections = if (fallback.isEmpty()) {
                     LoadState.Empty
@@ -2262,6 +2321,7 @@ class MainViewModel(
         trashWallpapers = trashWallpapers.filterNot { it.id in ids },
         favorites = favorites - ids,
         favoriteExtras = favoriteExtras.filterNot { it.id in ids },
+        downloadedExtras = downloadedExtras.filterNot { it.id in ids },
         collectionItems = collectionItems.map { collection ->
             if (collection.wallpaperIds.none { it in ids }) {
                 collection
@@ -3097,6 +3157,7 @@ class MainViewModel(
             wallpapers = wallpapers.filterNot { it.id in ids },
             adminWallpapers = adminWallpapers.filterNot { it.id in ids },
             favoriteExtras = favoriteExtras.filterNot { it.id in ids },
+            downloadedExtras = downloadedExtras.filterNot { it.id in ids },
             trashWallpapers = (trashWallpapers.filterNot { it.id in ids } + trashed)
                 .distinctBy { it.id },
             message = message,

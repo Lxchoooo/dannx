@@ -98,6 +98,8 @@ class WallpaperActionsController(
                 state.update {
                     it.copy(
                         downloadedIds = it.downloadedIds + wallpaper.id,
+                        downloadedExtras = listOf(wallpaper) +
+                            it.downloadedExtras.filterNot { wall -> wall.id == wallpaper.id },
                         message = strings.get(R.string.msg_saved_gallery),
                         messageAction = MessageAction.OpenFile(
                             label = strings.get(R.string.action_open),
@@ -132,6 +134,7 @@ class WallpaperActionsController(
             var saved = 0
             var failed = 0
             val savedIds = mutableSetOf<String>()
+            val savedWallpapers = mutableListOf<Wallpaper>()
             try {
                 wallpapers.forEachIndexed { index, wallpaper ->
                     try {
@@ -150,6 +153,7 @@ class WallpaperActionsController(
                         }
                         prefs.rememberDownload(wallpaper.id, uri)
                         savedIds += wallpaper.id
+                        savedWallpapers += wallpaper
                         saved += 1
                     } catch (error: CancellationException) {
                         throw error
@@ -162,6 +166,8 @@ class WallpaperActionsController(
                 state.update {
                     it.copy(
                         downloadedIds = it.downloadedIds + savedIds,
+                        downloadedExtras = savedWallpapers.asReversed() +
+                            it.downloadedExtras.filterNot { wall -> wall.id in savedIds },
                         message = strings.get(R.string.msg_saved_many, saved, failed),
                         messageAction = null,
                     )

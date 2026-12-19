@@ -402,6 +402,7 @@ class FakeStore : LocalStore {
     override fun downloadedUri(wallpaperId: String): String? = downloads[wallpaperId]
 
     override fun rememberDownload(wallpaperId: String, uri: String) {
+        downloads.remove(wallpaperId)
         downloads[wallpaperId] = uri
     }
 

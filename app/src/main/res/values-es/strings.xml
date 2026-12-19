@@ -130,6 +130,7 @@
     <string name="home_section_explore">Explorar</string>
     <string name="home_section_results">Resultados</string>
     <string name="home_section_new">Nuevos</string>
+    <string name="home_section_downloaded">Descargados</string>
     <string name="home_order_recent">Recientes</string>
     <string name="home_order_random">Aleatorio</string>
     <string name="home_order_selected">Seleccionado</string>

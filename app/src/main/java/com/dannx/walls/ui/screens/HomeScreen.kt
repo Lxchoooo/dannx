@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -221,6 +222,7 @@ fun HomeScreen(
     onSearchSubmit: () -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
     onLoadMore: () -> Unit = {},
+    onDownloadsVisible: () -> Unit = {},
 ) {
     if (BuildConfig.DEBUG) {
         SideEffect { DebugRecompositionCounters.home++ }
@@ -296,6 +298,9 @@ fun HomeScreen(
     val focusManager = LocalFocusManager.current
     var searchFocused by remember { mutableStateOf(false) }
     val showColorFilters = searchFocused || state.query.isNotBlank()
+    // La fila de descargas se completa al entrar a Inicio, igual que los
+    // favoritos fuera del feed al entrar a su pestaña.
+    LaunchedEffect(Unit) { onDownloadsVisible() }
     LaunchedEffect(showColorFilters, state.color) {
         if (!showColorFilters && state.color != null) {
             onColorChange(null)
@@ -957,8 +962,23 @@ fun HomeScreen(
 
             if (plainFeed && newWallpapers.size >= 2) {
                 item(key = "new", span = { GridItemSpan(maxLineSpan) }) {
-                    HomeNewRow(
+                    HomeWallpaperRow(
+                        title = stringResource(R.string.home_section_new),
+                        icon = Icons.Rounded.AutoAwesome,
                         wallpapers = newWallpapers,
+                        favorites = favorites,
+                        onOpen = onOpenWallpaper,
+                        onToggleFavorite = onToggleFavorite,
+                    )
+                }
+            }
+
+            if (plainFeed && state.downloadedWallpapers.isNotEmpty()) {
+                item(key = "downloads", span = { GridItemSpan(maxLineSpan) }) {
+                    HomeWallpaperRow(
+                        title = stringResource(R.string.home_section_downloaded),
+                        icon = Icons.Rounded.Download,
+                        wallpapers = state.downloadedWallpapers,
                         favorites = favorites,
                         onOpen = onOpenWallpaper,
                         onToggleFavorite = onToggleFavorite,
@@ -1228,12 +1248,14 @@ private fun HomeDailyCard(
 }
 
 /**
- * Fila de recién llegados: una vista rápida de lo último del feed antes de la
- * grilla completa. Usa las mismas miniaturas que ya se precargan, así no pide
- * ninguna imagen extra al abrir el inicio.
+ * Fila horizontal con encabezado (recién llegados, descargas): una vista
+ * rápida antes de la grilla completa. Usa las mismas miniaturas que ya se
+ * precargan, así no pide ninguna imagen extra al abrir el inicio.
  */
 @Composable
-private fun HomeNewRow(
+private fun HomeWallpaperRow(
+    title: String,
+    icon: ImageVector,
     wallpapers: List<Wallpaper>,
     favorites: Set<String>,
     onOpen: (Wallpaper) -> Unit,
@@ -1247,14 +1269,14 @@ private fun HomeNewRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
+                imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = stringResource(R.string.home_section_new),
+                text = title,
                 style = MaterialTheme.typography.titleLargeEmphasized,
                 modifier = Modifier.semantics { heading() },
             )

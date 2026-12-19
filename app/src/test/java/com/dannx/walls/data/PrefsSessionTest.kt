@@ -134,6 +134,18 @@ class PrefsSessionTest {
         assertNull(prefs.accessToken)
         assertNull(prefs.session())
     }
+
+    @Test
+    fun `rememberDownload deja el fondo re-bajado como el más reciente`() {
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+
+        prefs.rememberDownload("a", "uri-a")
+        prefs.rememberDownload("b", "uri-b")
+        prefs.rememberDownload("a", "uri-a2")
+
+        assertEquals(listOf("b", "a"), prefs.downloadedIds().toList())
+        assertEquals("uri-a2", prefs.downloadedUri("a"))
+    }
 }
 
 /**

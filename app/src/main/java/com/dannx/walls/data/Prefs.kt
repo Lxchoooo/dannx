@@ -274,7 +274,13 @@ class Prefs(
         runCatching { downloads().keys.toSet() }.getOrDefault(emptySet())
 
     override fun rememberDownload(wallpaperId: String, uri: String) {
-        val updated = downloads().toMutableMap().apply { put(wallpaperId, uri) }
+        // Borrar antes de insertar deja la descarga al final del mapa: el
+        // orden guardado es el orden en que se bajaron, y re-bajar un fondo
+        // lo vuelve el más reciente.
+        val updated = downloads().toMutableMap().apply {
+            remove(wallpaperId)
+            put(wallpaperId, uri)
+        }
         downloadsCache = updated
         prefs.edit { putString(KEY_DOWNLOADS, json.encodeToString(updated)) }
     }

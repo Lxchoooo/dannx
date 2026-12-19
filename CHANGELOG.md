@@ -6,6 +6,12 @@ the repository history.
 
 ## Unreleased
 
+### Features
+
+- Home now has a Downloaded row with the wallpapers saved to the gallery,
+most recent first, so a download stays within reach even after it leaves
+the feed.
+
 ### Updates
 
 - The in-app updater now compares the version code as well as the version name,

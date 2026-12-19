@@ -392,6 +392,53 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `downloaded wallpapers resolve by id with the most recent first`() = runTest(dispatcher) {
+        store.rememberDownload("old", "uri-old")
+        store.rememberDownload("new", "uri-new")
+        val model = viewModel()
+        advanceUntilIdle()
+
+        repository.wallpapers = listOf(wallpaper("old"), wallpaper("new"))
+        model.loadMissingDownloads()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("new", "old"),
+            model.state.value.downloadedWallpapers.map { it.id },
+        )
+    }
+
+    @Test
+    fun `offline downloads only resolve from memory`() = runTest(dispatcher) {
+        store.rememberDownload("a", "uri-a")
+        store.rememberDownload("b", "uri-b")
+        cache.writeWallpapers(listOf(wallpaper("a")))
+        val model = viewModel(online = false)
+        advanceUntilIdle()
+
+        model.loadMissingDownloads()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("a"),
+            model.state.value.downloadedWallpapers.map { it.id },
+        )
+    }
+
+    @Test
+    fun `a new download goes first in the downloaded row`() = runTest(dispatcher) {
+        store.rememberDownload("old", "uri-old")
+        val model = viewModel()
+        advanceUntilIdle()
+
+        model.download(wallpaper("new"))
+        advanceUntilIdle()
+
+        assertEquals("new", model.state.value.downloadedExtras.first().id)
+        assertEquals("new", model.state.value.downloadedWallpapers.first().id)
+    }
+
+    @Test
     fun `downloading twice asks the user before saving another copy`() = runTest(dispatcher) {
         val model = viewModel()
         model.download(wallpaper("1"))
