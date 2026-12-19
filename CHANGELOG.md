@@ -6,6 +6,8 @@ the repository history.
 
 ## Unreleased
 
+## v1.9.6
+
 ### Features
 
 - Home now has a Downloaded row with the wallpapers saved to the gallery,
@@ -13,11 +15,16 @@ most recent first, so a download stays within reach even after it leaves
 the feed.
 - Tapping the daily wallpaper widget now opens that wallpaper instead of
 the home feed.
+- The welcome screens now explain what DannX is and how to find and apply
+a wallpaper, instead of only introducing the look.
 
 ### Updates
 
 - The in-app updater now compares the version code as well as the version name,
 so a build from `main` notices the published release of that same version.
+- Image loading moved to Coil 3, and the startup baseline profile was
+regenerated against the current code. Dependencies updated across the
+board (Kotlin 2.5.0, Gradle 9.9.4, Compose BOM 2026.12.00).
 
 ## v1.9.5
 
