@@ -212,13 +212,38 @@ the handler's cost. The scroll test now produces 72 frames per swipe
 instead of the 2 frames of the first measurement, so its `frameCount`
 rows are not comparable across emulator images.
 
+## Comparison and profile regeneration (2026-12-19)
+
+Same API 34 emulator, five iterations. Run
+[`50514371668`](https://github.com/Lxchoooo/dannx/actions/runs/50514371668)
+on `main` at the Coil 3 migration revision, against the generated-profile
+reference rows above:
+
+| Test | Metric | Median | Min–max | Reference | Δ |
+| --- | --- | --- | --- | --- | --- |
+| `coldStartup` | `timeToInitialDisplayMs` | 432 ms | 418–444 ms | 729 ms | −41% |
+| `warmStartup` | `timeToInitialDisplayMs` | 77 ms | 62–196 ms | 57 ms | +35% |
+| `feedScroll` | `frameCount` | 72 | 71–74 | 72 (2026-12-16 run) | — |
+
+The warm median carries one 196 ms outlier; treat the warm row as noisy, as
+before. Cold startup is again well under the reference, on the same emulator
+image that measured 516 ms three days earlier.
+
+The same run regenerated the baseline profile against `nonMinifiedRelease`:
+28,390 lines (21,945 `HSPL` rules) against the 27,918 committed in November,
+with 23,199 lines in common. The delta is the code added since — session
+encryption, the crash-report handler, the downloaded row, Coil 3 and the
+dependency bumps. `app/src/main/baseline-prof.txt` now holds the regenerated
+profile.
+
 ## Current state and next steps
 
 *   The module, the benchmarks and the manual CI job work: run
     [`43752802276`](https://github.com/Lxchoooo/dannx/actions/runs/43752802276)
     finished green and produced the first numbers below.
-*   `baseline-prof.txt` is now the generated profile (17,963 readable rules),
-    replaced automatically when the workflow produces a new one.
+*   `baseline-prof.txt` is the generated profile (21,945 `HSPL` rules,
+    regenerated 2026-12-19), replaced automatically when the workflow
+    produces a new one.
 *   Next: compare `CompilationMode.None` against the default mode on the same
     APK to isolate how much of startup comes from the profile, and get the
     scroll test on a physical device.
