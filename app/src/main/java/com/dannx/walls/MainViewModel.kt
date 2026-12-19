@@ -55,7 +55,6 @@ import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.WallpaperColorResolver
 import com.dannx.walls.data.WallpaperFilter
-import com.dannx.walls.data.WallpaperPage
 import com.dannx.walls.data.WallpapersRepository
 import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.allTags
@@ -63,25 +62,18 @@ import com.dannx.walls.data.collectTagValues
 import com.dannx.walls.data.isLocal
 import com.dannx.walls.data.mergeDistinctBy
 import com.dannx.walls.data.mergeTagCatalog
-import com.dannx.walls.data.primaryTag
 import com.dannx.walls.util.WallpaperFiles
 import com.dannx.walls.util.WallpaperTarget
 import com.dannx.walls.util.StringResolver
 import com.dannx.walls.util.get
 import com.dannx.walls.util.stringResolver
 import java.io.File
-import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,7 +82,6 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 
 /**
  * El estado se expone por StateFlow, asi que la instancia es estable: marcarla
@@ -113,21 +104,6 @@ class MainViewModel(
     /** Pruebas lo reemplazan por su scheduler; en la app es el IO real. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private var refreshJob: Job? = null
-    private var loadMoreJob: Job? = null
-    private var dailyJob: Job? = null
-    private var filterJob: Job? = null
-    private var colorJob: Job? = null
-    /** null = se intentó y no se pudo resolver; evita reintentos infinitos. */
-    private val colorCache = LinkedHashMap<String, WallpaperColor?>()
-    private var colorCacheLoaded = false
-    private var lastFeedRefreshAt: Long? = null
-    /**
-     * Filas del servidor ya consumidas por el feed actual. Se reinicia con cada
-     * primera página y avanza con [WallpaperPage.nextOffset]; usar el tamaño de
-     * la lista visible corría el offset cuando el cliente descartaba fondos.
-     */
-    private var feedOffset = 0
     private var detailJob: Job? = null
     private var detailToken = 0
     private var relatedJob: Job? = null
@@ -192,6 +168,28 @@ class MainViewModel(
         wallpaperById = { id -> _state.value.wallpaperById(id) },
         userMessage = { error -> error.userMessage() },
     )
+    private val feedController = FeedController(
+        scope = viewModelScope,
+        state = _state,
+        savedState = savedState,
+        prefs = prefs,
+        api = api,
+        cache = cache,
+        strings = strings,
+        isOnline = isOnline,
+        now = now,
+        colorResolver = colorResolver,
+        colorCacheStore = colorCacheStore,
+        ioDispatcher = ioDispatcher,
+        mergedWithLocal = { remote -> mergedWithLocal(remote) },
+        pruneLocalCollections = { pruneLocalCollections() },
+        loadCollectionsOrKeep = { loadCollectionsOrKeep() },
+        loadCategoriesOrEmpty = { fallback -> loadCategoriesOrEmpty(fallback) },
+        loadTagCategoriesOrEmpty = { fallback -> loadTagCategoriesOrEmpty(fallback) },
+        loadAppSettingsOrFallback = { fallback -> loadAppSettingsOrFallback(fallback) },
+        storeTagCatalog = { catalog -> storeTagCatalog(catalog) },
+        userMessage = { error -> error.userMessage() },
+    )
     private val collectionsController = CollectionsController(
         scope = viewModelScope,
         state = _state,
@@ -199,7 +197,7 @@ class MainViewModel(
         api = api,
         cache = cache,
         strings = strings,
-        cacheFeedItems = { items -> cacheFeed(items) },
+        cacheFeedItems = { items -> feedController.cacheFeed(items) },
         saveLocalCollections = { items -> saveLocalCollections(items) },
         isLocalCollection = { id -> isLocalCollection(id) },
         reloadCollectionsQuietly = { reloadCollectionsQuietly() },
@@ -212,16 +210,13 @@ class MainViewModel(
         viewModelScope.launch {
             // El archivo de colores puede tener cientos de entradas y no debe
             // retrasar el primer frame; se lee en segundo plano.
-            val stored = withContext(ioDispatcher) { colorCacheStore.read() }
-            colorCache.putAll(stored)
-            colorCacheLoaded = true
-            if (_state.value.color != null) classifyPendingColors()
+            feedController.loadColorCache()
         }
         viewModelScope.launch {
             // Lo guardado se pinta en cuanto está listo: en un arranque normal
             // no hay esqueleto de por medio.
             try {
-                loadFromCache()
+                feedController.loadFromCache()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -232,82 +227,11 @@ class MainViewModel(
             // La primera página no espera a que termine de decodificarse el
             // caché: ambos compiten y gana lo que llegue antes. Si la red
             // responde primero, `loadFromCache` ve contenido y no lo pisa.
-            loadDailyWallpaper()
+            feedController.loadDailyWallpaper()
             if (isOnline()) {
-                loadFeed(reloadMeta = true, preserveFeed = true, silent = true)
+                feedController.loadFeed(reloadMeta = true, preserveFeed = true, silent = true)
             }
         }
-    }
-
-    /**
-     * Pinta lo guardado en disco. Sin red es lo único que se muestra; con red
-     * sirve de contenido provisional mientras llega la primera página. Sin
-     * sesión nunca se muestran colecciones privadas cacheadas.
-     *
-     * @return true si había algo guardado para mostrar.
-     */
-    private suspend fun loadFromCache(): Boolean {
-        val online = isOnline()
-        // `session` viene de prefs para no parpadear la UI, pero solo es
-        // confiable después de refreshSession(): hasta entonces el cache
-        // privado podría pertenecer a un token ya rechazado.
-        val hasSession = _state.value.sessionValidated && _state.value.session != null
-        // Los dos archivos del caché se leen y decodifican en paralelo: antes
-        // el segundo esperaba a que terminara el primero y el arranque pagaba
-        // dos accesos a disco y dos parseos de JSON en serie.
-        val (cachedWallpapers, cachedRemoteCollections) = coroutineScope {
-            val wallpapers = async { cache.readWallpapers() }
-            val collections = async { cache.readCollections() }
-            wallpapers.await() to collections.await()
-        }
-        val cachedCollections = mergedWithLocal(cachedRemoteCollections)
-            .filter { it.isLocal || hasSession || it.isPublic }
-        if (online && cachedWallpapers.isEmpty() && cachedCollections.isEmpty()) {
-            return false
-        }
-        var hydrated = false
-        _state.update { state ->
-            // La red pudo responder antes que el disco: no se pisa contenido.
-            if (state.wallpapers.isNotEmpty() || state.collectionItems.isNotEmpty()) {
-                return@update state
-            }
-            hydrated = cachedWallpapers.isNotEmpty()
-            state.copy(
-                feed = when {
-                    cachedWallpapers.isNotEmpty() -> LoadState.Content(cachedWallpapers)
-                    online -> state.feed
-                    else -> LoadState.Error(
-                        message = strings.get(R.string.error_offline),
-                        kind = ErrorKind.OFFLINE,
-                    )
-                },
-                collections = when {
-                    cachedCollections.isNotEmpty() -> LoadState.Content(cachedCollections)
-                    online -> state.collections
-                    // Sin nada guardado no mostramos una pantalla vacía: el
-                    // primer uso sin internet ofrece reintentar.
-                    api.isConfigured -> LoadState.Error(
-                        message = strings.get(R.string.error_offline),
-                        kind = ErrorKind.OFFLINE,
-                    )
-                    else -> LoadState.Empty
-                },
-                wallpapers = cachedWallpapers,
-                collectionItems = cachedCollections,
-                tagCatalog = if (cachedWallpapers.isEmpty()) {
-                    state.tagCatalog
-                } else {
-                    collectTagValues(cachedWallpapers)
-                },
-                offline = !online,
-                refreshing = false,
-                loadingMore = false,
-                hasMore = false,
-                loadMoreError = null,
-            )
-        }
-        if (hydrated && _state.value.color != null) classifyPendingColors()
-        return hydrated
     }
 
     /** Une las colecciones guardadas en el teléfono con las del servidor. */
@@ -326,267 +250,6 @@ class MainViewModel(
         prefs.saveLocalCollections(
             if (api.isConfigured) items.filter { it.isLocal } else items,
         )
-    }
-
-    /**
-     * Resultado de una carga completa: la página pedida y la metadata que la
-     * acompaña. Los campos de metadata son null cuando no se pidieron.
-     */
-    private data class FeedLoad(
-        val page: WallpaperPage,
-        val collections: List<WallpaperCollection>? = null,
-        val categories: List<WallpaperCategory>? = null,
-        val tagCategories: List<TagCategory>? = null,
-        val appSettings: AppSettings? = null,
-    )
-
-    /**
-     * Relee el feed y las colecciones. Si ya hay una recarga en curso, la
-     * cancela para no apilar estados ni requests.
-     */
-    fun refresh() {
-        loadDailyWallpaper()
-        loadFeed(reloadMeta = true, preserveFeed = true)
-    }
-
-    /**
-     * Recarga solo la primera página cuando cambia un filtro. No vuelve a
-     * pedir colecciones, categorías ni ajustes.
-     */
-    private fun reloadFeed() {
-        if (!isOnline()) return
-        loadFeed(reloadMeta = false, preserveFeed = false)
-    }
-
-    private fun loadFeed(
-        reloadMeta: Boolean,
-        preserveFeed: Boolean,
-        silent: Boolean = false,
-    ) {
-        refreshJob?.cancel()
-        loadMoreJob?.cancel()
-        // La primera página vuelve a empezar: cualquier offset anterior deja de
-        // valer, aunque el pedido falle y quede el feed viejo en pantalla.
-        feedOffset = 0
-        refreshJob = viewModelScope.launch {
-            val snapshot = _state.value
-            val filter = snapshot.feedFilter(offset = 0)
-            val hasContent = snapshot.wallpapers.isNotEmpty() ||
-                (reloadMeta && snapshot.collectionItems.isNotEmpty())
-            _state.update {
-                if (hasContent) {
-                    it.copy(
-                        feed = if (it.wallpapers.isEmpty()) LoadState.Loading else it.feed,
-                        collections = if (reloadMeta && it.collectionItems.isEmpty()) {
-                            LoadState.Loading
-                        } else {
-                            it.collections
-                        },
-                        refreshing = if (silent) it.refreshing else true,
-                        loadingMore = false,
-                        loadMoreError = null,
-                    )
-                } else {
-                    it.copy(
-                        feed = LoadState.Loading,
-                        collections = if (reloadMeta) LoadState.Loading else it.collections,
-                        refreshing = false,
-                        loadingMore = false,
-                        loadMoreError = null,
-                    )
-                }
-            }
-            try {
-                // La página y la metadata viajan en paralelo: el contenido no
-                // espera colecciones, categorías, reglas de etiquetas ni
-                // ajustes. Antes eran cuatro viajes en serie después de la
-                // primera página.
-                val loaded = coroutineScope {
-                    val page = async { api.loadWallpapersPage(filter) }
-                    val collections = if (reloadMeta) async { loadCollectionsOrKeep() } else null
-                    val categories = if (reloadMeta) {
-                        async { loadCategoriesOrEmpty(_state.value.categories) }
-                    } else {
-                        null
-                    }
-                    val tagRules = if (reloadMeta) {
-                        async { loadTagCategoriesOrEmpty(_state.value.tagCategories) }
-                    } else {
-                        null
-                    }
-                    val settings = if (reloadMeta) {
-                        async { loadAppSettingsOrFallback(_state.value.appSettings) }
-                    } else {
-                        null
-                    }
-                    FeedLoad(
-                        page = page.await(),
-                        collections = collections?.await(),
-                        categories = categories?.await(),
-                        tagCategories = tagRules?.await(),
-                        appSettings = settings?.await(),
-                    )
-                }
-                val current = _state.value
-                val trashedIds = current.trashWallpapers.map { it.id }.toSet()
-                val fresh = loaded.page.items
-                    .filterNot { it.isDeleted || it.id in trashedIds }
-                val collections = mergedWithLocal(
-                    loaded.collections ?: current.collectionItems,
-                )
-                val categories = loaded.categories ?: current.categories
-                val tagCategoryRules = loaded.tagCategories ?: current.tagCategories
-                val appSettings = loaded.appSettings ?: current.appSettings
-                val items = if (preserveFeed) {
-                    mergedFirstPage(fresh, current.wallpapers)
-                } else {
-                    fresh
-                }
-                val nextCatalog = if (filter.hasActiveFilters) {
-                    mergeTagCatalog(current.tagCatalog, items)
-                } else {
-                    collectTagValues(items)
-                }
-                if (!filter.hasActiveFilters) {
-                    cacheFeed(items)
-                }
-                if (reloadMeta) {
-                    cache.writeCollections(collections.filterNot { it.isLocal })
-                }
-                val hasMore = loaded.page.hasMore
-                feedOffset = loaded.page.nextOffset
-                _state.update {
-                    it.copy(
-                        feed = if (items.isEmpty()) LoadState.Empty else LoadState.Content(items),
-                        collections = if (reloadMeta) {
-                            if (collections.isEmpty()) {
-                                LoadState.Empty
-                            } else {
-                                LoadState.Content(collections)
-                            }
-                        } else {
-                            it.collections
-                        },
-                        wallpapers = items,
-                        categories = categories,
-                        tagCategories = tagCategoryRules,
-                        collectionItems = collections,
-                        appSettings = appSettings,
-                        tagCatalog = nextCatalog,
-                        isDemo = !api.isConfigured,
-                        offline = false,
-                        refreshing = false,
-                        loadingMore = false,
-                        hasMore = hasMore,
-                        loadMoreError = null,
-                    )
-                }
-                lastFeedRefreshAt = now()
-                storeTagCatalog(nextCatalog)
-                if (_state.value.color != null) classifyPendingColors()
-                if (preserveFeed) {
-                    pruneLocalCollections()
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                val kind = error.kind()
-                val expired = error is DannXError.SessionExpired
-                val current = _state.value
-                // También en el camino de error: el feed y las colecciones
-                // guardadas se recuperan a la vez cuando hacen falta los dos.
-                val cachedWallpapersDeferred = async { cache.readWallpapers() }
-                val cachedCollectionsDeferred = if (reloadMeta) {
-                    async { cache.readCollections() }
-                } else {
-                    null
-                }
-                val cachedWallpapers = cachedWallpapersDeferred.await()
-                val cachedCollections = cachedCollectionsDeferred?.await() ?: emptyList()
-                val currentCollections = if (expired) {
-                    current.collectionItems.filter { it.isLocal || it.isPublic }
-                } else {
-                    current.collectionItems
-                }
-                val safeCachedCollections = if (
-                    expired || !current.sessionValidated || current.session == null
-                ) {
-                    cachedCollections.filter { it.isPublic }
-                } else {
-                    cachedCollections
-                }
-                val fallbackWallpapers = current.wallpapers.ifEmpty { cachedWallpapers }
-                val fallbackCollections = mergedWithLocal(
-                    if (reloadMeta) {
-                        currentCollections.ifEmpty { safeCachedCollections }
-                    } else {
-                        currentCollections
-                    },
-                )
-                // Con contenido en pantalla el fallo no cambia la vista: se
-                // avisa por snackbar para que un gesto de actualizar no parezca
-                // que no hizo nada. Las recargas silenciosas (al reanudar la
-                // app) y el caso offline ya tienen su propio aviso.
-                val notify = expired ||
-                    (!silent && fallbackWallpapers.isNotEmpty() && kind != ErrorKind.OFFLINE)
-                _state.update {
-                    it.copy(
-                        feed = if (fallbackWallpapers.isEmpty()) {
-                            LoadState.Error(error.userMessage(), kind)
-                        } else {
-                            LoadState.Content(fallbackWallpapers)
-                        },
-                        collections = if (reloadMeta) {
-                            if (fallbackCollections.isEmpty()) {
-                                LoadState.Empty
-                            } else {
-                                LoadState.Content(fallbackCollections)
-                            }
-                        } else {
-                            it.collections
-                        },
-                        wallpapers = fallbackWallpapers,
-                        collectionItems = fallbackCollections,
-                        tagCatalog = if (it.tagCatalog.isEmpty()) {
-                            collectTagValues(fallbackWallpapers)
-                        } else {
-                            it.tagCatalog
-                        },
-                        session = if (expired) null else it.session,
-                        sessionValidated = if (expired) false else it.sessionValidated,
-                        adminWallpapers = if (expired) emptyList() else it.adminWallpapers,
-                        trashWallpapers = if (expired) emptyList() else it.trashWallpapers,
-                        message = if (notify) error.userMessage() else it.message,
-                        offline = fallbackWallpapers.isNotEmpty() && kind == ErrorKind.OFFLINE,
-                        refreshing = false,
-                        loadingMore = false,
-                        hasMore = fallbackWallpapers.isNotEmpty() && current.hasMore,
-                        loadMoreError = null,
-                    )
-                }
-                if (reloadMeta && expired) {
-                    cache.writeCollections(
-                        fallbackCollections.filter { it.isPublic && !it.isLocal },
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * Une la primera página nueva con lo que ya estaba cargado. Conserva el
-     * orden de lo visible para que el scroll no salte al volver a la app.
-     */
-    private fun mergedFirstPage(
-        fresh: List<Wallpaper>,
-        current: List<Wallpaper>,
-    ): List<Wallpaper> {
-        if (current.isEmpty()) return fresh
-        val freshById = fresh.associateBy { it.id }
-        val currentIds = current.map { it.id }.toSet()
-        val updated = current.map { old -> freshById[old.id] ?: old }
-        val added = fresh.filterNot { it.id in currentIds }
-        return added + updated
     }
 
     /**
@@ -614,7 +277,7 @@ class MainViewModel(
                 return@launch
             }
             if (loaded.isNotEmpty()) {
-                cacheFeed(loaded)
+                feedController.cacheFeed(loaded)
             }
             val available = known + loaded.map { it.id }
             var changed = false
@@ -642,64 +305,6 @@ class MainViewModel(
                         LoadState.Content(pruned)
                     },
                 )
-            }
-        }
-    }
-
-    /**
-     * Pide la página siguiente del feed actual. Si el usuario cambió de
-     * filtro mientras viajaba la respuesta, el resultado se descarta.
-     */
-    fun loadMore() {
-        val snapshot = _state.value
-        if (!snapshot.hasMore || snapshot.loadingMore || snapshot.refreshing) return
-        if (refreshJob?.isActive == true) return
-        val filter = snapshot.feedFilter(offset = feedOffset)
-        if (filter.offset <= 0) return
-        loadMoreJob?.cancel()
-        loadMoreJob = viewModelScope.launch {
-            _state.update { it.copy(loadingMore = true, loadMoreError = null) }
-            try {
-                val page = api.loadWallpapersPage(filter)
-                val current = _state.value
-                if (current.query != filter.query ||
-                    current.category != filter.category ||
-                    current.tag != filter.tag ||
-                    current.tags.toList() != filter.tags
-                ) {
-                    _state.update { it.copy(loadingMore = false) }
-                    return@launch
-                }
-                val trashedIds = current.trashWallpapers.map { it.id }.toSet()
-                val fresh = page.items.filterNot { it.isDeleted || it.id in trashedIds }
-                val merged = mergeDistinctBy(current.wallpapers, fresh) { it.id }
-                feedOffset = page.nextOffset
-                _state.update {
-                    it.copy(
-                        feed = LoadState.Content(merged),
-                        wallpapers = merged,
-                        tagCatalog = mergeTagCatalog(it.tagCatalog, fresh),
-                        loadingMore = false,
-                        hasMore = page.hasMore,
-                        loadMoreError = null,
-                    )
-                }
-                if (!filter.hasActiveFilters) {
-                    cacheFeed(merged)
-                }
-                // El filtro de color se aplica sobre los fondos cargados. Sin
-                // clasificar la página nueva, “cargar más” no podía ampliar
-                // los resultados del filtro.
-                if (_state.value.color != null) classifyPendingColors()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                _state.update {
-                    it.copy(
-                        loadingMore = false,
-                        loadMoreError = error.userMessage(),
-                    )
-                }
             }
         }
     }
@@ -791,7 +396,7 @@ class MainViewModel(
                     }
                     return@launch
                 }
-                cacheFeed(listOf(remote))
+                feedController.cacheFeed(listOf(remote))
                 if (detailToken != token) return@launch
                 _state.update {
                     it.copy(
@@ -949,194 +554,6 @@ class MainViewModel(
         (wallpapers + adminWallpapers).firstOrNull { it.id == id }
             ?: (detailWallpaper as? LoadState.Content<Wallpaper>)?.data?.takeIf { it.id == id }
 
-    /**
-     * Conserva los fondos viejos que no vinieron en la página nueva para que
-     * el modo offline siga teniendo contenido, sin pasar el límite de la caché.
-     */
-    private suspend fun cacheFeed(items: List<Wallpaper>) {
-        val cached = cache.readWallpapers()
-            .filterNot { it.isArchived || it.isDeleted }
-        val fresh = items.filterNot { it.isArchived || it.isDeleted }
-        cache.writeWallpapers(
-            mergeDistinctBy(fresh, cached) { it.id }.take(FeedCache.MAX_WALLPAPERS),
-        )
-    }
-
-    private fun UiState.feedFilter(offset: Int): WallpaperFilter =
-        WallpaperFilter(
-            query = query,
-            category = category,
-            tag = tag,
-            tags = tags.toList(),
-            offset = offset,
-        )
-
-    /**
-     * Refresca al volver de segundo plano sin perder las páginas cargadas ni
-     * mover el scroll. Si la persona volvió hace menos de cinco minutos no se
-     * consulta de nuevo.
-     */
-    fun refreshIfOnline() {
-        if (!isOnline()) return
-        if (refreshJob?.isActive == true) return
-        val last = lastFeedRefreshAt
-        if (last != null && now() - last < REFRESH_WINDOW_MS) return
-        loadFeed(reloadMeta = false, preserveFeed = true, silent = true)
-    }
-
-    fun setQuery(value: String) {
-        savedState[KEY_QUERY] = value
-        if (value == _state.value.query) return
-        _state.update { it.copy(query = value) }
-        filterJob?.cancel()
-        // Borrar todo vuelve al feed principal al instante, sin esperar.
-        if (value.isBlank()) {
-            filterJob = null
-            reloadFeed()
-            return
-        }
-        filterJob = viewModelScope.launch {
-            delay(SEARCH_DEBOUNCE_MS)
-            if (_state.value.query == value) reloadFeed()
-        }
-    }
-
-    fun rememberCurrentSearch() {
-        val query = _state.value.query
-        if (query.isBlank()) return
-        prefs.rememberSearch(query)
-        _state.update { it.copy(recentSearches = prefs.recentSearches()) }
-    }
-
-    fun clearRecentSearches() {
-        prefs.clearRecentSearches()
-        _state.update { it.copy(recentSearches = emptyList()) }
-    }
-
-    fun setCategory(value: String?) {
-        savedState[KEY_CATEGORY] = value
-        _state.update { it.copy(category = value) }
-        filterJob?.cancel()
-        reloadFeed()
-    }
-
-    /**
-     * Activa o desactiva una etiqueta del inicio. Varias etiquetas se combinan
-     * por unión; `null` limpia el filtro.
-     */
-    fun toggleTag(value: String?) {
-        val clean = value?.trim()?.takeIf { it.isNotBlank() }
-        val label = clean?.let { primaryTag(listOf(it)) }
-        val current = _state.value.tags
-        val next: Set<String> = when {
-            clean == null || label == null -> emptySet()
-            else -> {
-                // La clave se calcula una vez y cada etiqueta actual se
-                // normaliza una sola vez, en vez de repetir `primaryTag` en el
-                // sondeo y otra vez al filtrar.
-                val key = label.lowercase(Locale.ROOT)
-                val matching = current.filter {
-                    primaryTag(listOf(it))?.lowercase(Locale.ROOT) == key
-                }
-                if (matching.isEmpty()) current + clean else current - matching.toSet()
-            }
-        }
-        savedState[KEY_TAGS] = ArrayList(next)
-        savedState[KEY_TAG] = next.firstOrNull()
-        if (next == current) return
-        _state.update { it.copy(tags = next) }
-        filterJob?.cancel()
-        reloadFeed()
-    }
-
-    /**
-     * Activa o quita el filtro por color. La clasificación es perezosa: recién
-     * al elegir un color se analizan las miniaturas que falten.
-     */
-    fun setColor(value: WallpaperColor?) {
-        savedState[KEY_COLOR] = value?.key
-        if (value == _state.value.color) return
-        _state.update { it.copy(color = value) }
-        if (value == null) {
-            colorJob?.cancel()
-            colorJob = null
-            _state.update { it.copy(classifyingColors = false) }
-        } else {
-            classifyPendingColors()
-        }
-    }
-
-    private fun classifyPendingColors() {
-        val resolver = colorResolver ?: return
-        // Mientras se lee la caché de disco no se resuelve nada: al terminar
-        // se vuelve a intentar si el filtro por color sigue activo.
-        if (!colorCacheLoaded) return
-        if (colorJob?.isActive == true) return
-        val pending = _state.value.wallpapers.filter { it.id !in colorCache }
-        if (pending.isEmpty()) return
-        colorJob = viewModelScope.launch {
-            _state.update { it.copy(classifyingColors = true) }
-            try {
-                var pendingUpdate = false
-                var sinceUpdate = 0
-                pending.chunked(COLOR_BATCH_SIZE).forEach { chunk ->
-                    val resolved = coroutineScope {
-                        chunk.map { wallpaper ->
-                            async {
-                                val color = try {
-                                    resolver.resolve(wallpaper)
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    null
-                                }
-                                wallpaper.id to color
-                            }
-                        }.awaitAll()
-                    }
-                    var changed = false
-                    resolved.forEach { (id, color) ->
-                        // Reinsertar mueve la entrada al final y conserva la
-                        // antigüedad real para el tope de la caché.
-                        colorCache.remove(id)
-                        colorCache[id] = color
-                        if (color != null) changed = true
-                    }
-                    if (changed) {
-                        pendingUpdate = true
-                        sinceUpdate += chunk.size
-                    }
-                    // Publicar cada pocos lotes: actualizar la grilla cada
-                    // cuatro fondos la recomponía varias veces sin necesidad.
-                    if (pendingUpdate && sinceUpdate >= COLOR_UI_BATCH) {
-                        _state.update {
-                            it.copy(wallpaperColors = resolvedColors())
-                        }
-                        pendingUpdate = false
-                        sinceUpdate = 0
-                    }
-                }
-                if (pendingUpdate) {
-                    _state.update {
-                        it.copy(wallpaperColors = resolvedColors())
-                    }
-                }
-            } finally {
-                val snapshot = colorCache.toMap()
-                withContext(NonCancellable + ioDispatcher) {
-                    runCatching { colorCacheStore.write(snapshot) }
-                }
-                _state.update { it.copy(classifyingColors = false) }
-            }
-        }
-    }
-
-    private fun resolvedColors(): Map<String, WallpaperColor> = buildMap {
-        colorCache.forEach { (id, color) ->
-            if (color != null) put(id, color)
-        }
-    }
-
     fun setSelectedUploadUri(uri: String?) {
         savedState[KEY_UPLOAD_URI] = uri
         _state.update { it.copy(selectedUploadUri = uri) }
@@ -1170,7 +587,7 @@ class MainViewModel(
                     return@launch
                 }
                 if (loaded.isEmpty()) return@launch
-                cacheFeed(loaded)
+                feedController.cacheFeed(loaded)
                 _state.update { state ->
                     val known = (state.wallpapers + state.favoriteExtras)
                         .map { it.id }
@@ -1232,7 +649,7 @@ class MainViewModel(
                 // Sin red se reintenta la próxima vez que se abre Inicio.
                 emptyList()
             }
-            if (loaded.isNotEmpty()) cacheFeed(loaded)
+            if (loaded.isNotEmpty()) feedController.cacheFeed(loaded)
             _state.update { state ->
                 val resolved = (state.wallpapers + state.downloadedExtras + loaded)
                     .associateBy { it.id }
@@ -1295,9 +712,7 @@ class MainViewModel(
     fun signOut() {
         authJob?.cancel()
         studioJob?.cancel()
-        refreshJob?.cancel()
-        loadMoreJob?.cancel()
-        filterJob?.cancel()
+        feedController.cancelFeedLoads()
         detailJob?.cancel()
         collectionsController.cancelDetailLoad()
         uploadJob?.cancel()
@@ -2010,31 +1425,6 @@ class MainViewModel(
                         failed = failed,
                     ),
                 )
-            }
-        }
-    }
-
-    /**
-     * Resuelve la tarjeta de fondo del día. Con elección del día ya guardada
-     * en el teléfono se muestra esa sin tocar el servidor; si no, se pide al
-     * catálogo la posición del día y se guarda acá. Todos los caminos que no
-     * encuentran fondo dejan la tarjeta oculta sin avisos.
-     */
-    fun loadDailyWallpaper() {
-        if (dailyJob?.isActive == true) return
-        _state.value.dailyWallpaper?.let { return }
-        dailyJob = viewModelScope.launch {
-            try {
-                val today = LocalDate.now().toString()
-                prefs.dailyWallpaper(today)?.let { saved ->
-                    _state.update { it.copy(dailyWallpaper = saved) }
-                    return@launch
-                }
-                val picked = api.loadDailyWallpaper(LocalDate.now().toEpochDay()) ?: return@launch
-                _state.update { it.copy(dailyWallpaper = picked) }
-                prefs.rememberDailyWallpaper(today, picked)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
             }
         }
     }
@@ -2975,6 +2365,36 @@ class MainViewModel(
     fun deleteCollection(collectionId: String) =
         collectionsController.deleteCollection(collectionId)
 
+    /** Relee el fondo del día y la primera página del feed. */
+    fun refresh() = feedController.refresh()
+
+    /** Pide la página siguiente del feed actual. */
+    fun loadMore() = feedController.loadMore()
+
+    /** Refresca al volver de segundo plano, con ventana de cinco minutos. */
+    fun refreshIfOnline() = feedController.refreshIfOnline()
+
+    /** Actualiza la búsqueda del feed; borrar todo vuelve al instante. */
+    fun setQuery(value: String) = feedController.setQuery(value)
+
+    /** Guarda la búsqueda actual entre las recientes. */
+    fun rememberCurrentSearch() = feedController.rememberCurrentSearch()
+
+    /** Borra el historial de búsquedas recientes. */
+    fun clearRecentSearches() = feedController.clearRecentSearches()
+
+    /** Cambia la categoría del feed y recarga la primera página. */
+    fun setCategory(value: String?) = feedController.setCategory(value)
+
+    /** Activa o desactiva una etiqueta del inicio; `null` limpia el filtro. */
+    fun toggleTag(value: String?) = feedController.toggleTag(value)
+
+    /** Activa o quita el filtro por color; la clasificación es perezosa. */
+    fun setColor(value: WallpaperColor?) = feedController.setColor(value)
+
+    /** Resuelve la tarjeta de fondo del día. */
+    fun loadDailyWallpaper() = feedController.loadDailyWallpaper()
+
     private fun restoreSession() {
         if (!api.isConfigured) return
         authJob = viewModelScope.launch {
@@ -3235,18 +2655,7 @@ class MainViewModel(
     }
 
     companion object {
-        private const val KEY_QUERY = "query"
-        private const val KEY_CATEGORY = "category"
-        private const val KEY_TAG = "tag"
-        private const val KEY_TAGS = "tags"
-        private const val KEY_TAG_CATALOG = "tag_catalog"
-        private const val KEY_COLOR = "color"
         private const val KEY_UPLOAD_URI = "upload_uri"
-        private const val SEARCH_DEBOUNCE_MS = 300L
-        private const val REFRESH_WINDOW_MS = 5 * 60 * 1000L
-        private const val COLOR_BATCH_SIZE = 4
-        /** Colores resueltos antes de tocar el estado de la pantalla. */
-        private const val COLOR_UI_BATCH = 16
         /** Fondos que muestra la fila de similares en el Detalle. */
         private const val RELATED_LIMIT = 5
 
