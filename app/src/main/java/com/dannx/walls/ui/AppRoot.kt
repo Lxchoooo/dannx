@@ -645,6 +645,7 @@ private fun MainApp(
                                     onSearchSubmit = actions.rememberCurrentSearch,
                                     onClearRecentSearches = actions.clearRecentSearches,
                                     onLoadMore = actions.loadMore,
+                                    onDownloadsVisible = actions.loadMissingDownloads,
                                 )
                             }
                         }

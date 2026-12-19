@@ -36,6 +36,7 @@ internal class AppActions(viewModel: MainViewModel) {
     val deleteWallpaper = viewModel::deleteWallpaper
     val downloadMany = viewModel::downloadMany
     val emptyTrash = viewModel::emptyTrash
+    val loadMissingDownloads = viewModel::loadMissingDownloads
     val loadMissingFavorites = viewModel::loadMissingFavorites
     val loadMore = viewModel::loadMore
     val loadStudio = viewModel::loadStudio
