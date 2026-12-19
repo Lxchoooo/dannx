@@ -172,6 +172,7 @@ fun AppRoot(
     viewModel: MainViewModel,
     state: UiState,
     startTab: String = "home",
+    startWallpaperId: String = "",
 ) {
     // El estado llega desde MainActivity, que ya lo colecciona para el tema:
     // una sola suscripción alcanza y evita recomponer dos veces por emisión.
@@ -191,7 +192,13 @@ fun AppRoot(
         label = "appRoot",
     ) { done ->
         if (done) {
-            MainApp(viewModel = viewModel, state = state, startTab = startTab, actions = actions)
+            MainApp(
+                viewModel = viewModel,
+                state = state,
+                startTab = startTab,
+                startWallpaperId = startWallpaperId,
+                actions = actions,
+            )
         } else {
             OnboardingScreen(
                 liteMode = state.liteMode,
@@ -207,6 +214,7 @@ private fun MainApp(
     viewModel: MainViewModel,
     state: UiState,
     startTab: String,
+    startWallpaperId: String,
     actions: AppActions,
 ) {
     val navController = rememberNavController()
@@ -237,6 +245,15 @@ private fun MainApp(
     }
     LaunchedEffect(Unit) {
         updateViewModel.checkOnLaunch(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+    }
+    // El widget del día abre la app directo en ese fondo: el detalle se
+    // resuelve por id como cualquier otra ruta, sin cargar nada acá.
+    LaunchedEffect(startWallpaperId) {
+        if (startWallpaperId.isNotBlank()) {
+            navController.navigate("detail/$startWallpaperId") {
+                launchSingleTop = true
+            }
+        }
     }
     val wallpaperFiles = remember(context) { WallpaperFiles(context) }
     val backStackEntry by navController.currentBackStackEntryAsState()

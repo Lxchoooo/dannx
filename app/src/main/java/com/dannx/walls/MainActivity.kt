@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val startTab = intent?.getStringExtra(EXTRA_TAB) ?: ""
+        val startWallpaperId = intent?.getStringExtra(EXTRA_WALLPAPER_ID) ?: ""
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val darkTheme = when (state.themeMode) {
@@ -45,7 +46,12 @@ class MainActivity : ComponentActivity() {
                 amoled = state.amoled,
             ) {
                 CompositionLocalProvider(LocalWindowSizeClass provides windowSizeClass) {
-                    AppRoot(viewModel = viewModel, state = state, startTab = startTab)
+                    AppRoot(
+                        viewModel = viewModel,
+                        state = state,
+                        startTab = startTab,
+                        startWallpaperId = startWallpaperId,
+                    )
                 }
             }
         }
@@ -53,5 +59,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TAB = "dannx.extra.TAB"
+        const val EXTRA_WALLPAPER_ID = "dannx.extra.WALLPAPER_ID"
     }
 }
