@@ -255,6 +255,20 @@ fun DetailScreen(
         animationSpec = Motion.press(LocalReduceMotion.current),
         label = "detailNextPress",
     )
+    val shareInteraction = remember { MutableInteractionSource() }
+    val sharePressed by shareInteraction.collectIsPressedAsState()
+    val sharePressScale by animateFloatAsState(
+        targetValue = if (sharePressed && !LocalReduceMotion.current) 0.9f else 1f,
+        animationSpec = Motion.press(LocalReduceMotion.current),
+        label = "detailSharePress",
+    )
+    // El corazón del detalle se tiñe con el acento de la foto al marcarse;
+    // el color se funde en vez de saltar entre blanco y acento.
+    val favoriteTint by animateColorAsState(
+        targetValue = if (isFavorite) accent else Color.White,
+        animationSpec = Motion.fade(LocalReduceMotion.current, MotionDuration.Medium),
+        label = "detailFavoriteTint",
+    )
     // El botón principal toma el color de la imagen para sentirse parte de ella.
     // Se muestrea la miniatura (ya pedida por el feed) en vez de la foto
     // completa: antes abrir un detalle descargaba y decodificaba dos veces la
@@ -588,7 +602,7 @@ fun DetailScreen(
                         },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.35f),
-                            contentColor = if (isFavorite) accent else Color.White,
+                            contentColor = favoriteTint,
                         ),
                     ) {
                         Icon(
@@ -889,7 +903,13 @@ fun DetailScreen(
                     }
                     FilledIconButton(
                         onClick = onShare,
-                        modifier = Modifier.size(52.dp),
+                        interactionSource = shareInteraction,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .graphicsLayer {
+                                scaleX = sharePressScale
+                                scaleY = sharePressScale
+                            },
                         enabled = actionActive == null && !offline,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.White.copy(alpha = 0.18f),

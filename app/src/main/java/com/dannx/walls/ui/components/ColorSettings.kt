@@ -263,6 +263,16 @@ private fun ColorSwatch(
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
         label = "swatchRingColor",
     )
+    // La etiqueta elegida se tiñe de primario sin saltos, igual que el anillo.
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "swatchLabelColor",
+    )
     val fill = if (preset.key == WALLPAPER_COLOR_SEED) {
         val scheme = remember(preset.key, wallpaperSeed, darkTheme, paletteStyle) {
             materialScheme(
@@ -346,11 +356,7 @@ private fun ColorSwatch(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
