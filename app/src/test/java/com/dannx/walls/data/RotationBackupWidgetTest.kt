@@ -1,0 +1,151 @@
+package com.dannx.walls.data
+
+import com.dannx.walls.util.WallpaperTarget
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RotationBackupWidgetTest {
+
+    @Test
+    fun `picker excludes last wallpaper when alternatives exist`() {
+        val picked = RotationPicker.pick(
+            listOf("a", "b"), lastWallpaperId = "a", random = Random(1),
+        )
+        assertEquals("b", picked)
+    }
+
+    @Test
+    fun `picker returns single candidate even if it is last`() {
+        assertEquals("a", RotationPicker.pick(listOf("a"), "a"))
+    }
+
+    @Test
+    fun `picker returns null for empty pool`() {
+        assertNull(RotationPicker.pick(emptyList(), ""))
+        assertNull(RotationPicker.pick(listOf(" ", ""), ""))
+    }
+
+    @Test
+    fun `picker dedupes candidates`() {
+        val picked = RotationPicker.pick(listOf("a", "a", "b"), "", Random(7))
+        assertTrue(picked == "a" || picked == "b")
+    }
+
+    @Test
+    fun `candidates resolves each source`() {
+        assertEquals(
+            listOf("f1"),
+            RotationPicker.candidates(
+                RotationSettings(source = RotationSource.FAVORITES),
+                setOf("f1"), listOf("c1"), listOf("x1"),
+            ),
+        )
+        assertEquals(
+            listOf("c1"),
+            RotationPicker.candidates(
+                RotationSettings(source = RotationSource.COLLECTION),
+                setOf("f1"), listOf("c1"), listOf("x1"),
+            ),
+        )
+        assertEquals(
+            listOf("x1"),
+            RotationPicker.candidates(
+                RotationSettings(source = RotationSource.FEED),
+                setOf("f1"), listOf("c1"), listOf("x1"),
+            ),
+        )
+    }
+
+    @Test
+    fun `in-memory rotation store records deduped history`() {
+        val store = InMemoryRotationStore()
+        store.recordRotation("a")
+        store.recordRotation("b")
+        store.recordRotation("a")
+        assertEquals(listOf("a", "b"), store.rotationHistory())
+    }
+
+    @Test
+    fun `backup codec round-trips and sanitizes`() {
+        val backup = DannXBackup(
+            favorites = listOf("a", "a", " ", "b"),
+            localCollections = listOf(
+                WallpaperCollection(
+                    id = "local-1", name = "Mine", ownerId = "local",
+                    wallpaperIds = listOf("w1", "w1", "w2"),
+                ),
+                WallpaperCollection(id = "", name = "Broken"),
+            ),
+            recentSearches = listOf("Ocean", "ocean", "Sun"),
+        )
+        val decoded = BackupCodec.decode(BackupCodec.encode(backup)).getOrThrow()
+        assertEquals(listOf("a", "b"), decoded.favorites)
+        assertEquals(1, decoded.localCollections.size)
+        assertEquals(listOf("w1", "w2"), decoded.localCollections[0].wallpaperIds)
+        assertEquals(listOf("Ocean", "Sun"), decoded.recentSearches)
+    }
+
+    @Test
+    fun `backup codec rejects newer version`() {
+        val future = BackupCodec.encode(DannXBackup(version = BACKUP_VERSION + 1))
+        assertTrue(BackupCodec.decode(future).isFailure)
+    }
+
+    @Test
+    fun `backup codec rejects malformed json`() {
+        assertTrue(BackupCodec.decode("not json").isFailure)
+        assertTrue(BackupCodec.decode("[]").isFailure)
+    }
+
+    @Test
+    fun `empty object decodes to defaults`() {
+        // {} is valid: all fields have defaults. Only malformed/non-object
+        // payloads fail.
+        val decoded = BackupCodec.decode("{}").getOrThrow()
+        assertEquals(BACKUP_VERSION, decoded.version)
+        assertTrue(decoded.favorites.isEmpty())
+    }
+
+    @Test
+    fun `appearance sync flag defaults on and persists`() {
+        val store = InMemoryAppearanceStore()
+        assertTrue(store.syncWithWallpaper())
+        store.saveSyncWithWallpaper(false)
+        assertEquals(false, store.syncWithWallpaper())
+        store.reset()
+        assertTrue(store.syncWithWallpaper())
+    }
+
+    @Test
+    fun `widget store is per-id and cleans up`() {
+        val store = InMemoryWidgetConfigStore()
+        assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(7))
+        store.saveWidgetSettings(
+            7, WidgetSettings(WidgetSource.COLLECTION, "local-1"),
+        )
+        assertEquals(WidgetSource.COLLECTION, store.widgetSettings(7).source)
+        assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(0))
+        store.removeWidgetSettings(7)
+        assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(7))
+    }
+
+    @Test
+    fun `rotation interval names round-trip`() {
+        RotationInterval.entries.forEach { interval ->
+            assertEquals(interval, RotationInterval.fromName(interval.name))
+        }
+        assertEquals(RotationInterval.DAILY, RotationInterval.fromName(null) ?: RotationInterval.DAILY)
+        assertNull(RotationInterval.fromName("NOPE"))
+    }
+
+    @Test
+    fun `rotation settings defaults`() {
+        val settings = RotationSettings()
+        assertEquals(false, settings.enabled)
+        assertEquals(WallpaperTarget.BOTH, settings.target)
+        assertEquals(RotationInterval.DAILY, settings.interval)
+    }
+}

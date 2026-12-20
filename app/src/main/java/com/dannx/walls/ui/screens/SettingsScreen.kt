@@ -2,6 +2,12 @@ package com.dannx.walls.ui.screens
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Widgets
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
@@ -107,6 +113,21 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onResetAppearance: () -> Unit,
     onSignOut: () -> Unit,
+    onSyncWithWallpaperChange: (Boolean) -> Unit = {},
+    rotation: com.dannx.walls.data.RotationSettings = com.dannx.walls.data.RotationSettings(),
+    onRotationEnabledChange: (Boolean) -> Unit = {},
+    onRotationIntervalChange: (com.dannx.walls.data.RotationInterval) -> Unit = {},
+    onRotationSourceChange: (com.dannx.walls.data.RotationSource) -> Unit = {},
+    onRotationCollectionIdChange: (String) -> Unit = {},
+    onRotationWifiOnlyChange: (Boolean) -> Unit = {},
+    onRotationTargetChange: (com.dannx.walls.util.WallpaperTarget) -> Unit = {},
+    widgetSource: com.dannx.walls.data.WidgetSource = com.dannx.walls.data.WidgetSource.DAILY,
+    onWidgetSourceChange: (com.dannx.walls.data.WidgetSource) -> Unit = {},
+    widgetCollectionId: String = "",
+    onWidgetCollectionIdChange: (String) -> Unit = {},
+    collections: List<com.dannx.walls.data.WallpaperCollection> = emptyList(),
+    onExportBackup: (Uri) -> Unit = {},
+    onImportBackup: (Uri) -> Unit = {},
 ) {
     val context = LocalContext.current
     val darkTheme = when (state.themeMode) {
@@ -130,6 +151,13 @@ fun SettingsScreen(
     // El informe se lee una vez al entrar a Ajustes: vive en almacenamiento
     // privado y solo cambia cuando la app se cierra de forma inesperada.
     val lastCrashReport = remember(context) { LastCrashStore.create(context).load() }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> if (uri != null) onExportBackup(uri) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) onImportBackup(uri) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -339,6 +367,135 @@ fun SettingsScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             updateViewModel.setLaunchPromptEnabled(it)
                         },
+                    )
+                }
+            }
+
+            staggeredItem(16) { SectionTitle(stringResource(R.string.settings_rotation)) }
+            staggeredItem(17) {
+                SettingsCard {
+                    Column(Modifier.padding(16.dp)) {
+                        SettingsRow(
+                            icon = Icons.Rounded.Schedule,
+                            title = stringResource(R.string.settings_rotation),
+                            hint = stringResource(R.string.settings_rotation_hint),
+                            checked = rotation.enabled,
+                            onCheckedChange = onRotationEnabledChange,
+                        )
+                        if (rotation.enabled) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(stringResource(R.string.settings_rotation_interval), style = MaterialTheme.typography.titleSmallEmphasized)
+                            Spacer(Modifier.height(6.dp))
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                com.dannx.walls.data.RotationInterval.entries.forEachIndexed { index, interval ->
+                                    SegmentedButton(
+                                        selected = rotation.interval == interval,
+                                        onClick = { onRotationIntervalChange(interval) },
+                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = com.dannx.walls.data.RotationInterval.entries.size),
+                                        label = { Text(stringResource(interval.labelRes())) },
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Text(stringResource(R.string.settings_rotation_source), style = MaterialTheme.typography.titleSmallEmphasized)
+                            Spacer(Modifier.height(6.dp))
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                com.dannx.walls.data.RotationSource.entries.forEachIndexed { index, source ->
+                                    SegmentedButton(
+                                        selected = rotation.source == source,
+                                        onClick = { onRotationSourceChange(source) },
+                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = com.dannx.walls.data.RotationSource.entries.size),
+                                        label = { Text(stringResource(source.labelRes())) },
+                                    )
+                                }
+                            }
+                            if (rotation.source == com.dannx.walls.data.RotationSource.COLLECTION) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(stringResource(R.string.rotation_pick_collection), style = MaterialTheme.typography.bodySmall)
+                                collections.forEach { col ->
+                                    TextButton(onClick = { onRotationCollectionIdChange(col.id) }) {
+                                        Text((if (rotation.collectionId == col.id) "• " else "") + col.name)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            SettingsRow(
+                                icon = Icons.Rounded.Refresh,
+                                title = stringResource(R.string.settings_rotation_target),
+                                hint = stringResource(R.string.apply_both_hint),
+                                checked = rotation.target == com.dannx.walls.util.WallpaperTarget.BOTH,
+                                onCheckedChange = { on ->
+                                    onRotationTargetChange(
+                                        if (on) com.dannx.walls.util.WallpaperTarget.BOTH
+                                        else com.dannx.walls.util.WallpaperTarget.SYSTEM,
+                                    )
+                                },
+                            )
+                            SettingsRow(
+                                icon = Icons.Rounded.Refresh,
+                                title = stringResource(R.string.settings_rotation_wifi_only),
+                                hint = stringResource(R.string.settings_rotation_wifi_only_hint),
+                                checked = rotation.wifiOnly,
+                                onCheckedChange = onRotationWifiOnlyChange,
+                            )
+                        }
+                    }
+                }
+            }
+            staggeredItem(18) { SectionTitle(stringResource(R.string.settings_backup)) }
+            staggeredItem(19) {
+                SettingsCard {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                        Text(
+                            stringResource(R.string.settings_backup_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                        TextButton(onClick = { exportLauncher.launch("dannx-backup.json") }) {
+                            Text(stringResource(R.string.settings_backup_export))
+                        }
+                        TextButton(onClick = { importLauncher.launch(arrayOf("application/json")) }) {
+                            Text(stringResource(R.string.settings_backup_import))
+                        }
+                    }
+                }
+            }
+            staggeredItem(20) { SectionTitle(stringResource(R.string.settings_widget)) }
+            staggeredItem(21) {
+                SettingsCard {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(stringResource(R.string.settings_widget), style = MaterialTheme.typography.titleSmallEmphasized)
+                        Spacer(Modifier.height(6.dp))
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            com.dannx.walls.data.WidgetSource.entries.forEachIndexed { index, source ->
+                                SegmentedButton(
+                                    selected = widgetSource == source,
+                                    onClick = { onWidgetSourceChange(source) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = com.dannx.walls.data.WidgetSource.entries.size),
+                                    label = { Text(stringResource(source.labelRes())) },
+                                )
+                            }
+                        }
+                        if (widgetSource == com.dannx.walls.data.WidgetSource.COLLECTION) {
+                            Spacer(Modifier.height(8.dp))
+                            collections.forEach { col ->
+                                TextButton(onClick = { onWidgetCollectionIdChange(col.id) }) {
+                                    Text((if (widgetCollectionId == col.id) "• " else "") + col.name)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            staggeredItem(22) {
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Rounded.Image,
+                        title = stringResource(R.string.settings_sync_wallpaper),
+                        hint = stringResource(R.string.settings_sync_wallpaper_hint),
+                        checked = state.syncWithWallpaper,
+                        onCheckedChange = onSyncWithWallpaperChange,
                     )
                 }
             }
@@ -592,6 +749,25 @@ private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.theme_system
     ThemeMode.LIGHT -> R.string.theme_light
     ThemeMode.DARK -> R.string.theme_dark
+}
+
+private fun com.dannx.walls.data.RotationInterval.labelRes(): Int = when (this) {
+    com.dannx.walls.data.RotationInterval.EVERY_HOUR -> R.string.rotation_interval_hourly
+    com.dannx.walls.data.RotationInterval.EVERY_6_HOURS -> R.string.rotation_interval_6h
+    com.dannx.walls.data.RotationInterval.EVERY_12_HOURS -> R.string.rotation_interval_12h
+    com.dannx.walls.data.RotationInterval.DAILY -> R.string.rotation_interval_daily
+}
+
+private fun com.dannx.walls.data.RotationSource.labelRes(): Int = when (this) {
+    com.dannx.walls.data.RotationSource.FEED -> R.string.rotation_source_feed
+    com.dannx.walls.data.RotationSource.FAVORITES -> R.string.rotation_source_favorites
+    com.dannx.walls.data.RotationSource.COLLECTION -> R.string.rotation_source_collection
+}
+
+private fun com.dannx.walls.data.WidgetSource.labelRes(): Int = when (this) {
+    com.dannx.walls.data.WidgetSource.DAILY -> R.string.widget_source_daily
+    com.dannx.walls.data.WidgetSource.RANDOM -> R.string.widget_source_random
+    com.dannx.walls.data.WidgetSource.COLLECTION -> R.string.widget_source_collection
 }
 
 private fun LiveMotion.labelRes(): Int = when (this) {

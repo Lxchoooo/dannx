@@ -76,4 +76,15 @@ internal class AppActions(viewModel: MainViewModel) {
     val updateTagGroup = viewModel::updateTagGroup
     val updateWallpaper = viewModel::updateWallpaper
     val uploadWallpaper = viewModel::uploadWallpaper
+    val exportBackupTo = viewModel::exportBackupTo
+    val importBackupFrom = viewModel::importBackupFrom
+    val setRotationEnabled = viewModel::setRotationEnabled
+    val setRotationInterval = viewModel::setRotationInterval
+    val setRotationSource = viewModel::setRotationSource
+    val setRotationCollectionId = viewModel::setRotationCollectionId
+    val setRotationWifiOnly = viewModel::setRotationWifiOnly
+    val setRotationTarget = viewModel::setRotationTarget
+    val setWidgetSource = viewModel::setWidgetSource
+    val setWidgetCollectionId = viewModel::setWidgetCollectionId
+    val setSyncWithWallpaper = viewModel::setSyncWithWallpaper
 }

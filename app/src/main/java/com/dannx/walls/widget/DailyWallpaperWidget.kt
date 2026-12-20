@@ -20,6 +20,11 @@ import com.dannx.walls.R
 import com.dannx.walls.data.Prefs
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallsApi
+import com.dannx.walls.data.FeedCache
+import com.dannx.walls.data.RotationPicker
+import com.dannx.walls.data.WidgetConfigPrefs
+import com.dannx.walls.data.WidgetSource
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +43,63 @@ internal fun dailyWallpaperIntent(context: Context, wallpaperId: String?): Inten
             putExtra(MainActivity.EXTRA_WALLPAPER_ID, wallpaperId)
         }
     }
+
+
+internal const val ACTION_CONFIGURE_WIDGET = "com.dannx.walls.widget.CONFIGURE"
+
+/** Static title per source; the widget label is chosen at update time. */
+internal fun widgetTitleRes(source: WidgetSource): Int = when (source) {
+    WidgetSource.DAILY -> R.string.widget_daily_title
+    WidgetSource.RANDOM -> R.string.widget_random_title
+    WidgetSource.COLLECTION -> R.string.widget_collection_title
+}
+
+/**
+ * Picks the wallpaper for one widget instance. Pure selection logic is in
+ * [RotationPicker]; this function only fetches data.
+ */
+internal suspend fun loadWidgetWallpaper(
+    context: Context,
+    widgetId: Int,
+): Wallpaper? {
+    val prefs = Prefs(context)
+    val settings = WidgetConfigPrefs(context).widgetSettings(widgetId)
+    val api = WallsApi(context, prefs)
+    val cache = FeedCache(context)
+    return when (settings.source) {
+        WidgetSource.DAILY -> {
+            val today = LocalDate.now().toString()
+            prefs.dailyWallpaper(today) ?: api
+                .loadDailyWallpaper(LocalDate.now().toEpochDay())
+                ?.also { prefs.rememberDailyWallpaper(today, it) }
+        }
+        WidgetSource.RANDOM -> {
+            val feed = cache.readWallpapers()
+            val pickedId = RotationPicker.pick(feed.map { it.id }, "")
+                ?: return null
+            feed.firstOrNull { it.id == pickedId }
+                ?: api.loadWallpapersByIds(listOf(pickedId)).firstOrNull()
+        }
+        WidgetSource.COLLECTION -> {
+            val collectionId = settings.collectionId
+            if (collectionId.isBlank()) return null
+            val ids = prefs.localCollections()
+                .firstOrNull { it.id == collectionId }?.wallpaperIds
+                ?: api.loadCollection(collectionId)?.wallpaperIds
+                ?: cache.readCollections()
+                    .firstOrNull { it.id == collectionId }?.wallpaperIds
+                ?: emptyList()
+            if (ids.isEmpty()) return null
+            val pickedId = RotationPicker.pick(ids, "") ?: return null
+            // Seed by widget id so different widgets don't always coincide.
+            val seeded = ids[(UUID.nameUUIDFromBytes(pickedId.toByteArray()).hashCode()
+                and Int.MAX_VALUE) % ids.size]
+            val resolved = if (seeded == pickedId) seeded else seeded
+            cache.readWallpapers().firstOrNull { it.id == resolved }
+                ?: api.loadWallpapersByIds(listOf(resolved)).firstOrNull()
+        }
+    }
+}
 
 /**
  * Widget de pantalla de inicio con el fondo del día: el mismo que muestra la
@@ -63,25 +125,26 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         val pending = goAsync()
         scope.launch {
             try {
-                val wallpaper = loadDaily(context)
-                if (wallpaper == null) {
-                    Log.w(TAG, "Sin fondo diario disponible (¿sin red en el primer uso?)")
-                }
-                val bitmap = wallpaper?.let { loadDailyBitmap(context, it) }
-                val launch = PendingIntent.getActivity(
-                    context,
-                    0,
-                    dailyWallpaperIntent(context, wallpaper?.id),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
                 appWidgetIds.forEach { widgetId ->
+                    val wallpaper = loadWidgetWallpaper(context, widgetId)
+                    if (wallpaper == null) {
+                        Log.w(TAG, "Sin fondo disponible para el widget")
+                    }
+                    val bitmap = wallpaper?.let { loadDailyBitmap(context, it) }
+                    val launch = PendingIntent.getActivity(
+                        context,
+                        widgetId,
+                        dailyWallpaperIntent(context, wallpaper?.id),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
                     val views = RemoteViews(context.packageName, R.layout.widget_daily)
                     if (bitmap != null) {
                         views.setImageViewBitmap(R.id.widget_image, bitmap)
                     }
+                    val source = WidgetConfigPrefs(context).widgetSettings(widgetId).source
                     views.setTextViewText(
                         R.id.widget_title,
-                        context.getString(R.string.widget_daily_title),
+                        context.getString(widgetTitleRes(source)),
                     )
                     views.setOnClickPendingIntent(R.id.widget_root, launch)
                     appWidgetManager.updateAppWidget(widgetId, views)
@@ -99,15 +162,10 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         }
     }
 
-    /** Misma elección diaria que el ViewModel: caché del teléfono o semilla por fecha. */
-    private suspend fun loadDaily(context: Context): Wallpaper? {
-        val prefs = Prefs(context)
-        val today = LocalDate.now().toString()
-        prefs.dailyWallpaper(today)?.let { return it }
-        val picked = WallsApi(context, prefs).loadDailyWallpaper(LocalDate.now().toEpochDay())
-            ?: return null
-        prefs.rememberDailyWallpaper(today, picked)
-        return picked
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val store = WidgetConfigPrefs(context)
+        appWidgetIds.forEach { store.removeWidgetSettings(it) }
+        super.onDeleted(context, appWidgetIds)
     }
 
     private suspend fun loadDailyBitmap(context: Context, wallpaper: Wallpaper): Bitmap? {

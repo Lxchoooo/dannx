@@ -9,6 +9,8 @@ import com.dannx.walls.data.ColorPaletteStyle
 import com.dannx.walls.data.LiveMotion
 import com.dannx.walls.data.TagCategory
 import com.dannx.walls.data.ThemeMode
+import com.dannx.walls.data.RotationSettings
+import com.dannx.walls.data.WidgetSettings
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
@@ -193,6 +195,9 @@ data class UiState(
     /** Espacio que ocupa la caché local, en bytes. */
     val cacheSizeBytes: Long = 0L,
     val appSettings: AppSettings = AppSettings(),
+    val rotation: RotationSettings = RotationSettings(),
+    val widgetSettings: WidgetSettings = WidgetSettings.DEFAULT,
+    val syncWithWallpaper: Boolean = true,
 ) {
     // Las listas derivadas se calculan una sola vez por instancia de estado.
     // Antes eran getters: cada lectura volvía a filtrar y ordenar, y los

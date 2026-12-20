@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -63,12 +64,14 @@ fun DannXTheme(
     paletteStyle: ColorPaletteStyle = ColorPaletteStyle.TONAL_SPOT,
     contrastLevel: ColorContrast = ColorContrast.STANDARD,
     amoled: Boolean = false,
+    syncWithWallpaper: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     // Con el color del sistema y el estilo por defecto no hace falta volver a
     // generar nada: Android ya calculó el esquema que el usuario espera.
     val useSystemScheme = dynamicColor &&
+        syncWithWallpaper &&
         colorSeed.isBlank() &&
         paletteStyle == ColorPaletteStyle.TONAL_SPOT &&
         contrastLevel == ColorContrast.STANDARD &&
@@ -148,7 +151,22 @@ fun DannXTheme(
 @Composable
 internal fun rememberSeedColor(colorSeed: String, darkTheme: Boolean): Color {
     val context = LocalContext.current
-    return remember(context, colorSeed, darkTheme) {
+    // Recompute when the system wallpaper changes outside the app, so the
+    // palette follows without restarting. Reads stay on the main thread via
+    // the listener callback; no work is done during composition beyond the
+    // cached lookup.
+    var wallpaperTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(context) {
+        val manager = WallpaperManager.getInstance(context)
+        val listener = WallpaperManager.OnColorsChangedListener { _, _ ->
+            wallpaperTick += 1
+        }
+        manager.addOnColorsChangedListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+        onDispose { manager.removeOnColorsChangedListener(listener) }
+    }
+    @Suppress("UNUSED_EXPRESSION")
+    wallpaperTick
+    return remember(context, colorSeed, darkTheme, wallpaperTick) {
         parseSeedColor(colorSeed) ?: wallpaperSeed(context) ?: systemSeed(context, darkTheme)
     }
 }

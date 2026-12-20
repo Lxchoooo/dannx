@@ -48,6 +48,15 @@
         </receiver>
 
         <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:label="@string/widget_configure_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".SharedImageActivity"
             android:exported="true"
             android:label="@string/share_target_label"

@@ -909,6 +909,21 @@ private fun MainApp(
                                 viewModel.signOut()
                                 navController.popBackStack()
                             },
+                            onSyncWithWallpaperChange = actions.setSyncWithWallpaper,
+                            rotation = state.rotation,
+                            onRotationEnabledChange = actions.setRotationEnabled,
+                            onRotationIntervalChange = actions.setRotationInterval,
+                            onRotationSourceChange = actions.setRotationSource,
+                            onRotationCollectionIdChange = actions.setRotationCollectionId,
+                            onRotationWifiOnlyChange = actions.setRotationWifiOnly,
+                            onRotationTargetChange = actions.setRotationTarget,
+                            widgetSource = state.widgetSettings.source,
+                            onWidgetSourceChange = actions.setWidgetSource,
+                            widgetCollectionId = state.widgetSettings.collectionId,
+                            onWidgetCollectionIdChange = actions.setWidgetCollectionId,
+                            collections = state.myCollections,
+                            onExportBackup = actions.exportBackupTo,
+                            onImportBackup = actions.importBackupFrom,
                         )
                     }
                     composable("about") {

@@ -80,6 +80,14 @@ class AppearanceController(
         state.update { it.copy(amoled = enabled) }
     }
 
+    /** When on (default) the in-app palette follows the system wallpaper
+     *  seed; when off, a fixed seed/default is used regardless of wallpaper
+     *  changes outside the app. */
+    fun setSyncWithWallpaper(enabled: Boolean) {
+        appearance.saveSyncWithWallpaper(enabled)
+        state.update { it.copy(syncWithWallpaper = enabled) }
+    }
+
     /** Vuelve la apariencia a los valores de fábrica. */
     fun resetAppearance() {
         appearance.reset()
@@ -93,6 +101,7 @@ class AppearanceController(
                 paletteStyle = ColorPaletteStyle.TONAL_SPOT,
                 contrastLevel = ColorContrast.STANDARD,
                 amoled = false,
+                syncWithWallpaper = true,
                 message = strings.get(R.string.msg_settings_reset),
                 messageAction = null,
             )

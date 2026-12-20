@@ -6,6 +6,17 @@ the repository history.
 
 ## Unreleased
 
+### Features
+
+- Automatic rotation: period, source (feed, favorites or a collection),
+  Wi-Fi-only and target screen, applied by a periodic worker.
+- Portable JSON backup: export and import favorites, local collections,
+  appearance, rotation and widget settings. Session tokens are excluded.
+- Widget source (daily, random or collection) chosen per widget instance
+  at placement time.
+- Theme follows external wallpaper changes live when sync is on
+  (default), via an `OnColorsChangedListener`.
+
 ## v1.9.6
 
 ### Features

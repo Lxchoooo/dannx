@@ -1,0 +1,128 @@
+package com.dannx.walls.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Portable backup file (version 1). Never contains session tokens. */
+@Serializable
+data class DannXBackup(
+    val version: Int = BACKUP_VERSION,
+    val exportedAt: String = "",
+    val favorites: List<String> = emptyList(),
+    val localCollections: List<WallpaperCollection> = emptyList(),
+    val appearance: BackupAppearance = BackupAppearance(),
+    val rotation: BackupRotation = BackupRotation(),
+    val widget: BackupWidget = BackupWidget(),
+    val recentSearches: List<String> = emptyList(),
+    val appSettings: BackupAppSettings = BackupAppSettings(),
+)
+
+@Serializable
+data class BackupAppearance(
+    val themeMode: String = ThemeMode.SYSTEM.name,
+    val liteMode: Boolean = false,
+    val liveMotion: String = LiveMotion.NORMAL.name,
+    val openEditorOnApply: Boolean = true,
+    val colorSeed: String = "",
+    val paletteStyle: String = ColorPaletteStyle.TONAL_SPOT.name,
+    val contrastLevel: String = ColorContrast.STANDARD.name,
+    val amoled: Boolean = false,
+)
+
+@Serializable
+data class BackupRotation(
+    val enabled: Boolean = false,
+    val interval: String = RotationInterval.DAILY.name,
+    val source: String = RotationSource.FEED.name,
+    val collectionId: String = "",
+    val wifiOnly: Boolean = false,
+    val target: String = "BOTH",
+)
+
+@Serializable
+data class BackupWidget(
+    val source: String = WidgetSource.DAILY.name,
+    val collectionId: String = "",
+)
+
+@Serializable
+data class BackupAppSettings(
+    val tagline: String = "",
+    val bannerText: String = "",
+    val bannerEnabled: Boolean = false,
+)
+
+const val BACKUP_VERSION = 1
+const val BACKUP_MAX_FAVORITES = 10_000
+const val BACKUP_MAX_COLLECTIONS = 200
+const val BACKUP_MAX_WALLPAPER_IDS = 10_000
+const val BACKUP_MAX_RECENT_SEARCHES = 8
+
+/** Builds and parses backup payloads. Pure logic, no Android dependencies. */
+object BackupCodec {
+    val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun encode(backup: DannXBackup): String = json.encodeToString(backup)
+
+    fun decode(text: String): Result<DannXBackup> = runCatching {
+        val backup = json.decodeFromString<DannXBackup>(text)
+        require(backup.version in 1..BACKUP_VERSION) {
+            "Unsupported backup version: ${backup.version}"
+        }
+        backup.copy(
+            favorites = backup.favorites
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .take(BACKUP_MAX_FAVORITES),
+            localCollections = sanitizeCollections(backup.localCollections),
+            recentSearches = backup.recentSearches
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+                .take(BACKUP_MAX_RECENT_SEARCHES),
+        )
+    }
+
+    private fun sanitizeCollections(
+        items: List<WallpaperCollection>,
+    ): List<WallpaperCollection> = items
+        .filter { it.id.isNotBlank() && it.name.isNotBlank() }
+        .take(BACKUP_MAX_COLLECTIONS)
+        .map { collection ->
+            collection.copy(
+                id = collection.id.trim(),
+                name = collection.name.trim().take(CollectionNameLimit),
+                description = collection.description.take(CollectionDescriptionLimit),
+                wallpaperIds = collection.wallpaperIds
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(BACKUP_MAX_WALLPAPER_IDS),
+            )
+        }
+
+    fun build(
+        favorites: Set<String>,
+        localCollections: List<WallpaperCollection>,
+        appearance: BackupAppearance,
+        rotation: BackupRotation,
+        widget: BackupWidget,
+        recentSearches: List<String>,
+        appSettings: BackupAppSettings,
+        exportedAt: String,
+    ): DannXBackup = DannXBackup(
+        version = BACKUP_VERSION,
+        exportedAt = exportedAt,
+        favorites = favorites.toList(),
+        localCollections = localCollections,
+        appearance = appearance,
+        rotation = rotation,
+        widget = widget,
+        recentSearches = recentSearches,
+        appSettings = appSettings,
+    )
+}

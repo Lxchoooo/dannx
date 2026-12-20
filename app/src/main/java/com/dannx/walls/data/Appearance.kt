@@ -22,6 +22,7 @@ interface AppearanceStore {
     fun paletteStyle(): ColorPaletteStyle
     fun contrastLevel(): ColorContrast
     fun amoled(): Boolean
+    fun syncWithWallpaper(): Boolean
     fun saveThemeMode(mode: ThemeMode)
     fun saveLiteMode(enabled: Boolean)
     fun saveLiveMotion(motion: LiveMotion)
@@ -30,6 +31,7 @@ interface AppearanceStore {
     fun savePaletteStyle(style: ColorPaletteStyle)
     fun saveContrastLevel(level: ColorContrast)
     fun saveAmoled(enabled: Boolean)
+    fun saveSyncWithWallpaper(enabled: Boolean)
     fun reset()
 }
 
@@ -64,6 +66,8 @@ class AppearancePrefs(context: Context) : AppearanceStore {
 
     override fun amoled(): Boolean = prefs.getBoolean(KEY_AMOLED, false)
 
+    override fun syncWithWallpaper(): Boolean = prefs.getBoolean(KEY_SYNC_WALLPAPER, true)
+
     override fun saveThemeMode(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME, mode.name) }
     }
@@ -96,6 +100,10 @@ class AppearancePrefs(context: Context) : AppearanceStore {
         prefs.edit { putBoolean(KEY_AMOLED, enabled) }
     }
 
+    override fun saveSyncWithWallpaper(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SYNC_WALLPAPER, enabled) }
+    }
+
     override fun reset() {
         prefs.edit { clear() }
     }
@@ -112,6 +120,7 @@ class AppearancePrefs(context: Context) : AppearanceStore {
         private const val KEY_PALETTE_STYLE = "palette_style"
         private const val KEY_CONTRAST = "contrast_level"
         private const val KEY_AMOLED = "amoled"
+        private const val KEY_SYNC_WALLPAPER = "sync_with_wallpaper"
     }
 }
 
@@ -125,6 +134,7 @@ class InMemoryAppearanceStore(
     private var contrast: ColorContrast = ColorContrast.STANDARD,
     private var pureBlack: Boolean = false,
     private var motion: LiveMotion = LiveMotion.NORMAL,
+    private var syncWallpaper: Boolean = true,
 ) : AppearanceStore {
     override fun themeMode(): ThemeMode = theme
 
@@ -141,6 +151,8 @@ class InMemoryAppearanceStore(
     override fun contrastLevel(): ColorContrast = contrast
 
     override fun amoled(): Boolean = pureBlack
+
+    override fun syncWithWallpaper(): Boolean = syncWallpaper
 
     override fun saveThemeMode(mode: ThemeMode) {
         theme = mode
@@ -174,6 +186,10 @@ class InMemoryAppearanceStore(
         pureBlack = enabled
     }
 
+    override fun saveSyncWithWallpaper(enabled: Boolean) {
+        syncWallpaper = enabled
+    }
+
     override fun reset() {
         theme = ThemeMode.SYSTEM
         lite = false
@@ -183,5 +199,6 @@ class InMemoryAppearanceStore(
         contrast = ColorContrast.STANDARD
         pureBlack = false
         motion = LiveMotion.NORMAL
+        syncWallpaper = true
     }
 }
