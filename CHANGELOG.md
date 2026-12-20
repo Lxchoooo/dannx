@@ -6,6 +6,23 @@ the repository history.
 
 ## Unreleased
 
+## v1.9.7
+
+### Search and colours
+
+- The colour filter under the search bar is now an expressive tray: the
+  selected swatch grows into a 40 dp pill with its name and a check drawn at
+  ≥3:1 contrast, the row fades at the edges while there is more to scroll, and
+  the chosen colour is brought into view (also the last one) even after the
+  pill expands.
+- Every swatch is a 48 dp touch target with a tinted selection pill and a
+  neutral border instead of the flat circle, and the "similar colours" chip
+  stays subtle (tinted with the chosen colour) instead of the loud mint
+  container.
+- The category row on Home shares the same edge fade, so it no longer cuts a
+  chip against the screen edge.- The detail screen shows the wallpaper's dominant colour (resolved or read
+  from its tags) as a pill; tapping it filters Home by that colour.
+
 ### Features
 
 - Automatic rotation: period, source (feed, favorites or a collection),
