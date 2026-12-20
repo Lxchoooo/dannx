@@ -41,8 +41,11 @@ otras apps.
 - Los tokens de sesión viven en preferencias privadas excluidas de los backups
   del dispositivo.
 - El APK de release no incluye logs de depuración.
-- CI corre CodeQL, dependency review y validación del wrapper de Gradle. Los
-  releases publican un checksum SHA-256 y una atestación de procedencia.
+- CI corre dependency review y validación del wrapper de Gradle, y está
+  configurado para CodeQL. CodeQL por ahora no puede analizar el proyecto: su
+  extractor de Kotlin rechaza Kotlin 2.5.0 hasta que salga el bundle que lo
+  soporta (github/codeql#23167). El job queda visible y en rojo hasta entonces.
+  Los releases publican un checksum SHA-256 y una atestación de procedencia.
 
 La checklist completa, incluidas las opciones de GitHub que se aplican fuera del
 repositorio, está en
