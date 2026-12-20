@@ -101,9 +101,21 @@ class Prefs(
 
     private fun readSecret(key: String): String? {
         val stored = sessionPrefs.getString(key, null) ?: return null
-        // Sin prefijo es un valor legado en claro (el arranque lo cifra ya);
-        // con prefijo solo vale si el cifrado se puede abrir.
-        return if (KeystoreSessionCipher.isEncrypted(stored)) cipher.decrypt(stored) else stored
+        if (KeystoreSessionCipher.isEncrypted(stored)) {
+            return cipher.decrypt(stored)
+        }
+        // Valor legado en claro: se cifra en el acto para que no quede una
+        // ventana hasta el próximo arranque. Si el cifrado falla se devuelve
+        // igual y el arranque lo reintenta, como antes.
+        runCatching {
+            val encrypted = cipher.encrypt(stored)
+            synchronized(sessionLock) {
+                if (sessionPrefs.getString(key, null) == stored) {
+                    sessionPrefs.edit { putString(key, encrypted) }
+                }
+            }
+        }
+        return stored
     }
 
     private fun storeSecret(key: String, value: String?) {

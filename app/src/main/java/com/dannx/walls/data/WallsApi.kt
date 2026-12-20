@@ -1617,11 +1617,31 @@ class WallsApi(
         return second.readBody(allowConflict)
     }
 
+    /**
+     * Valida que un nombre de objeto no escape el prefijo `wallpapers/`:
+     * segmentos vacíos, `.`/`..` o caracteres de URL (`\`, `?`, `#`, `%`)
+     * quedan fuera. Devuelve el nombre listo para interpolar en la URL.
+     */
+    private fun validatedStorageObjectName(fileName: String): String {
+        val segments = fileName.split('/')
+        if (segments.any { segment ->
+                segment.isEmpty() || segment == "." || segment == ".." ||
+                    segment.any { it == '\\' || it == '?' || it == '#' || it == '%' }
+            }
+        ) {
+            throw DannXError.Unexpected("Ruta de imagen inválida.")
+        }
+        return segments.joinToString("/") { segment ->
+            java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+        }
+    }
+
     private suspend fun uploadObject(
         fileName: String,
         prepared: PreparedImage,
         multipartName: String = fileName,
     ) {
+        val objectName = validatedStorageObjectName(fileName)
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
             .addFormDataPart(
@@ -1634,7 +1654,7 @@ class WallsApi(
             executeAuthorized(
                 build = { token ->
                     Request.Builder()
-                        .url("$baseUrl/storage/v1/object/wallpapers/$fileName")
+                        .url("$baseUrl/storage/v1/object/wallpapers/$objectName")
                         .header("apikey", anonKey)
                         .header("Authorization", "Bearer $token")
                         .header("x-upsert", "false")
@@ -1688,17 +1708,7 @@ class WallsApi(
 
     private suspend fun deleteObject(fileName: String) {
         // Un storage_path del servidor no debe escapar el prefijo wallpapers.
-        val segments = fileName.split('/')
-        if (segments.any { segment ->
-                segment.isEmpty() || segment == "." || segment == ".." ||
-                    segment.any { it == '\\' || it == '?' || it == '#' || it == '%' }
-            }
-        ) {
-            throw DannXError.Unexpected("Ruta de imagen inválida.")
-        }
-        val encoded = segments.joinToString("/") { segment ->
-            java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
-        }
+        val encoded = validatedStorageObjectName(fileName)
         executeAuthorized(
             build = { token ->
                 Request.Builder()
