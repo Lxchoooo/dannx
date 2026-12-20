@@ -11,7 +11,7 @@
     <string name="onboarding_title_1">Pas une autre appli de fonds d\'écran.</string>
     <string name="onboarding_message_1">Un petit flux, choisi par des gens. Parcourez-le, cherchez-y, gardez vos préférés.</string>
     <string name="onboarding_title_2">En trouver un prend quelques secondes.</string>
-    <string name="onboarding_message_2">Recherche, tags, couleurs — et un nouveau fond chaque jour.</string>
+    <string name="onboarding_message_2">Recherche, tags, couleurs, et un nouveau fond chaque jour.</string>
     <string name="onboarding_title_3">Ensuite, il est à vous.</string>
     <string name="onboarding_message_3">Appliquez-le sur l\'écran d\'accueil, de verrouillage ou les deux, depuis sa page.</string>
 
@@ -58,7 +58,7 @@
     <string name="state_empty_favorites_body">Touchez le cœur d\'un fond d\'écran et il vous attendra ici.</string>
     <string name="state_explore">Explorer les fonds d\'écran</string>
     <string name="state_empty_collections_title">Votre première collection commence ici</string>
-    <string name="state_empty_collections_body">Rassemblez ce que vous aimez — une série, une couleur, une saison — et gardez-le ensemble.</string>
+    <string name="state_empty_collections_body">Rassemblez ce que vous aimez (une série, une couleur, une saison) et gardez-le ensemble.</string>
 
     <!-- Decoy screen for the Studio secret access -->
     <string name="decoy_title">Rien à voir ici</string>
@@ -320,7 +320,7 @@
     <string name="about_license_hint">Le code source de DannX est distribué sous licence MIT.</string>
     <string name="about_licenses">Licences de tiers</string>
     <string name="about_licenses_body">DannX utilise ces bibliothèques libres. Chacune conserve ses mentions de licence et de copyright.</string>
-    <string name="about_license_line">%1$s — Apache 2.0</string>
+    <string name="about_license_line">%1$s (Apache 2.0)</string>
     <string name="about_view_license">Voir le texte de la licence</string>
 
     <!-- Studio -->

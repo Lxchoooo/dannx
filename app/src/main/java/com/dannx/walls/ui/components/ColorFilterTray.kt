@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -282,7 +281,8 @@ private fun ColorSwatchItem(
         label = "colorSwatchEndPadding",
     )
     // El objetivo táctil mide 48 dp; el círculo visible es más chico y, al
-    // seleccionarse, se encoge dentro de una píldora de 40 dp de alto.
+    // seleccionarse, se encoge dentro de una píldora de 40 dp mínimo que crece
+    // con la escala de texto.
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
@@ -305,7 +305,7 @@ private fun ColorSwatchItem(
                     scaleX = pressScale
                     scaleY = pressScale
                 }
-                .height(40.dp)
+                .heightIn(min = 40.dp)
                 .clip(CircleShape)
                 .background(container)
                 .border(1.dp, pillBorder, CircleShape)

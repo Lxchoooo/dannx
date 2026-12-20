@@ -11,7 +11,7 @@
     <string name="onboarding_title_1">Not another wallpaper app.</string>
     <string name="onboarding_message_1">A small feed, picked by people. Scroll it, search it, save what you love.</string>
     <string name="onboarding_title_2">Finding one takes seconds.</string>
-    <string name="onboarding_message_2">Search, tags, colors — and a new wallpaper every day.</string>
+    <string name="onboarding_message_2">Search, tags, colors, and a new wallpaper every day.</string>
     <string name="onboarding_title_3">Then it\'s in your hands.</string>
     <string name="onboarding_message_3">Apply it to home, lock screen, or both, straight from its page.</string>
 
@@ -51,14 +51,14 @@
     <string name="state_offline_detail">No connection: downloading, applying and sharing need internet.</string>
     <string name="state_empty_feed_title">The wall is still bare</string>
     <string name="state_empty_feed_body">New wallpapers show up here as soon as they\'re published.</string>
-    <string name="state_empty_filter_title">Nothing matches — yet</string>
+    <string name="state_empty_filter_title">Nothing matches yet</string>
     <string name="state_empty_filter_body">Try other words, or loosen the filters a little.</string>
     <string name="state_clear_filters">Clear filters</string>
     <string name="state_empty_favorites_title">Your collection starts here</string>
     <string name="state_empty_favorites_body">Tap the heart on any wallpaper and it will wait for you here.</string>
     <string name="state_explore">Explore wallpapers</string>
     <string name="state_empty_collections_title">Your first collection starts here</string>
-    <string name="state_empty_collections_body">Group what you love — a series, a color, a season — and keep it together.</string>
+    <string name="state_empty_collections_body">Group what you love (a series, a color, a season) and keep it together.</string>
 
     <!-- Decoy screen for the Studio secret access -->
     <string name="decoy_title">Nothing to see here</string>
@@ -320,7 +320,7 @@
     <string name="about_license_hint">DannX source code is distributed under the MIT License.</string>
     <string name="about_licenses">Third-party licenses</string>
     <string name="about_licenses_body">DannX uses these open-source libraries. Each one keeps its license and copyright notices.</string>
-    <string name="about_license_line">%1$s — Apache 2.0</string>
+    <string name="about_license_line">%1$s (Apache 2.0)</string>
     <string name="about_view_license">View license text</string>
 
     <!-- Studio: Spanish is enough for these strings; English here is mandatory

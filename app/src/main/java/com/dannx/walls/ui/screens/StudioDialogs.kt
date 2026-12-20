@@ -19,10 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -77,12 +75,10 @@ internal fun BulkCategoryDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.studio_bulk_category_title), modifier = Modifier.semantics { heading() }) },
         text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 420.dp),
             ) {
-                categories.forEach { category ->
+                items(categories, key = { it.id }) { category ->
                     // La fila se achica un toque al presionarla, igual que las
                     // tarjetas del feed: el diálogo ya no es la única zona
                     // sin respuesta al dedo. En movimiento reducido no hay escala.

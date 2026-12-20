@@ -11,7 +11,7 @@
     <string name="onboarding_title_1">Não é outro app de papéis de parede.</string>
     <string name="onboarding_message_1">Um feed pequeno, escolhido por pessoas. Role, busque e salve o que gostar.</string>
     <string name="onboarding_title_2">Encontrar um leva segundos.</string>
-    <string name="onboarding_message_2">Busca, tags, cores — e um papel de parede novo todo dia.</string>
+    <string name="onboarding_message_2">Busca, tags, cores, e um papel de parede novo todo dia.</string>
     <string name="onboarding_title_3">Depois, a tela é sua.</string>
     <string name="onboarding_message_3">Aplique na tela inicial, de bloqueio ou nas duas, direto da página.</string>
 
@@ -58,7 +58,7 @@
     <string name="state_empty_favorites_body">Toque no coração de qualquer papel de parede e ele esperará por você aqui.</string>
     <string name="state_explore">Explorar papéis de parede</string>
     <string name="state_empty_collections_title">Sua primeira coleção começa aqui</string>
-    <string name="state_empty_collections_body">Agrupe o que você ama — uma série, uma cor, uma estação — e mantenha tudo junto.</string>
+    <string name="state_empty_collections_body">Agrupe o que você ama (uma série, uma cor, uma estação) e mantenha tudo junto.</string>
 
     <!-- Decoy screen for the Studio secret access -->
     <string name="decoy_title">Nada por aqui</string>
@@ -320,7 +320,7 @@
     <string name="about_license_hint">O código do DannX é distribuído sob a licença MIT.</string>
     <string name="about_licenses">Licenças de terceiros</string>
     <string name="about_licenses_body">O DannX usa estas bibliotecas de código aberto. Cada uma mantém seus avisos de licença e autoria.</string>
-    <string name="about_license_line">%1$s — Apache 2.0</string>
+    <string name="about_license_line">%1$s (Apache 2.0)</string>
     <string name="about_view_license">Ver texto da licença</string>
 
     <!-- Studio -->

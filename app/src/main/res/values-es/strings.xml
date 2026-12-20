@@ -11,7 +11,7 @@
     <string name="onboarding_title_1">No es otra app de fondos.</string>
     <string name="onboarding_message_1">Un feed chico, elegido por personas. Se recorre, se busca y se guarda lo que gusta.</string>
     <string name="onboarding_title_2">Encontrar uno lleva segundos.</string>
-    <string name="onboarding_message_2">Búsqueda, tags y colores — y un fondo nuevo cada día.</string>
+    <string name="onboarding_message_2">Búsqueda, tags y colores, y un fondo nuevo cada día.</string>
     <string name="onboarding_title_3">Después, tu pantalla.</string>
     <string name="onboarding_message_3">Se aplica en inicio, bloqueo o ambos, desde su página.</string>
 
@@ -58,7 +58,7 @@
     <string name="state_empty_favorites_body">Toca el corazón de cualquier fondo y te esperará aquí.</string>
     <string name="state_explore">Explorar fondos</string>
     <string name="state_empty_collections_title">Tu primera colección empieza aquí</string>
-    <string name="state_empty_collections_body">Agrupa lo que te gusta —una serie, un color, una temporada— y guárdalo junto.</string>
+    <string name="state_empty_collections_body">Agrupa lo que te gusta (una serie, un color, una temporada) y guárdalo junto.</string>
 
     <!-- Pantalla señuelo del acceso al Estudio -->
     <string name="decoy_title">Aquí no hay nada</string>
@@ -320,7 +320,7 @@
     <string name="about_license_hint">El código de DannX se distribuye bajo la licencia MIT.</string>
     <string name="about_licenses">Licencias de terceros</string>
     <string name="about_licenses_body">DannX usa estas librerías de código abierto. Cada una conserva su licencia y sus avisos de copyright.</string>
-    <string name="about_license_line">%1$s — Apache 2.0</string>
+    <string name="about_license_line">%1$s (Apache 2.0)</string>
     <string name="about_view_license">Ver texto de la licencia</string>
 
     <!-- Estudio -->

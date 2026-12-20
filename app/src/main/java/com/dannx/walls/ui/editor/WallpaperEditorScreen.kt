@@ -711,7 +711,7 @@ private fun PreviewViewport(
 
             when (previewMode) {
                 EditorPreviewMode.LOCK -> LockPreviewOverlay()
-                EditorPreviewMode.HOME -> HomePreviewOverlay()
+                EditorPreviewMode.HOME -> Unit
                 EditorPreviewMode.NONE -> Unit
             }
         }
@@ -757,25 +757,6 @@ private fun BoxScope.LockPreviewOverlay() {
             color = Color.White.copy(alpha = 0.9f),
             style = dayStyle,
         )
-    }
-}
-
-@Composable
-private fun BoxScope.HomePreviewOverlay() {
-    Row(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = 64.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        repeat(4) {
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.75f)),
-            )
-        }
     }
 }
 
