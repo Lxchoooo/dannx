@@ -4,11 +4,14 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -443,6 +447,20 @@ private fun StyleCard(
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
         label = "styleBorder",
     )
+    // La tarjeta elegida se agranda levemente con rebote: la selección se
+    // lee por tamaño además del color. Tocar la achica en el acto (0.98).
+    val emphasisScale by animateFloatAsState(
+        targetValue = if (selected && !reduceMotion) 1.03f else 1f,
+        animationSpec = Motion.bouncy(reduceMotion),
+        label = "styleCardEmphasis",
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.98f else 1f,
+        animationSpec = Motion.press(reduceMotion),
+        label = "styleCardPress",
+    )
     Card(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
@@ -451,7 +469,13 @@ private fun StyleCard(
             contentColor = content,
         ),
         border = BorderStroke(width = 1.dp, color = borderColor),
-        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interactionSource,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = emphasisScale * pressScale
+                scaleY = emphasisScale * pressScale
+            },
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
