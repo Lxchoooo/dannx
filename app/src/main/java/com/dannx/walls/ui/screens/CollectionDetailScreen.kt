@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -65,6 +70,9 @@ import com.dannx.walls.ui.components.SelectionToolbar
 import com.dannx.walls.ui.components.StaggeredAppear
 import com.dannx.walls.ui.components.WallpaperCard
 import com.dannx.walls.ui.components.animateItemMotion
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 
 @Composable
 fun CollectionDetailScreen(
@@ -116,6 +124,7 @@ fun CollectionDetailScreen(
     }
     BackHandler(enabled = selectionMode) { clearSelection() }
     val haptics = LocalHapticFeedback.current
+    val reduceMotion = LocalReduceMotion.current
     fun toggleSelection(id: String) {
         val updated = if (id in selectedSet) selectedIds - id else selectedIds + id
         selectedIds = updated
@@ -236,9 +245,18 @@ fun CollectionDetailScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    if (selectionMode) {
-                        Spacer(Modifier.height(10.dp))
-                        SelectionToolbar(
+                    AnimatedVisibility(
+                        visible = selectionMode,
+                        enter = expandVertically(
+                            animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                        ) + fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)),
+                        exit = shrinkVertically(
+                            animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                        ) + fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)),
+                    ) {
+                        Column {
+                            Spacer(Modifier.height(10.dp))
+                            SelectionToolbar(
                             count = selectedIds.size,
                             onCancel = { clearSelection() },
                             onDownload = if (selectedItems.isNotEmpty()) {
@@ -277,7 +295,8 @@ fun CollectionDetailScreen(
                                     }
                                 }
                             },
-                        )
+                            )
+                        }
                     }
                     Spacer(Modifier.height(14.dp))
                 }

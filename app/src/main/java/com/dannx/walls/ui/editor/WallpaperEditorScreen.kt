@@ -411,6 +411,7 @@ private fun EditorBody(
         .firstOrNull { it.name == previewModeName } ?: EditorPreviewMode.NONE
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
+    val reduceMotion = LocalReduceMotion.current
 
     val revealControls: () -> Unit = {
         controlsVisible = true
@@ -479,8 +480,14 @@ private fun EditorBody(
 
             AnimatedVisibility(
                 visible = panelOpen,
-                enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
+                enter = expandVertically(
+                    animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                    expandFrom = Alignment.Bottom,
+                ) + fadeIn(Motion.fade(reduceMotion, MotionDuration.Medium)),
+                exit = shrinkVertically(
+                    animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                    shrinkTowards = Alignment.Bottom,
+                ) + fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)),
             ) {
                 ToolPanel(
                     selected = tool,
@@ -513,8 +520,8 @@ private fun EditorBody(
         AnimatedVisibility(
             visible = controlsVisible,
             modifier = Modifier.align(Alignment.TopCenter),
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)),
+            exit = fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)),
         ) {
             EditorTopControls(
                 resetEnabled = !state.applying,
@@ -546,8 +553,16 @@ private fun EditorBody(
             AnimatedVisibility(
                 visible = controlsVisible,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 3 }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 3 }),
+                enter = fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)) +
+                    slideInVertically(
+                        animationSpec = Motion.spatial<androidx.compose.ui.unit.IntOffset>(reduceMotion),
+                        initialOffsetY = { it / 3 },
+                    ),
+                exit = fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)) +
+                    slideOutVertically(
+                        animationSpec = Motion.spatial<androidx.compose.ui.unit.IntOffset>(reduceMotion),
+                        targetOffsetY = { it / 3 },
+                    ),
             ) {
                 BottomFloatingControls(
                     previewMode = previewMode,
@@ -1338,11 +1353,25 @@ private fun FiltersPanel(
         items(thumbs, key = { it.preset.id }) { thumb ->
             val image = remember(thumb.bitmap) { thumb.bitmap.asImageBitmap() }
             val presetName = stringResource(thumb.preset.nameRes)
+            val selected = thumb.preset.id == selectedId
+            // La miniatura elegida se agranda levemente con rebote corto: la
+            // selección se lee por tamaño además del borde. En movimiento
+            // reducido no hay escala.
+            val reduceMotion = LocalReduceMotion.current
+            val emphasisScale by animateFloatAsState(
+                targetValue = if (selected && !reduceMotion) 1.06f else 1f,
+                animationSpec = Motion.bouncy(reduceMotion),
+                label = "filterThumbScale",
+            )
             Column(
                 modifier = Modifier
                     .width(84.dp)
+                    .graphicsLayer {
+                        scaleX = emphasisScale
+                        scaleY = emphasisScale
+                    }
                     .selectable(
-                        selected = thumb.preset.id == selectedId,
+                        selected = selected,
                         role = Role.RadioButton,
                         onClick = { onSelect(thumb.preset) },
                     ),

@@ -658,12 +658,16 @@ fun HomeScreen(
                         enter = if (reduceMotion) {
                             fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast))
                         } else {
-                            expandVertically() + fadeIn()
+                            expandVertically(
+                                animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                            ) + fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast))
                         },
                         exit = if (reduceMotion) {
                             fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast))
                         } else {
-                            shrinkVertically() + fadeOut()
+                            shrinkVertically(
+                                animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                            ) + fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast))
                         },
                     ) {
                         Column {

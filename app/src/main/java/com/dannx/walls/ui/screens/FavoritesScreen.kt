@@ -1,6 +1,11 @@
 package com.dannx.walls.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -66,6 +71,9 @@ import com.dannx.walls.ui.components.SelectionToolbar
 import com.dannx.walls.ui.components.StaggeredAppear
 import com.dannx.walls.ui.components.WallpaperCard
 import com.dannx.walls.ui.components.animateItemMotion
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 import java.util.Locale
 
 @Composable
@@ -127,6 +135,7 @@ fun FavoritesScreen(
     }
     BackHandler(enabled = selectionMode) { clearSelection() }
     val haptics = LocalHapticFeedback.current
+    val reduceMotion = LocalReduceMotion.current
     // Pide al servidor los favoritos que no vinieron con el feed (por ejemplo,
     // los guardados desde una búsqueda o una página vieja).
     LaunchedEffect(Unit) { onEnsureLoaded() }
@@ -215,9 +224,18 @@ fun FavoritesScreen(
                             }
                         }
                     }
-                    if (selectionMode) {
-                        Spacer(Modifier.height(10.dp))
-                        SelectionToolbar(
+                    AnimatedVisibility(
+                        visible = selectionMode,
+                        enter = expandVertically(
+                            animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                        ) + fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)),
+                        exit = shrinkVertically(
+                            animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                        ) + fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)),
+                    ) {
+                        Column {
+                            Spacer(Modifier.height(10.dp))
+                            SelectionToolbar(
                             count = selectedIds.size,
                             onCancel = { clearSelection() },
                             onDownload = if (selectedItems.isNotEmpty()) {
@@ -256,7 +274,8 @@ fun FavoritesScreen(
                                     }
                                 }
                             },
-                        )
+                            )
+                        }
                     }
                     if (items.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))

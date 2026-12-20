@@ -1,8 +1,8 @@
 package com.dannx.walls.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -50,7 +50,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -606,10 +608,46 @@ private fun StudioWallpaperRow(
         animationSpec = Motion.press(reduceMotion),
         label = "studioRowPress",
     )
+    // El fondo de la fila se funde al marcar/desmarcar en vez de cambiar de
+    // golpe entre `surfaceContainerLow` y `secondaryContainer`.
+    val rowContainer by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "studioRowContainer",
+    )
     // La fila se recompone al marcar la casilla o al actualizar el Estudio;
     // unir las etiquetas cada vez asignaba una cadena nueva por fila visible.
     val tagsLabel = remember(wallpaper.tags) {
         if (wallpaper.tags.isEmpty()) null else wallpaper.tags.joinToString(", ")
+    }
+    // La estrella de destacado confirma el toque con un pop elástico al
+    // marcar y un resorte suave al desmarcar; no late al entrar a la lista.
+    // Se entrega como función para leerla en dibujo sin recomponer la fila.
+    var featuredPop by remember { mutableStateOf(false) }
+    var featuredSeen by remember { mutableStateOf(true) }
+    val featuredSpec = when {
+        reduceMotion -> androidx.compose.animation.core.snap<Float>()
+        wallpaper.featured -> Motion.bouncy(reduceMotion)
+        else -> Motion.spatial(reduceMotion)
+    }
+    val featuredScale = animateFloatAsState(
+        targetValue = if (featuredPop && !reduceMotion) 1.3f else 1f,
+        animationSpec = featuredSpec,
+        label = "studioFeaturedStar",
+    )
+    LaunchedEffect(wallpaper.featured) {
+        if (featuredSeen) {
+            featuredSeen = false
+            return@LaunchedEffect
+        }
+        if (reduceMotion) return@LaunchedEffect
+        featuredPop = true
+        kotlinx.coroutines.delay(220)
+        featuredPop = false
     }
     Card(
         modifier = modifier
@@ -627,11 +665,7 @@ private fun StudioWallpaperRow(
             ),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
+            containerColor = rowContainer,
         ),
     ) {
         Row(
@@ -718,6 +752,10 @@ private fun StudioWallpaperRow(
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = featuredScale.value
+                                    scaleY = featuredScale.value
                                 },
                             )
                         }

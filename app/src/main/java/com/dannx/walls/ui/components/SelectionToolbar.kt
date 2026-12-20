@@ -1,5 +1,12 @@
 package com.dannx.walls.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +33,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.dannx.walls.R
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 
 /** Barra que aparece al mantener presionado un fondo en una grilla. */
 @Composable
@@ -38,9 +48,62 @@ fun SelectionToolbar(
     onRemove: (() -> Unit)? = null,
     allSelected: Boolean = false,
     onToggleSelectAll: (() -> Unit)? = null,
+    visible: Boolean = true,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    // La barra entra desde abajo con un empuje corto y sale en sentido
+    // inverso: aparecer de golpe cortaba la continuidad con la grilla. En
+    // movimiento reducido solo se desvanece.
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = if (reduceMotion) {
+            fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast))
+        } else {
+            slideInVertically(
+                animationSpec = Motion.spatial<androidx.compose.ui.unit.IntOffset>(reduceMotion),
+                initialOffsetY = { it / 2 },
+            ) + fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)) +
+                expandVertically(
+                    animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                )
+        },
+        exit = if (reduceMotion) {
+            fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast))
+        } else {
+            slideOutVertically(
+                animationSpec = Motion.spatial<androidx.compose.ui.unit.IntOffset>(reduceMotion),
+                targetOffsetY = { it / 2 },
+            ) + fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)) +
+                shrinkVertically(
+                    animationSpec = Motion.spatial<androidx.compose.ui.unit.IntSize>(reduceMotion),
+                )
+        },
+    ) {
+        SelectionToolbarContent(
+            count = count,
+            onCancel = onCancel,
+            onDownload = onDownload,
+            onShare = onShare,
+            onRemove = onRemove,
+            allSelected = allSelected,
+            onToggleSelectAll = onToggleSelectAll,
+        )
+    }
+}
+
+@Composable
+private fun SelectionToolbarContent(
+    count: Int,
+    onCancel: () -> Unit,
+    onDownload: (() -> Unit)?,
+    onShare: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
+    allSelected: Boolean,
+    onToggleSelectAll: (() -> Unit)?,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.large,
     ) {
