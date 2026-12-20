@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -982,9 +983,21 @@ private fun ToolButton(
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
         label = "toolBackground",
     )
+    // La herramienta elegida se agranda levemente al entrar: el estado activo
+    // ya no es solo color, también es tamaño. En movimiento reducido no hay
+    // escala.
+    val emphasisScale by animateFloatAsState(
+        targetValue = if (selected && !reduceMotion) 1.08f else 1f,
+        animationSpec = Motion.bouncy(reduceMotion),
+        label = "toolEmphasisScale",
+    )
     Column(
         modifier = Modifier
             .width(52.dp)
+            .graphicsLayer {
+                scaleX = emphasisScale
+                scaleY = emphasisScale
+            }
             .clip(EditorToolShape)
             .background(background)
             .clickable(
@@ -1073,10 +1086,21 @@ private fun PreviewModeChip(
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
         label = "previewChipContent",
     )
+    // El chip seleccionado crece con rebote corto: la selección se lee por
+    // tamaño además de por color.
+    val emphasisScale by animateFloatAsState(
+        targetValue = if (selected && !reduceMotion) 1.08f else 1f,
+        animationSpec = Motion.bouncy(reduceMotion),
+        label = "previewChipScale",
+    )
     Box(
         modifier = Modifier
             // El chip se ve compacto, pero el objetivo táctil llega a 48 dp.
             .minimumInteractiveComponentSize()
+            .graphicsLayer {
+                scaleX = emphasisScale
+                scaleY = emphasisScale
+            }
             .clip(EditorPillShape)
             .background(container)
             .selectable(
@@ -1089,7 +1113,11 @@ private fun PreviewModeChip(
         Text(
             text = label,
             color = content,
-            style = MaterialTheme.typography.labelMedium,
+            style = if (selected) {
+                MaterialTheme.typography.labelMediumEmphasized
+            } else {
+                MaterialTheme.typography.labelMedium
+            },
         )
     }
 }

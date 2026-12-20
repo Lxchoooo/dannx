@@ -1,6 +1,7 @@
 package com.dannx.walls.ui.components
 
 import android.content.Context
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -594,7 +595,7 @@ fun FeaturedCard(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = wallpaper.title,
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineLargeEmphasized,
                 color = Color.White,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -681,7 +682,26 @@ private fun FavoriteButton(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
+    val reduceMotion = LocalReduceMotion.current
     val heartScale = rememberFavoriteBounce(isFavorite)
+    // El contenedor se tiñe al marcar: sin favoritos el fondo es neutro y al
+    // activar se vuelve rojo de corazón. La forma muta de círculo a gota
+    // (cookie de 12 lados) para que el estado se lea también por el contorno,
+    // no solo por el color.
+    val favoriteContainer by animateColorAsState(
+        targetValue = if (isFavorite) {
+            Color(0xFFD32F2F).copy(alpha = 0.88f)
+        } else {
+            Color.Black.copy(alpha = 0.32f)
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "favoriteContainer",
+    )
+    val favoriteShape = if (isFavorite) {
+        scallopedBadgeShape()
+    } else {
+        CircleShape
+    }
     val favoriteState = if (isFavorite) {
         stringResource(R.string.favorite_state_on)
     } else {
@@ -696,8 +716,9 @@ private fun FavoriteButton(
         modifier = modifier
             .size(48.dp)
             .semantics { stateDescription = favoriteState },
+        shape = favoriteShape,
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = Color.Black.copy(alpha = 0.32f),
+            containerColor = favoriteContainer,
             contentColor = Color.White,
         ),
     ) {

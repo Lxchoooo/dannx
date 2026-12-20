@@ -227,6 +227,19 @@ private fun DockEntry(
         animationSpec = Motion.press(reduceMotion),
         label = "dockPress",
     )
+    // La pestaña activa crece levemente: jerarquía por tamaño, no solo por
+    // color. Con el dedo arrastrando se agranda también la que lleva el gesto.
+    val emphasisScale by animateFloatAsState(
+        targetValue = if ((selected || dragging) && !reduceMotion) 1.12f else 1f,
+        animationSpec = Motion.bouncy(reduceMotion),
+        label = "dockEmphasis",
+    )
+    // La etiqueta no solo aparece: entra con un paso corto desde el ícono.
+    val labelDx by animateFloatAsState(
+        targetValue = if (selected) 0f else -8f,
+        animationSpec = Motion.spatial(reduceMotion),
+        label = "dockLabelDx",
+    )
     val spec = Motion.fade<Color>(reduceMotion, MotionDuration.Medium)
     val container by animateColorAsState(
         targetValue = if (selected) colors.primaryContainer else Color.Transparent,
@@ -248,8 +261,8 @@ private fun DockEntry(
         modifier = Modifier
             // La escala se lee en la fase de dibujo, no al armar el modificador.
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                scaleX = pressScale * emphasisScale
+                scaleY = pressScale * emphasisScale
             }
             .onGloballyPositioned { onPositioned(it.boundsInRoot()) }
             .semantics { role = Role.Tab },
@@ -293,6 +306,9 @@ private fun DockEntry(
                         style = MaterialTheme.typography.labelLargeEmphasized,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = labelDx.dp.toPx()
+                        },
                     )
                 }
             }

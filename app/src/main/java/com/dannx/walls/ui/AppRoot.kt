@@ -8,7 +8,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -130,7 +129,9 @@ import com.dannx.walls.ui.screens.SettingsScreen
 import com.dannx.walls.ui.screens.StudioScreen
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.ui.theme.StandardEasing
 import com.dannx.walls.ui.update.UpdateState
 import com.dannx.walls.ui.update.UpdateViewModel
 import com.dannx.walls.util.AppLinks
@@ -466,20 +467,20 @@ private fun MainApp(
 
                                 isSecondaryRoute(targetRoute) -> {
                                     // Ajustes, colecciones y editor: aparecen sin empujar.
-                                    fadeIn(tween(240)) +
+                                    fadeIn(tween(MotionDuration.Medium)) +
                                         scaleIn(
-                                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                             initialScale = 0.95f,
                                         )
                                 }
 
                                 else -> {
-                                    fadeIn(tween(240)) +
+                                    fadeIn(tween(MotionDuration.Medium)) +
                                         slideInHorizontally(
-                                            animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                         ) { it / 14 } +
                                         scaleIn(
-                                            animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                             initialScale = 0.985f,
                                         )
                                 }
@@ -499,24 +500,26 @@ private fun MainApp(
                                 detailToDetail -> {
                                     fadeOut(tween(300)) +
                                         scaleOut(
-                                            animationSpec = tween(300, easing = EmphasizedEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                             targetScale = 1.04f,
                                         )
                                 }
                                 randomDetail -> fadeOut(tween(300))
-                                isDetailRoute(targetRoute) -> fadeOut(tween(180))
+                                isDetailRoute(targetRoute) -> fadeOut(
+                                    tween(MotionDuration.Fast, easing = StandardEasing),
+                                )
                                 isSecondaryRoute(targetRoute) -> {
-                                    fadeOut(tween(180)) +
+                                    fadeOut(tween(MotionDuration.Fast)) +
                                         scaleOut(
-                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                             targetScale = 0.98f,
                                         )
                                 }
 
                                 else -> {
-                                    fadeOut(tween(160)) +
+                                    fadeOut(tween(MotionDuration.Fast)) +
                                         scaleOut(
-                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                             targetScale = 0.99f,
                                         )
                                 }
@@ -532,9 +535,9 @@ private fun MainApp(
                                 }
 
                                 isSecondaryRoute(initialState.destination.route) -> {
-                                    fadeIn(tween(220)) +
+                                    fadeIn(tween(MotionDuration.Medium)) +
                                         scaleIn(
-                                            animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                             initialScale = 0.98f,
                                         )
                                 }
@@ -552,16 +555,16 @@ private fun MainApp(
                                 }
 
                                 isSecondaryRoute(leaving) -> {
-                                    fadeOut(tween(180)) +
+                                    fadeOut(tween(MotionDuration.Fast)) +
                                         scaleOut(
-                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                             targetScale = 0.97f,
                                         )
                                 }
 
                                 else -> {
                                     scaleOut(
-                                        animationSpec = tween(220, easing = LinearEasing),
+                                        animationSpec = Motion.spatial<Float>(reduceMotion),
                                         targetScale = 0.9f,
                                         transformOrigin = TransformOrigin.Center,
                                     )
@@ -592,16 +595,16 @@ private fun MainApp(
                                 }
 
                                 isSecondaryRoute(leaving) -> {
-                                    fadeOut(tween(180)) +
+                                    fadeOut(tween(MotionDuration.Fast)) +
                                         scaleOut(
-                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                            animationSpec = Motion.spatial<Float>(reduceMotion),
                                             targetScale = 0.97f,
                                         )
                                 }
 
                                 else -> {
                                     scaleOut(
-                                        animationSpec = tween(220, easing = LinearEasing),
+                                        animationSpec = Motion.spatial<Float>(reduceMotion),
                                         targetScale = 0.9f,
                                         transformOrigin = TransformOrigin.Center,
                                     )

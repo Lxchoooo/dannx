@@ -1,6 +1,7 @@
 package com.dannx.walls.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -14,14 +15,19 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
 
 /**
  * Color del contorno fino que comparten las tarjetas de Ajustes, del Estudio y
@@ -102,6 +108,15 @@ fun SettingsRow(
     } else {
         Modifier
     }
+    // El ícono confirma el estado con un paso corto: al activar, la insignia
+    // se agranda levemente con rebote; al desactivar vuelve al reposo. En
+    // movimiento reducido no hay escala.
+    val reduceMotion = LocalReduceMotion.current
+    val iconScale by animateFloatAsState(
+        targetValue = if (checked == true && !reduceMotion) 1.12f else 1f,
+        animationSpec = Motion.bouncy(reduceMotion),
+        label = "settingsIconScale",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -109,7 +124,14 @@ fun SettingsRow(
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsIcon(icon)
+        Box(
+            modifier = Modifier.graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+            },
+        ) {
+            SettingsIcon(icon)
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMediumEmphasized)

@@ -705,6 +705,14 @@ fun DetailScreen(
                 } else {
                     MaterialTheme.colorScheme.onSecondaryContainer
                 }
+                // Confirmación expresiva: al aplicar con éxito el botón se
+                // agranda con rebote corto y luego vuelve a su tamaño. En
+                // movimiento reducido no hay rebote ni escala.
+                val applyScale by animateFloatAsState(
+                    targetValue = if (applyPhase == ApplyPhase.Done && !reduceMotion) 1.15f else 1f,
+                    animationSpec = Motion.bouncy(reduceMotion),
+                    label = "applyDoneScale",
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -744,6 +752,10 @@ fun DetailScreen(
                             }
                         },
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = applyScale
+                                scaleY = applyScale
+                            }
                             .animateContentSize(
                                 animationSpec = Motion.spatial(reduceMotion),
                             ),
@@ -789,7 +801,20 @@ fun DetailScreen(
                                     }
 
                                     ApplyPhase.Done -> {
-                                        Icon(Icons.Rounded.Check, contentDescription = null)
+                                        val reduceMotionLocal = reduceMotion
+                                        val checkScale by animateFloatAsState(
+                                            targetValue = if (reduceMotionLocal) 1f else 1.2f,
+                                            animationSpec = Motion.bouncy(reduceMotionLocal),
+                                            label = "applyCheckScale",
+                                        )
+                                        Icon(
+                                            Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.graphicsLayer {
+                                                scaleX = checkScale
+                                                scaleY = checkScale
+                                            },
+                                        )
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.apply_button_done))
                                     }
