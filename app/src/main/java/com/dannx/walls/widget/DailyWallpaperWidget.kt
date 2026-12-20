@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.TransactionTooLargeException
@@ -62,6 +63,25 @@ internal fun widgetShapeTitleRes(source: WidgetSource): Int = when (source) {
     WidgetSource.DAILY -> R.string.widget_shape_title_daily
     WidgetSource.RANDOM -> R.string.widget_shape_title_random
     WidgetSource.COLLECTION -> R.string.widget_shape_title_collection
+}
+
+/**
+ * Tamaño actual del widget en dp a partir de las opciones del host. En
+ * retrato el tamaño vigente es MIN_WIDTH × MAX_HEIGHT; en paisaje,
+ * MAX_WIDTH × MIN_HEIGHT (los MIN/MAX de cada eje son el mínimo y el máximo
+ * entre orientaciones). Si el launcher no informa algún extremo se usa el
+ * MIN correspondiente y, en última instancia, el tamaño por defecto del
+ * provider (180 × 110 dp).
+ */
+internal fun currentWidgetSizeDp(options: Bundle, portrait: Boolean): Pair<Int, Int> {
+    fun option(key: String): Int = options.getInt(key, 0).takeIf { it > 0 } ?: 0
+    val minWidth = option(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+    val maxWidth = option(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+    val minHeight = option(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+    val maxHeight = option(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+    val width = (if (portrait) minWidth else maxWidth).takeIf { it > 0 } ?: minWidth
+    val height = (if (portrait) maxHeight else minHeight).takeIf { it > 0 } ?: minHeight
+    return (width.takeIf { it > 0 } ?: 180) to (height.takeIf { it > 0 } ?: 110)
 }
 
 /**
@@ -186,10 +206,9 @@ class DailyWallpaperWidget : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val options = manager.getAppWidgetOptions(widgetId)
-        val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-            .takeIf { it > 0 } ?: 180
-        val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-            .takeIf { it > 0 } ?: 110
+        val portrait = context.resources.configuration.orientation !=
+            Configuration.ORIENTATION_LANDSCAPE
+        val (widthDp, heightDp) = currentWidgetSizeDp(options, portrait)
         val density = context.resources.displayMetrics.density
         val (widthPx, heightPx) = WidgetShapeArt.sizePx(
             widthDp = widthDp.toFloat(),

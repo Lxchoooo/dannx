@@ -1,6 +1,8 @@
 package com.dannx.walls.widget
 
+import android.appwidget.AppWidgetManager
 import android.graphics.Color
+import android.os.Bundle
 import com.dannx.walls.data.WidgetShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,6 +54,29 @@ class WidgetShapeArtTest {
             }
         }
         assertTrue("Expected white title pixels, got $bright", bright > 20)
+    }
+
+    @Test
+    fun `widget size uses the current orientation options`() {
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 383)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 520)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 200)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 282)
+        }
+        assertEquals(383 to 282, currentWidgetSizeDp(options, portrait = true))
+        assertEquals(520 to 200, currentWidgetSizeDp(options, portrait = false))
+    }
+
+    @Test
+    fun `widget size falls back when options are missing`() {
+        val onlyMin = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+        }
+        assertEquals(250 to 110, currentWidgetSizeDp(onlyMin, portrait = true))
+        assertEquals(250 to 110, currentWidgetSizeDp(onlyMin, portrait = false))
+        assertEquals(180 to 110, currentWidgetSizeDp(Bundle(), portrait = true))
     }
 
     @Test
