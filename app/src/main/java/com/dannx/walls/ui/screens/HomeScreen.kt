@@ -146,7 +146,7 @@ import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.update.ReleaseInfo
 import com.dannx.walls.ui.components.BackdropGlass
-import com.dannx.walls.ui.components.ColorFilterRow
+import com.dannx.walls.ui.components.ColorFilterTray
 import com.dannx.walls.ui.components.EmptyState
 import com.dannx.walls.ui.components.ErrorState
 import com.dannx.walls.ui.components.ExpressiveFilterChip
@@ -681,42 +681,18 @@ fun HomeScreen(
                             ) + fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast))
                         },
                     ) {
-                        Column {
-                            Spacer(Modifier.height(12.dp))
-                            ColorFilterRow(
-                                selected = state.color,
-                                onSelect = { color ->
-                                    onColorChange(if (state.color == color) null else color)
-                                },
-                            )
-                            if (state.color != null) {
-                                Spacer(Modifier.height(8.dp))
-                                ExpressiveFilterChip(
-                                    selected = state.similarColors,
-                                    onClick = {
-                                        onColorSimilarChange(!state.similarColors)
-                                    },
-                                    label = {
-                                        Text(stringResource(R.string.home_color_similar))
-                                    },
-                                )
-                            }
-                            if (state.color != null && state.classifyingColors) {
-                                Spacer(Modifier.height(6.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.home_color_filtering),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
+                        ColorFilterTray(
+                            selected = state.color,
+                            similarColors = state.similarColors,
+                            classifyingColors = state.classifyingColors,
+                            onSelect = { color ->
+                                onColorChange(if (state.color == color) null else color)
+                            },
+                            onSimilarChange = onColorSimilarChange,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                        )
                     }
                     AnimatedVisibility(
                         visible = searchFocused &&
