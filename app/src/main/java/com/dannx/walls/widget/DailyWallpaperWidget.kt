@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.TransactionTooLargeException
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.core.graphics.drawable.toBitmap
@@ -135,7 +136,13 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         scope.launch {
             try {
                 appWidgetIds.forEach { widgetId ->
-                    updateWidget(context, appWidgetManager, widgetId)
+                    try {
+                        updateWidget(context, appWidgetManager, widgetId)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Log.w(TAG, "No se pudo actualizar el widget $widgetId", error)
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -201,13 +208,35 @@ class DailyWallpaperWidget : AppWidgetProvider() {
             heightPx = heightPx,
             base = bitmap,
             title = title,
-            density = density,
+            // El bitmap puede quedar más chico que el widget (límite de
+            // Binder); escalar la densidad mantiene el texto del mismo
+            // tamaño visual al estirarlo en el launcher.
+            density = widthPx.toFloat() / widthDp.toFloat(),
         )
-        val views = RemoteViews(context.packageName, R.layout.widget_daily)
-        views.setImageViewBitmap(R.id.widget_image, art.fitWidgetBudget())
-        views.setContentDescription(R.id.widget_image, fullTitle)
-        views.setOnClickPendingIntent(R.id.widget_root, launch)
-        manager.updateAppWidget(widgetId, views)
+        val views = buildWidgetViews(context, art.fitWidgetBudget(), fullTitle, launch)
+        try {
+            manager.updateAppWidget(widgetId, views)
+        } catch (error: TransactionTooLargeException) {
+            // Si el launcher rechaza el parcel, último intento con un bitmap
+            // bastante más chico: es preferible un widget algo blando a que
+            // quede en el placeholder.
+            Log.w(TAG, "Widget bitmap too large, retrying smaller", error)
+            manager.updateAppWidget(
+                widgetId,
+                buildWidgetViews(context, art.fitWidgetBudget(250_000), fullTitle, launch),
+            )
+        }
+    }
+
+    private fun buildWidgetViews(
+        context: Context,
+        bitmap: Bitmap,
+        contentDescription: String,
+        launch: PendingIntent,
+    ): RemoteViews = RemoteViews(context.packageName, R.layout.widget_daily).apply {
+        setImageViewBitmap(R.id.widget_image, bitmap)
+        setContentDescription(R.id.widget_image, contentDescription)
+        setOnClickPendingIntent(R.id.widget_root, launch)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -239,7 +268,7 @@ class DailyWallpaperWidget : AppWidgetProvider() {
      * Achica el bitmap para que entre en un parcel de Binder: el límite de
      * transacción es ~1 MB y un ARGB de 800 px lo supera varias veces.
      */
-    private fun Bitmap.fitWidgetBudget(maxBytes: Int = 850_000): Bitmap {
+    private fun Bitmap.fitWidgetBudget(maxBytes: Int = 600_000): Bitmap {
         val pixels = width.toLong() * height
         val bytes = pixels * 4
         if (bytes <= maxBytes) return this

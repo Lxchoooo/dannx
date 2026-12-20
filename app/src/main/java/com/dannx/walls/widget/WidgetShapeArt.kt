@@ -19,9 +19,11 @@ import androidx.compose.material3.MaterialShapes
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import com.dannx.walls.data.WidgetShape
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Dibuja el widget como una silueta M3 Expressive con la foto recortada, el
@@ -31,6 +33,7 @@ import kotlin.math.roundToInt
  */
 internal object WidgetShapeArt {
     private const val MAX_SIDE_PX = 640
+    private const val MAX_BYTES = 600_000
 
     private fun WidgetShape.polygon(): RoundedPolygon? = when (this) {
         WidgetShape.ROUNDED -> null
@@ -153,14 +156,20 @@ internal object WidgetShapeArt {
     }
 
     /**
-     * Píxeles del bitmap para un widget del tamaño recibido, con el lado mayor
-     * acotado para no acercarse al límite de transacción de Binder.
+     * Píxeles del bitmap para un widget del tamaño recibido: acota el lado
+     * mayor y el total de bytes para no acercarse al límite de transacción de
+     * Binder (~1 MB). Si el widget es grande, el bitmap se achica y el texto
+     * se dibuja con una densidad acorde (ver [render]).
      */
     fun sizePx(widthDp: Float, heightDp: Float, density: Float): Pair<Int, Int> {
         val rawW = (widthDp * density).roundToInt().coerceAtLeast(8)
         val rawH = (heightDp * density).roundToInt().coerceAtLeast(8)
-        val scale = (MAX_SIDE_PX.toFloat() / max(rawW, rawH)).coerceAtMost(1f)
-        return (rawW * scale).roundToInt().coerceAtLeast(8) to
-            (rawH * scale).roundToInt().coerceAtLeast(8)
+        val sideScale = MAX_SIDE_PX.toFloat() / max(rawW, rawH)
+        val byteScale = sqrt(MAX_BYTES.toDouble() / (rawW.toLong() * rawH * 4)).toFloat()
+        val scale = minOf(1f, sideScale, byteScale)
+        // floor y no round: redondear para arriba en ambos ejes puede pasarse
+        // unos cientos de bytes del presupuesto.
+        return floor(rawW * scale).toInt().coerceAtLeast(8) to
+            floor(rawH * scale).toInt().coerceAtLeast(8)
     }
 }
