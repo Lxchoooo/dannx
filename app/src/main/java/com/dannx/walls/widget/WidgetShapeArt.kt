@@ -114,11 +114,15 @@ internal object WidgetShapeArt {
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
         }
 
-        // Velo inferior: el título se lee sobre fondos claros y oscuros.
-        val scrimTop = h * 0.45f
+        // Velo inferior en tres tramos: el título blanco necesita 4.5:1
+        // también sobre fotos claras, cosa que un único 60 % no garantizaba
+        // a la altura del texto.
+        val scrimTop = h * 0.38f
         fill.shader = LinearGradient(
             0f, scrimTop, 0f, h.toFloat(),
-            0x00000000, 0x99000000.toInt(), Shader.TileMode.CLAMP,
+            intArrayOf(0x00000000, 0x99000000.toInt(), 0xE6000000.toInt()),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP,
         )
         canvas.drawRect(0f, scrimTop, w.toFloat(), h.toFloat(), fill)
 

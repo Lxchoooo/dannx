@@ -80,6 +80,27 @@ class WidgetShapeArtTest {
     }
 
     @Test
+    fun `scrim keeps the title readable over a white photo`() {
+        val widthDp = 383f
+        val (w, h) = WidgetShapeArt.sizePx(widthDp, 282f, 1.75f)
+        val white = android.graphics.Bitmap.createBitmap(
+            4, 4, android.graphics.Bitmap.Config.ARGB_8888,
+        ).apply { eraseColor(Color.WHITE) }
+        val bitmap = WidgetShapeArt.render(
+            shape = WidgetShape.ROUNDED,
+            widthPx = w,
+            heightPx = h,
+            base = white,
+            title = "Fondo del día",
+            density = w / widthDp,
+        )
+        // Lejos del texto, la foto blanca queda oscurecida por el velo.
+        val scrimmed = bitmap.getPixel(w * 3 / 4, h - 6)
+        assertTrue("Bottom should be darkened, got $scrimmed", Color.red(scrimmed) < 120)
+        assertTrue(Color.alpha(bitmap.getPixel(w / 2, h / 2)) > 200)
+    }
+
+    @Test
     fun `non rounded shape clips corners`() {
         val (w, h) = WidgetShapeArt.sizePx(250f, 112f, 1.75f)
         val bitmap = WidgetShapeArt.render(

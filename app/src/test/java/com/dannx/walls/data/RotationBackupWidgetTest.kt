@@ -139,13 +139,16 @@ class RotationBackupWidgetTest {
     fun `widget store is per-id and cleans up`() {
         val store = InMemoryWidgetConfigStore()
         assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(7))
+        assertFalse(store.hasWidgetSettings(7))
         store.saveWidgetSettings(
             7, WidgetSettings(WidgetSource.COLLECTION, "local-1", WidgetShape.COOKIE_9),
         )
+        assertTrue(store.hasWidgetSettings(7))
         assertEquals(WidgetSource.COLLECTION, store.widgetSettings(7).source)
         assertEquals(WidgetShape.COOKIE_9, store.widgetSettings(7).shape)
         assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(0))
         store.removeWidgetSettings(7)
+        assertFalse(store.hasWidgetSettings(7))
         assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(7))
     }
 

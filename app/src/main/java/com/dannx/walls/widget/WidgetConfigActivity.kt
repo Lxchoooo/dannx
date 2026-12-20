@@ -3,6 +3,7 @@ package com.dannx.walls.widget
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,9 +14,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -31,17 +32,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -55,14 +57,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
@@ -75,7 +80,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -114,10 +121,12 @@ class WidgetConfigActivity : ComponentActivity() {
         }
         val store = WidgetConfigPrefs(this)
         val initial = store.widgetSettings(widgetId)
+        val isEditing = store.hasWidgetSettings(widgetId)
         setContent {
             DannXTheme {
                 WidgetConfigScreen(
                     initial = initial,
+                    isEditing = isEditing,
                     onSave = { settings ->
                         store.saveWidgetSettings(widgetId, settings)
                         val update = Intent(
@@ -145,10 +154,17 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 }
 
+private sealed interface CollectionsUiState {
+    data object Loading : CollectionsUiState
+    data object Failed : CollectionsUiState
+    data class Ready(val items: List<WallpaperCollection>) : CollectionsUiState
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WidgetConfigScreen(
     initial: WidgetSettings,
+    isEditing: Boolean,
     onSave: (WidgetSettings) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -156,125 +172,237 @@ private fun WidgetConfigScreen(
     var collectionId by remember { mutableStateOf(initial.collectionId) }
     var shape by remember { mutableStateOf(initial.shape) }
     val context = LocalContext.current
-    var collections by remember { mutableStateOf<List<WallpaperCollection>?>(null) }
-    LaunchedEffect(Unit) {
-        collections = withContext(Dispatchers.IO) {
-            runCatching { FeedCache(context).readCollections() }.getOrDefault(emptyList())
+    var collectionsState by remember {
+        mutableStateOf<CollectionsUiState>(CollectionsUiState.Loading)
+    }
+    var collectionsReload by remember { mutableIntStateOf(0) }
+    var previewBase by remember { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(source, collectionsReload) {
+        if (source != WidgetSource.COLLECTION) return@LaunchedEffect
+        collectionsState = CollectionsUiState.Loading
+        collectionsState = withContext(Dispatchers.IO) {
+            runCatching { FeedCache(context).readCollections() }.fold(
+                onSuccess = { CollectionsUiState.Ready(it) },
+                onFailure = { CollectionsUiState.Failed },
+            )
         }
     }
+
+    LaunchedEffect(collectionsState, source) {
+        if (source != WidgetSource.COLLECTION) return@LaunchedEffect
+        val items = (collectionsState as? CollectionsUiState.Ready)?.items
+            ?: return@LaunchedEffect
+        if (items.none { it.id == collectionId }) {
+            collectionId = items.firstOrNull()?.id.orEmpty()
+        }
+    }
+
+    LaunchedEffect(source, collectionId) {
+        previewBase = null
+        if (source == WidgetSource.COLLECTION && collectionId.isBlank()) {
+            return@LaunchedEffect
+        }
+        previewBase = withContext(Dispatchers.IO) {
+            runCatching {
+                loadWidgetWallpaper(
+                    context,
+                    WidgetSettings(source = source, collectionId = collectionId),
+                )?.let { loadWidgetBitmap(context, it) }
+            }.getOrNull()
+        }
+    }
+
+    val collections = (collectionsState as? CollectionsUiState.Ready)?.items
+    val hasUsableCollection = !collections.isNullOrEmpty() && collectionId.isNotBlank()
+    val canSave = source != WidgetSource.COLLECTION || hasUsableCollection
     val previewTitle = if (shape == WidgetShape.ROUNDED) {
         stringResource(widgetTitleRes(source))
     } else {
         stringResource(widgetShapeTitleRes(source))
     }
+
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.widget_configure_title)) })
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.widget_configure_title),
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onCancel) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.action_cancel),
+                        )
+                    }
+                },
+            )
         },
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(padding),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                stringResource(R.string.widget_preview),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(144.dp)
-                        .padding(12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    WidgetPreviewImage(shape = shape, title = previewTitle)
+            item(key = "preview") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel(stringResource(R.string.widget_preview))
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(144.dp)
+                                .padding(12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            WidgetPreviewImage(
+                                shape = shape,
+                                title = previewTitle,
+                                base = previewBase,
+                            )
+                        }
+                    }
                 }
             }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                WidgetSource.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = source == option,
-                        onClick = { source = option },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = WidgetSource.entries.size,
-                        ),
-                        label = { Text(stringResource(option.labelRes())) },
-                    )
+            item(key = "source") {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    WidgetSource.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = source == option,
+                            onClick = { source = option },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = WidgetSource.entries.size,
+                            ),
+                            label = { Text(stringResource(option.labelRes())) },
+                        )
+                    }
                 }
             }
             if (source == WidgetSource.COLLECTION) {
-                CollectionPicker(
-                    collections = collections,
-                    selectedId = collectionId,
-                    onSelect = { collectionId = it },
-                )
+                item(key = "collection_label") {
+                    SectionLabel(stringResource(R.string.widget_pick_collection))
+                }
+                when (val state = collectionsState) {
+                    CollectionsUiState.Loading -> item(key = "collections_loading") {
+                        Text(
+                            text = stringResource(R.string.widget_collections_loading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    CollectionsUiState.Failed -> item(key = "collections_failed") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(R.string.widget_collections_error),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = { collectionsReload++ }) {
+                                Text(stringResource(R.string.action_retry))
+                            }
+                        }
+                    }
+                    is CollectionsUiState.Ready -> if (state.items.isEmpty()) {
+                        item(key = "collections_empty") {
+                            Text(
+                                text = stringResource(R.string.widget_no_collections),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        items(state.items, key = { it.id }) { collection ->
+                            CollectionRow(
+                                collection = collection,
+                                selected = collectionId == collection.id,
+                                onSelect = { collectionId = collection.id },
+                            )
+                        }
+                    }
+                }
             }
-            Text(
-                stringResource(R.string.widget_shape_section),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
-                items(WidgetShape.entries, key = { it.name }) { option ->
-                    ShapeOption(
-                        shape = option,
-                        selected = shape == option,
-                        onClick = { shape = option },
+            item(key = "shape") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionLabel(stringResource(R.string.widget_shape_section))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                    ) {
+                        items(WidgetShape.entries, key = { it.name }) { option ->
+                            ShapeOption(
+                                shape = option,
+                                selected = shape == option,
+                                onClick = { shape = option },
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "save") {
+                Button(
+                    onClick = {
+                        onSave(
+                            WidgetSettings(
+                                source = source,
+                                collectionId = collectionId,
+                                shape = shape,
+                            ),
+                        )
+                    },
+                    enabled = canSave,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) {
+                    Text(
+                        stringResource(
+                            if (isEditing) {
+                                R.string.widget_configure_apply
+                            } else {
+                                R.string.widget_configure_save
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
             }
-            Button(
-                onClick = {
-                    onSave(
-                        WidgetSettings(
-                            source = source,
-                            collectionId = collectionId,
-                            shape = shape,
-                        ),
-                    )
-                },
-                shape = CircleShape,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-            ) {
-                Text(
-                    stringResource(R.string.widget_configure_save),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            TextButton(
-                onClick = onCancel,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            ) {
-                Text(stringResource(R.string.action_cancel))
+            item(key = "cancel") {
+                TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WidgetPreviewImage(shape: WidgetShape, title: String) {
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+@Composable
+private fun WidgetPreviewImage(shape: WidgetShape, title: String, base: Bitmap?) {
     val density = LocalDensity.current.density
     val scheme = MaterialTheme.colorScheme
+    val shapeLabel = stringResource(shape.labelRes())
+    val description = stringResource(R.string.widget_preview_description, shapeLabel, title)
     val gradient = remember(scheme.primary, scheme.secondary, scheme.tertiary) {
         intArrayOf(
             scheme.primary.toArgb(),
@@ -282,7 +410,7 @@ private fun WidgetPreviewImage(shape: WidgetShape, title: String) {
             scheme.tertiary.toArgb(),
         )
     }
-    val bitmap = remember(shape, title, gradient, density) {
+    val bitmap = remember(shape, title, gradient, density, base) {
         // 250×112dp es la proporción de un widget 4×2; se acota el lado mayor
         // para no dibujar de más en pantallas de alta densidad.
         val scale = (640f / (250f * density)).coerceAtMost(1f)
@@ -292,7 +420,7 @@ private fun WidgetPreviewImage(shape: WidgetShape, title: String) {
             shape = shape,
             widthPx = widthPx,
             heightPx = heightPx,
-            base = null,
+            base = base,
             title = title,
             density = density * scale,
             gradient = gradient,
@@ -300,7 +428,7 @@ private fun WidgetPreviewImage(shape: WidgetShape, title: String) {
     }
     Image(
         bitmap = bitmap.asImageBitmap(),
-        contentDescription = title,
+        contentDescription = description,
         contentScale = ContentScale.Fit,
         modifier = Modifier.fillMaxSize(),
     )
@@ -311,6 +439,7 @@ private fun ShapeOption(shape: WidgetShape, selected: Boolean, onClick: () -> Un
     val reduceMotion = LocalReduceMotion.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    var focused by remember { mutableStateOf(false) }
     val emphasis by animateFloatAsState(
         targetValue = if (selected && !reduceMotion) 1.06f else 1f,
         animationSpec = Motion.bouncy(reduceMotion),
@@ -349,9 +478,14 @@ private fun ShapeOption(shape: WidgetShape, selected: Boolean, onClick: () -> Un
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
         label = "shapeLabel",
     )
+    val focusRing = if (selected) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
     val label = stringResource(shape.labelRes())
     Column(
-        modifier = Modifier.width(68.dp),
+        modifier = Modifier.width(72.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -363,6 +497,12 @@ private fun ShapeOption(shape: WidgetShape, selected: Boolean, onClick: () -> Un
                 }
                 .clip(outline)
                 .background(fill)
+                .border(
+                    width = 2.dp,
+                    color = if (focused) focusRing else Color.Transparent,
+                    shape = outline,
+                )
+                .onFocusChanged { focused = it.isFocused }
                 .selectable(
                     selected = selected,
                     role = Role.RadioButton,
@@ -395,41 +535,14 @@ private fun ShapeOption(shape: WidgetShape, selected: Boolean, onClick: () -> Un
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            label,
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = labelColor,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
-    }
-}
-
-@Composable
-private fun CollectionPicker(
-    collections: List<WallpaperCollection>?,
-    selectedId: String,
-    onSelect: (String) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(R.string.widget_pick_collection),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        when {
-            collections == null -> Unit
-            collections.isEmpty() -> Text(
-                stringResource(R.string.widget_no_collections),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            else -> collections.forEach { collection ->
-                CollectionRow(
-                    collection = collection,
-                    selected = selectedId == collection.id,
-                    onSelect = { onSelect(collection.id) },
-                )
-            }
-        }
     }
 }
 
@@ -441,6 +554,7 @@ private fun CollectionRow(
 ) {
     val reduceMotion = LocalReduceMotion.current
     val interaction = remember { MutableInteractionSource() }
+    var focused by remember { mutableStateOf(false) }
     val container by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -450,24 +564,32 @@ private fun CollectionRow(
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
         label = "collectionRow",
     )
+    val shape = MaterialTheme.shapes.medium
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .heightIn(min = 48.dp)
+            .clip(shape)
             .background(container)
+            .border(
+                width = 2.dp,
+                color = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
+                shape = shape,
+            )
+            .onFocusChanged { focused = it.isFocused }
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
                 interactionSource = interaction,
                 onClick = onSelect,
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null)
         Spacer(Modifier.width(8.dp))
         Text(
-            collection.name,
+            text = collection.name,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -32,6 +32,7 @@ data class WidgetSettings(
 
 interface WidgetConfigStore {
     fun widgetSettings(widgetId: Int = 0): WidgetSettings
+    fun hasWidgetSettings(widgetId: Int): Boolean
     fun saveWidgetSettings(widgetId: Int, settings: WidgetSettings)
     fun removeWidgetSettings(widgetId: Int)
 }
@@ -58,6 +59,9 @@ class WidgetConfigPrefs(context: Context) : WidgetConfigStore {
             }.getOrDefault(WidgetShape.ROUNDED),
         )
     }
+
+    override fun hasWidgetSettings(widgetId: Int): Boolean =
+        prefs.contains(prefix(widgetId) + KEY_SOURCE)
 
     override fun saveWidgetSettings(widgetId: Int, settings: WidgetSettings) {
         val prefix = prefix(widgetId)
@@ -93,6 +97,8 @@ class InMemoryWidgetConfigStore : WidgetConfigStore {
 
     override fun widgetSettings(widgetId: Int): WidgetSettings =
         values[widgetId] ?: WidgetSettings.DEFAULT
+
+    override fun hasWidgetSettings(widgetId: Int): Boolean = values.containsKey(widgetId)
 
     override fun saveWidgetSettings(widgetId: Int, settings: WidgetSettings) {
         values[widgetId] = settings

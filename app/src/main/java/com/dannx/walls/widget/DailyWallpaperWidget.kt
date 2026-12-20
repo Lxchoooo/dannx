@@ -26,6 +26,7 @@ import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.FeedCache
 import com.dannx.walls.data.RotationPicker
 import com.dannx.walls.data.WidgetConfigPrefs
+import com.dannx.walls.data.WidgetSettings
 import com.dannx.walls.data.WidgetShape
 import com.dannx.walls.data.WidgetSource
 import java.util.UUID
@@ -90,10 +91,9 @@ internal fun currentWidgetSizeDp(options: Bundle, portrait: Boolean): Pair<Int, 
  */
 internal suspend fun loadWidgetWallpaper(
     context: Context,
-    widgetId: Int,
+    settings: WidgetSettings,
 ): Wallpaper? {
     val prefs = Prefs(context)
-    val settings = WidgetConfigPrefs(context).widgetSettings(widgetId)
     val api = WallsApi(context, prefs)
     val cache = FeedCache(context)
     return when (settings.source) {
@@ -194,11 +194,11 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         widgetId: Int,
     ) {
         val settings = WidgetConfigPrefs(context).widgetSettings(widgetId)
-        val wallpaper = loadWidgetWallpaper(context, widgetId)
+        val wallpaper = loadWidgetWallpaper(context, settings)
         if (wallpaper == null) {
             Log.w(TAG, "Sin fondo disponible para el widget")
         }
-        val bitmap = wallpaper?.let { loadDailyBitmap(context, it) }
+        val bitmap = wallpaper?.let { loadWidgetBitmap(context, it) }
         val launch = PendingIntent.getActivity(
             context,
             widgetId,
@@ -264,43 +264,48 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         super.onDeleted(context, appWidgetIds)
     }
 
-    private suspend fun loadDailyBitmap(context: Context, wallpaper: Wallpaper): Bitmap? {
-        val url = wallpaper.thumbUrl.ifBlank { wallpaper.imageUrl }
-        if (url.isBlank()) return null
-        val result = SingletonImageLoader.get(context).execute(
-            ImageRequest.Builder(context)
-                .data(url)
-                .size(480)
-                .allowHardware(false)
-                .build(),
-        )
-        return when (result) {
-            is SuccessResult -> result.image.asDrawable(context.resources).toBitmap().fitWidgetBudget()
-            is ErrorResult -> {
-                Log.w(TAG, "Coil no pudo bajar el fondo del widget", result.throwable)
-                null
-            }
-        }
-    }
-
-    /**
-     * Achica el bitmap para que entre en un parcel de Binder: el límite de
-     * transacción es ~1 MB y un ARGB de 800 px lo supera varias veces.
-     */
-    private fun Bitmap.fitWidgetBudget(maxBytes: Int = 600_000): Bitmap {
-        val pixels = width.toLong() * height
-        val bytes = pixels * 4
-        if (bytes <= maxBytes) return this
-        val scale = kotlin.math.sqrt(maxBytes.toDouble() / bytes).toFloat()
-        return Bitmap.createScaledBitmap(
-            this,
-            (width * scale).toInt().coerceAtLeast(1),
-            (height * scale).toInt().coerceAtLeast(1),
-            true,
-        )
-    }
-
     private companion object {
         const val TAG = "DailyWidget"
     }
+}
+
+/**
+ * Descarga la miniatura del fondo con el ImageLoader de la app y la devuelve
+ * como bitmap de software ya acotado para un RemoteViews. También la usa la
+ * pantalla de configuración para previsualizar el widget real.
+ */
+internal suspend fun loadWidgetBitmap(context: Context, wallpaper: Wallpaper): Bitmap? {
+    val url = wallpaper.thumbUrl.ifBlank { wallpaper.imageUrl }
+    if (url.isBlank()) return null
+    val result = SingletonImageLoader.get(context).execute(
+        ImageRequest.Builder(context)
+            .data(url)
+            .size(480)
+            .allowHardware(false)
+            .build(),
+    )
+    return when (result) {
+        is SuccessResult -> result.image.asDrawable(context.resources).toBitmap().fitWidgetBudget()
+        is ErrorResult -> {
+            Log.w("DailyWidget", "Coil no pudo bajar el fondo del widget", result.throwable)
+            null
+        }
+    }
+}
+
+/**
+ * Achica el bitmap para que entre en un parcel de Binder: el límite de
+ * transacción es ~1 MB y un ARGB de 800 px lo supera varias veces.
+ */
+private fun Bitmap.fitWidgetBudget(maxBytes: Int = 600_000): Bitmap {
+    val pixels = width.toLong() * height
+    val bytes = pixels * 4
+    if (bytes <= maxBytes) return this
+    val scale = kotlin.math.sqrt(maxBytes.toDouble() / bytes).toFloat()
+    return Bitmap.createScaledBitmap(
+        this,
+        (width * scale).toInt().coerceAtLeast(1),
+        (height * scale).toInt().coerceAtLeast(1),
+        true,
+    )
 }

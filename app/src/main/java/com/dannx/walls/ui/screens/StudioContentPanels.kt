@@ -16,6 +16,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -148,11 +149,11 @@ private fun ContentPreview(
             )
             if (bannerEnabled && bannerText.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Card(
+                // Superficie, no otra Card: es la muestra del banner que va
+                // dentro de la tarjeta de portada, no una tarjeta anidada.
+                Surface(
                     shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
+                    color = MaterialTheme.colorScheme.surface,
                 ) {
                     Text(
                         text = bannerText,
