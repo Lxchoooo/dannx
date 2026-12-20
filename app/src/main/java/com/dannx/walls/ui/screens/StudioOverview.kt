@@ -14,6 +14,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -45,11 +50,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dannx.walls.R
 import com.dannx.walls.UiState
 import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.components.subtleCardBorder
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 
 @Composable
 internal fun StudioOverview(
@@ -190,6 +199,10 @@ private fun StudioStat(
     label: String,
     value: Int,
 ) {
+    val reduceMotion = LocalReduceMotion.current
+    // El número nuevo entra desde abajo con un empuje corto al cambiar el
+    // conteo: el cambio se lee por movimiento además del texto. En
+    // movimiento reducido el texto cambia directo, sin deslizamiento.
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = icon,
@@ -199,10 +212,33 @@ private fun StudioStat(
         )
         Spacer(Modifier.width(8.dp))
         Column {
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            androidx.compose.animation.AnimatedContent(
+                targetState = value,
+                transitionSpec = {
+                    if (reduceMotion) {
+                        fadeIn(tween(MotionDuration.Fast)) togetherWith
+                            fadeOut(tween(MotionDuration.Fast))
+                    } else {
+                        (fadeIn(tween(MotionDuration.Medium)) +
+                            slideInVertically(
+                                animationSpec = Motion.spatial<androidx.compose.ui.unit.IntOffset>(reduceMotion),
+                                initialOffsetY = { it / 2 },
+                            )) togetherWith
+                            (fadeOut(tween(MotionDuration.Fast)) +
+                                slideOutVertically(
+                                    animationSpec = Motion.spatial<androidx.compose.ui.unit.IntOffset>(reduceMotion),
+                                    targetOffsetY = { -it / 2 },
+                                ))
+                    }
+                },
+                label = "studioStatValue",
+            ) { current ->
+                Text(
+                    text = current.toString(),
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,

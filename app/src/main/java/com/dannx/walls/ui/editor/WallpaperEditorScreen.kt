@@ -24,6 +24,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -829,11 +831,27 @@ private fun FloatingIconButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    // El botón confirma el toque con una escala corta, igual que las
+    // tarjetas: el resorte compartido de presión la apaga en movimiento
+    // reducido. La escala va en el contenedor para no mover el ícono.
+    val reduceMotion = LocalReduceMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled && !reduceMotion) 0.9f else 1f,
+        animationSpec = Motion.press(reduceMotion),
+        label = "editorFloatingPress",
+    )
     IconButton(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = Modifier
             .size(48.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.42f)),
     ) {
