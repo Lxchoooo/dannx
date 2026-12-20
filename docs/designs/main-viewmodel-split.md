@@ -1,15 +1,16 @@
 # MainViewModel Split
 
 *   **Status:** in progress — slices 1 (appearance), 2 (favorites),
-    3 (wallpaper actions), 4 (collections) and 5 (feed) merged
-*   **Date:** 2026-11-16
+    3 (wallpaper actions), 4 (collections) and 5 (feed) merged; only the
+    studio remains
+*   **Date:** 2026-11-16 (last updated 2026-12-20)
 
 ---
 
 ## Why
 
-`MainViewModel` is the largest class in the project (~3,700 lines, 111
-functions). It owns the feed, detail, collections, favorites, wallpaper
+`MainViewModel` is still the largest class in the project (thousands of lines
+and over a hundred functions) even after five slices. It owns the feed, detail, collections, favorites, wallpaper
 actions, studio/admin and appearance concerns at once, which makes every
 change riskier than it should be and slows down reviews.
 

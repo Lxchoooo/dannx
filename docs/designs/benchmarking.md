@@ -1,16 +1,16 @@
 # Macrobenchmark and Baseline Profile
 
 *   **Status:** profile generated against `nonMinifiedRelease` and committed
-*   **Date:** 2026-11-15
+*   **Date:** 2026-11-15 (last updated 2026-12-20)
 
 ---
 
 ## Why
 
-DannX ships `app/src/main/baseline-prof.txt`, a 65-line profile written by hand:
-a list of classes and methods that *seem* worth pre-compiling at install time.
-It has never been measured, so there is no evidence that it helps startup, that
-it covers the right code, or that it is worth the extra bytes in the APK.
+The profile shipped in `app/src/main/baseline-prof.txt` used to be written by
+hand: a short list of classes and methods that *seemed* worth pre-compiling at
+install time, never measured, with no evidence that it helped startup, covered
+the right code, or was worth the extra bytes in the APK.
 
 `MainViewModel` is also the largest class in the project and the feed is the
 screen that opens at launch. Before splitting either of them, we need numbers.
@@ -132,8 +132,8 @@ The committed `app/src/main/baseline-prof.txt` is the `nonMinifiedRelease`
 output of run
 [`43787911475`](https://github.com/Lxchoooo/dannx/actions/runs/43787911475):
 17,963 rules with readable names (614 of them from `com.dannx.walls`), which
-AGP remaps through the R8 mapping on every release build. The handwritten
-65-line file is gone; regenerating is the workflow, not a manual edit.
+AGP remaps through the R8 mapping on every release build. The handwritten file
+is gone; regenerating is the workflow, not a manual edit.
 
 Same emulator, same image, five iterations, run 43787911475 — the APK still had
 the handwritten profile, so this is the "before" row for the new one:
@@ -235,6 +235,14 @@ with 23,199 lines in common. The delta is the code added since — session
 encryption, the crash-report handler, the downloaded row, Coil 3 and the
 dependency bumps. `app/src/main/baseline-prof.txt` now holds the regenerated
 profile.
+
+## Regeneration (2026-12-20)
+
+After the expressive colour tray, the shared edge fade and the `FeedController`
+split, run [`50666404084`](https://github.com/Lxchoooo/dannx/actions/runs/50666404084)
+regenerated the profile against `nonMinifiedRelease`: 30,221 lines, now including
+`EdgeFadesKt`, `ColorFilterTrayKt` and `FeedController`. `app/src/main/baseline-prof.txt`
+holds that output.
 
 ## Current state and next steps
 

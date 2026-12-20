@@ -71,12 +71,12 @@ installing.
 
 ## ⬇️ Install
 
-1. 📥 Open the [Releases](https://github.com/Lxchoooo/dannx/releases/latest) page.
-2. 📲 Download the latest `DannX.apk`.
-3. 🛡️ Allow installs from unknown sources if Android asks.
-4. 🔄 Install over any previous version. Favourites, collections and settings are
+1. Open the [Releases](https://github.com/Lxchoooo/dannx/releases/latest) page.
+2. Download the latest `DannX.apk`.
+3. Allow installs from unknown sources if Android asks.
+4. Install over any previous version. Favourites, collections and settings are
    kept.
-5. ✅ Optionally verify the download with the `DannX.apk.sha256` file included in
+5. Optionally verify the download with the `DannX.apk.sha256` file included in
    the release.
 
 **Requirements:** Android 10 (API 29) or newer.
