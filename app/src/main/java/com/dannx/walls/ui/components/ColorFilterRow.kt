@@ -1,6 +1,8 @@
 package com.dannx.walls.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -81,6 +83,20 @@ fun ColorFilterRow(
                 animationSpec = Motion.press(reduceMotion),
                 label = "colorFilterPress",
             )
+            val ringWidth by animateDpAsState(
+                targetValue = if (isSelected) 3.dp else 1.dp,
+                animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+                label = "colorFilterRingWidth",
+            )
+            val ringColor by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+                animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+                label = "colorFilterRingColor",
+            )
             // El objetivo táctil mide 48 dp, pero el círculo visible es de
             // 38 dp: la escala se aplica solo al círculo, no al objetivo.
             Box(
@@ -105,12 +121,8 @@ fun ColorFilterRow(
                         .clip(CircleShape)
                         .background(swatchFor(color))
                         .border(
-                            width = if (isSelected) 3.dp else 1.dp,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            },
+                            width = ringWidth,
+                            color = ringColor,
                             shape = CircleShape,
                         ),
                     contentAlignment = Alignment.Center,

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -1381,16 +1382,38 @@ private fun FiltersPanel(
                 animationSpec = Motion.bouncy(reduceMotion),
                 label = "filterThumbScale",
             )
+            val thumbBorderWidth by animateDpAsState(
+                targetValue = if (selected) 2.dp else 1.dp,
+                animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+                label = "filterThumbBorderWidth",
+            )
+            val thumbBorderColor by animateColorAsState(
+                targetValue = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+                animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+                label = "filterThumbBorderColor",
+            )
+            val thumbInteraction = remember { MutableInteractionSource() }
+            val thumbPressed by thumbInteraction.collectIsPressedAsState()
+            val thumbPressScale by animateFloatAsState(
+                targetValue = if (thumbPressed && !reduceMotion) 0.94f else 1f,
+                animationSpec = Motion.press(reduceMotion),
+                label = "filterThumbPress",
+            )
             Column(
                 modifier = Modifier
                     .width(84.dp)
                     .graphicsLayer {
-                        scaleX = emphasisScale
-                        scaleY = emphasisScale
+                        scaleX = emphasisScale * thumbPressScale
+                        scaleY = emphasisScale * thumbPressScale
                     }
                     .selectable(
                         selected = selected,
                         role = Role.RadioButton,
+                        interactionSource = thumbInteraction,
                         onClick = { onSelect(thumb.preset) },
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1403,12 +1426,8 @@ private fun FiltersPanel(
                         .size(width = 84.dp, height = 140.dp)
                         .clip(EditorThumbShape)
                         .border(
-                            width = if (thumb.preset.id == selectedId) 2.dp else 1.dp,
-                            color = if (thumb.preset.id == selectedId) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            },
+                            width = thumbBorderWidth,
+                            color = thumbBorderColor,
                             shape = EditorThumbShape,
                         ),
                 )

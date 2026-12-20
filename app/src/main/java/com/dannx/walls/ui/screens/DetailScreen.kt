@@ -23,6 +23,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -1106,10 +1107,24 @@ private fun CollectionPickerDialog(
                         modifier = Modifier.heightIn(max = 280.dp),
                     ) {
                         items(items = collections, key = { it.id }) { collection ->
+                            val reduceMotion = LocalReduceMotion.current
+                            val rowInteraction = remember(collection.id) { MutableInteractionSource() }
+                            val rowPressed by rowInteraction.collectIsPressedAsState()
+                            val rowScale by animateFloatAsState(
+                                targetValue = if (rowPressed && !reduceMotion) 0.98f else 1f,
+                                animationSpec = Motion.press(reduceMotion),
+                                label = "collectionPickPress",
+                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .graphicsLayer {
+                                        scaleX = rowScale
+                                        scaleY = rowScale
+                                    }
                                     .clickable(
+                                        interactionSource = rowInteraction,
+                                        indication = LocalIndication.current,
                                         enabled = !busy,
                                         onClickLabel = stringResource(R.string.detail_save_collection),
                                         role = Role.Button,
@@ -1427,6 +1442,13 @@ private fun LockScreenPreview(
         }
     }
     val dismissInteraction = remember { MutableInteractionSource() }
+    val closeInteraction = remember { MutableInteractionSource() }
+    val closePressed by closeInteraction.collectIsPressedAsState()
+    val closePressScale by animateFloatAsState(
+        targetValue = if (closePressed && !LocalReduceMotion.current) 0.9f else 1f,
+        animationSpec = Motion.press(LocalReduceMotion.current),
+        label = "lockPreviewClosePress",
+    )
     val clockShadow = remember {
         Shadow(
             color = Color.Black.copy(alpha = 0.35f),
@@ -1491,7 +1513,13 @@ private fun LockScreenPreview(
             ) {
                 FilledIconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(40.dp),
+                    interactionSource = closeInteraction,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .graphicsLayer {
+                            scaleX = closePressScale
+                            scaleY = closePressScale
+                        },
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = Color.Black.copy(alpha = 0.3f),
                         contentColor = Color.White,

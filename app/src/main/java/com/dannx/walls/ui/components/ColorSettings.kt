@@ -120,6 +120,14 @@ fun ColorSettingsCard(
     // un preset elegido: así se puede volver a él viendo lo que se recupera.
     val wallpaperSeed = rememberSeedColor(WALLPAPER_COLOR_SEED, darkTheme)
     var showStyles by rememberSaveable { mutableStateOf(false) }
+    val reduceMotion = LocalReduceMotion.current
+    val styleRowInteraction = remember { MutableInteractionSource() }
+    val styleRowPressed by styleRowInteraction.collectIsPressedAsState()
+    val styleRowScale by animateFloatAsState(
+        targetValue = if (styleRowPressed && !reduceMotion) 0.98f else 1f,
+        animationSpec = Motion.press(reduceMotion),
+        label = "styleRowPress",
+    )
     SettingsCard {
         Column(Modifier.padding(16.dp)) {
             SettingsCardHeader(
@@ -149,7 +157,13 @@ fun ColorSettingsCard(
                 onClick = { showStyles = true },
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
+                interactionSource = styleRowInteraction,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = styleRowScale
+                        scaleY = styleRowScale
+                    },
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -273,6 +287,18 @@ private fun ColorSwatch(
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
         label = "swatchLabelColor",
     )
+    val swatchInteraction = remember { MutableInteractionSource() }
+    val swatchPressed by swatchInteraction.collectIsPressedAsState()
+    val swatchPressScale by animateFloatAsState(
+        targetValue = if (swatchPressed && !reduceMotion) 0.92f else 1f,
+        animationSpec = Motion.press(reduceMotion),
+        label = "swatchPress",
+    )
+    val swatchEmphasisScale by animateFloatAsState(
+        targetValue = if (selected && !reduceMotion) 1.08f else 1f,
+        animationSpec = Motion.bouncy(reduceMotion),
+        label = "swatchEmphasis",
+    )
     val fill = if (preset.key == WALLPAPER_COLOR_SEED) {
         val scheme = remember(preset.key, wallpaperSeed, darkTheme, paletteStyle) {
             materialScheme(
@@ -307,6 +333,10 @@ private fun ColorSwatch(
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .graphicsLayer {
+                    scaleX = swatchEmphasisScale * swatchPressScale
+                    scaleY = swatchEmphasisScale * swatchPressScale
+                }
                 .semantics {
                     contentDescription = label
                 }
@@ -319,6 +349,7 @@ private fun ColorSwatch(
                 .selectable(
                     selected = selected,
                     role = Role.RadioButton,
+                    interactionSource = swatchInteraction,
                     onClick = onClick,
                 )
                 .background(fill, CircleShape),

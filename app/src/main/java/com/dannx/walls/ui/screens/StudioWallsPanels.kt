@@ -650,6 +650,15 @@ private fun StudioWallpaperRow(
         kotlinx.coroutines.delay(220)
         featuredPop = false
     }
+    val featuredTint by animateColorAsState(
+        targetValue = if (wallpaper.featured) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "studioFeaturedTint",
+    )
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -749,11 +758,7 @@ private fun StudioWallpaperRow(
                                         R.string.studio_feature
                                     },
                                 ),
-                                tint = if (wallpaper.featured) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                tint = featuredTint,
                                 modifier = Modifier.graphicsLayer {
                                     scaleX = featuredScale.value
                                     scaleY = featuredScale.value
