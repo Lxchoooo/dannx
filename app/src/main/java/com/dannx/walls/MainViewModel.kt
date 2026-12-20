@@ -93,6 +93,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /**
  * El estado se expone por StateFlow, asi que la instancia es estable: marcarla
@@ -2469,6 +2470,8 @@ class MainViewModel(
 
     /** Activa o quita el filtro por color; la clasificación es perezosa. */
     fun setColor(value: WallpaperColor?) = feedController.setColor(value)
+
+    fun setColorSimilar(enabled: Boolean) = feedController.setColorSimilar(enabled)
 
     /** Resuelve la tarjeta de fondo del día. */
     fun loadDailyWallpaper() = feedController.loadDailyWallpaper()

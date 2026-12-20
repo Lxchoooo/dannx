@@ -608,6 +608,13 @@ class FeedController(
         }
     }
 
+    fun setColorSimilar(enabled: Boolean) {
+        if (state.value.color == null) return
+        savedState[KEY_COLOR_SIMILAR] = enabled
+        if (enabled == state.value.similarColors) return
+        state.update { it.copy(similarColors = enabled) }
+    }
+
     private fun classifyPendingColors() {
         val resolver = colorResolver ?: return
         // Mientras se lee la caché de disco no se resuelve nada: al terminar
@@ -727,4 +734,5 @@ internal const val KEY_CATEGORY = "category"
 internal const val KEY_TAG = "tag"
 internal const val KEY_TAGS = "tags"
 internal const val KEY_TAG_CATALOG = "tag_catalog"
+internal const val KEY_COLOR_SIMILAR = "color_similar"
 internal const val KEY_COLOR = "color"
