@@ -54,13 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -132,16 +128,6 @@ fun ColorFilterTray(
             listState.animateScrollToItem(selectedIndex)
         }
     }
-    val leftFade by animateFloatAsState(
-        targetValue = if (listState.canScrollBackward) 1f else 0f,
-        animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
-        label = "colorTrayLeftFade",
-    )
-    val rightFade by animateFloatAsState(
-        targetValue = if (listState.canScrollForward) 1f else 0f,
-        animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
-        label = "colorTrayRightFade",
-    )
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -154,36 +140,7 @@ fun ColorFilterTray(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    val fade = TrayEdgeFade.toPx()
-                    if (leftFade > 0f) {
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Transparent, Color.Black),
-                                startX = 0f,
-                                endX = fade,
-                            ),
-                            size = Size(fade, size.height),
-                            alpha = leftFade,
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
-                    if (rightFade > 0f) {
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Black, Color.Transparent),
-                                startX = size.width - fade,
-                                endX = size.width,
-                            ),
-                            topLeft = Offset(size.width - fade, 0f),
-                            size = Size(fade, size.height),
-                            alpha = rightFade,
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
-                },
+                .edgeFaded(listState, fadeWidth = TrayEdgeFade, label = "colorTray"),
             contentPadding = PaddingValues(horizontal = TrayContentPadding),
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -436,6 +393,12 @@ private fun SwatchCheck(
         )
     }
 }
+
+/** Color base del swatch de la bandeja: lo reutiliza el detalle del fondo. */
+fun wallpaperColorBase(color: WallpaperColor): Color = swatchFor(color).base
+
+/** Recurso del nombre visible de cada color de la paleta. */
+fun wallpaperColorLabel(color: WallpaperColor): Int = labelFor(color)
 
 private fun labelFor(color: WallpaperColor): Int = when (color) {
     WallpaperColor.RED -> R.string.home_color_filter_red

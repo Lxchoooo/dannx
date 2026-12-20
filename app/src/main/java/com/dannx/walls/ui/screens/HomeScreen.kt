@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -151,6 +152,7 @@ import com.dannx.walls.ui.components.EmptyState
 import com.dannx.walls.ui.components.ErrorState
 import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.components.FeaturedCard
+import com.dannx.walls.ui.components.edgeFaded
 import com.dannx.walls.ui.components.FeedSkeleton
 import com.dannx.walls.ui.components.HeroHeight
 import com.dannx.walls.ui.components.HeroWidthRatio
@@ -795,8 +797,15 @@ fun HomeScreen(
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
+                val categoryListState = rememberLazyListState()
                 LazyRow(
-                    contentPadding = PaddingValues(end = 20.dp),
+                    state = categoryListState,
+                    modifier = Modifier.edgeFaded(
+                        categoryListState,
+                        fadeWidth = 24.dp,
+                        label = "homeCategory",
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (filtered.isNotEmpty()) {

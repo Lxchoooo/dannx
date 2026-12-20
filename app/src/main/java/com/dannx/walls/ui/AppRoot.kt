@@ -102,6 +102,7 @@ import com.dannx.walls.R
 import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCollection
+import com.dannx.walls.data.colorFromTags
 import com.dannx.walls.data.update.ReleaseInfo
 import com.dannx.walls.ui.components.BackdropGlassState
 import com.dannx.walls.ui.components.DebugFpsOverlay
@@ -1135,6 +1136,12 @@ private fun MainApp(
                                             }
                                         },
                                         related = state.detailRelated,
+                                        dominantColor = state.wallpaperColors[wallpaper.id]
+                                            ?: colorFromTags(wallpaper.tags),
+                                        onOpenColorFilter = { color ->
+                                            viewModel.setColor(color)
+                                            navController.popBackStack("home", inclusive = false)
+                                        },
                                         onOpenRelated = { target ->
                                             navController.navigate("detail/${target.id}") {
                                                 launchSingleTop = true
