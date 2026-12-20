@@ -23,7 +23,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -44,13 +43,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -89,6 +91,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -268,7 +271,7 @@ fun OnboardingScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 18.dp)
+                    .selectableGroup()
                     .graphicsLayer {
                         val p = stage(intro.value, 0.4f, 0.9f)
                         alpha = p
@@ -356,7 +359,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .graphicsLayer {
                         val p = stage(intro.value, 0.45f, 1f)
                         alpha = p
@@ -393,7 +396,7 @@ fun OnboardingScreen(
                             imageVector = if (last) {
                                 Icons.Rounded.Check
                             } else {
-                                Icons.Rounded.ArrowForward
+                                Icons.AutoMirrored.Rounded.ArrowForward
                             },
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
@@ -659,6 +662,9 @@ private fun WordmarkContent(accent: Color, drift: State<Float>?) {
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.displayLarge,
             color = accent,
+            maxLines = 1,
+            softWrap = false,
+            autoSize = WordmarkAutoSize,
             modifier = Modifier.graphicsLayer {
                 val t = drift?.value ?: 0f
                 translationY = -t * 4.dp.toPx()
@@ -767,11 +773,17 @@ private fun FinishStage(accent: State<Color>) {
                 }
                 .background(halo),
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displayLarge,
                 color = accentColor,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = WordmarkAutoSize,
                 modifier = Modifier.graphicsLayer {
                     alpha = progress
                     translationY = (1f - progress) * 10.dp.toPx()
@@ -871,6 +883,14 @@ private fun AnimatedBackdrop(accent: State<Color>, liteMode: Boolean) {
 // La forma del blob no cambia con el acento: se comparte entre pasadas, que
 // ahora se suceden en cada frame mientras el acento del fondo se anima.
 private val BackdropBlobShape = RoundedCornerShape(58.dp)
+
+// El nombre crece con la fuente del sistema, pero se achica si no cabe a lo
+// ancho: con fuente grande o pantallas angostas no se recorta.
+private val WordmarkAutoSize = TextAutoSize.StepBased(
+    minFontSize = 32.sp,
+    maxFontSize = 57.sp,
+    stepSize = 2.sp,
+)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
