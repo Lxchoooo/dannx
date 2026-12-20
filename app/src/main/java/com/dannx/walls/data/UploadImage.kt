@@ -5,10 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import androidx.core.graphics.scale
 import com.dannx.walls.util.extensionForMime
 import java.io.File
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -30,6 +32,136 @@ private val ALLOWED_MIME = setOf("image/jpeg", "image/png", "image/webp")
 
 /** Lado máximo al convertir: se mantiene la calidad de pantalla alta. */
 private const val MAX_DIMENSION = 4320
+
+/** Ancho máximo de la copia de pantalla que usan hero y detalle. */
+private const val DISPLAY_MAX_WIDTH = 1440
+private const val DISPLAY_QUALITY = 80
+private const val THUMB_QUALITY = 70
+
+/** Archivos temporales de una subida con sus variantes WebP ya generadas. */
+internal data class WallpaperVariants(
+    val thumb: PreparedImage,
+    val display: PreparedImage,
+) {
+    fun delete() {
+        thumb.file.delete()
+        display.file.delete()
+    }
+}
+
+/**
+ * Genera las dos variantes propias del catálogo, sin depender de Supabase Pro:
+ * una miniatura 540×960 con recorte cover (igual que la grilla) y una copia de
+ * pantalla de hasta 1440 px de ancho (hero/detalle). El original se conserva
+ * para aplicar/descargar. Si no se puede decodificar devuelve null: publicar
+ * sigue funcionando y la app cae al original.
+ */
+internal fun prepareWallpaperVariants(
+    context: Context,
+    source: File,
+): WallpaperVariants? {
+    val decoded = decodeVariantSource(source) ?: return null
+    val display = scaleToMaxWidth(decoded, DISPLAY_MAX_WIDTH)
+    val thumb = centerCrop(display, WallpaperThumbWidth, WallpaperThumbHeight)
+    try {
+        val dir = File(context.cacheDir, UPLOADS_CACHE_FOLDER).apply { mkdirs() }
+        val stamp = System.nanoTime()
+        val thumbFile = File(dir, "thumb-$stamp.$WallpaperVariantExtension")
+        val displayFile = File(dir, "display-$stamp.$WallpaperVariantExtension")
+        if (!compressWebp(thumb, thumbFile, THUMB_QUALITY) ||
+            !compressWebp(display, displayFile, DISPLAY_QUALITY)
+        ) {
+            thumbFile.delete()
+            displayFile.delete()
+            return null
+        }
+        return WallpaperVariants(
+            thumb = PreparedImage(
+                file = thumbFile,
+                mime = "image/webp",
+                extension = WallpaperVariantExtension,
+                width = thumb.width,
+                height = thumb.height,
+            ),
+            display = PreparedImage(
+                file = displayFile,
+                mime = "image/webp",
+                extension = WallpaperVariantExtension,
+                width = display.width,
+                height = display.height,
+            ),
+        )
+    } finally {
+        if (thumb !== display && thumb !== decoded) thumb.recycle()
+        if (display !== decoded) display.recycle()
+        decoded.recycle()
+    }
+}
+
+private fun decodeVariantSource(file: File): Bitmap? {
+    val decoded = runCatching {
+        val source = ImageDecoder.createSource(file)
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val width = info.size.width
+            val height = info.size.height
+            if (width > DISPLAY_MAX_WIDTH && height > 0) {
+                val targetHeight = (height.toLong() * DISPLAY_MAX_WIDTH / width)
+                    .toInt()
+                    .coerceAtLeast(1)
+                decoder.setTargetSize(DISPLAY_MAX_WIDTH, targetHeight)
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.isMutableRequired = false
+        }
+    }.getOrNull()
+    if (decoded != null) return decoded
+    return runCatching {
+        BitmapFactory.decodeFile(file.absolutePath)
+    }.getOrNull()
+}
+
+private fun scaleToMaxWidth(source: Bitmap, maxWidth: Int): Bitmap {
+    if (source.width <= maxWidth) return source
+    val height = ceil(source.height.toDouble() * maxWidth / source.width)
+        .toInt()
+        .coerceAtLeast(1)
+    return Bitmap.createScaledBitmap(source, maxWidth, height, true)
+}
+
+private fun centerCrop(source: Bitmap, targetWidth: Int, targetHeight: Int): Bitmap {
+    if (source.width == targetWidth && source.height == targetHeight) return source
+    val scale = max(
+        targetWidth.toFloat() / source.width,
+        targetHeight.toFloat() / source.height,
+    )
+    val scaledWidth = ceil(source.width * scale.toDouble())
+        .toInt()
+        .coerceAtLeast(targetWidth)
+    val scaledHeight = ceil(source.height * scale.toDouble())
+        .toInt()
+        .coerceAtLeast(targetHeight)
+    val scaled = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true)
+    val x = (scaledWidth - targetWidth) / 2
+    val y = (scaledHeight - targetHeight) / 2
+    val cropped = Bitmap.createBitmap(scaled, x, y, targetWidth, targetHeight)
+    // `createScaledBitmap` puede devolver el mismo bitmap si mide igual: no
+    // hay que reciclar la fuente, que sigue viva para comprimir el display.
+    if (cropped !== scaled && scaled !== source) scaled.recycle()
+    return cropped
+}
+
+@Suppress("DEPRECATION")
+private fun compressWebp(bitmap: Bitmap, file: File, quality: Int): Boolean {
+    val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Bitmap.CompressFormat.WEBP_LOSSY
+    } else {
+        Bitmap.CompressFormat.WEBP
+    }
+    val ok = runCatching {
+        file.outputStream().use { out -> bitmap.compress(format, quality, out) }
+    }.getOrDefault(false)
+    return ok && file.length() > 0
+}
 
 internal fun prepareUploadImage(
     context: Context,

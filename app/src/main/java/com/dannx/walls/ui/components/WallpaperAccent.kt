@@ -20,7 +20,6 @@ import coil3.asDrawable
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.SuccessResult
-import com.dannx.walls.data.supabaseImageTransformUrl
 import com.dannx.walls.ui.theme.LocalLiteMode
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
@@ -104,11 +103,10 @@ fun rememberWallpaperAccent(url: String, fallback: Color): Color {
 
 private suspend fun extractAccent(context: Context, url: String): Color? {
     if (url.isBlank()) return null
-    // Muestreo: pedir 64px al servidor evita descargar la miniatura de 540px
-    // solo para promediarla. URLs no-Supabase caen a la URL original.
-    val sampleUrl = supabaseImageTransformUrl(url, width = 64, height = 64, quality = 40) ?: url
+    // La miniatura WebP propia ya pesa poco: Coil la decodifica a 64 px sin
+    // bajar el original.
     val request = ImageRequest.Builder(context)
-        .data(sampleUrl)
+        .data(url)
         .size(64)
         .allowHardware(false)
         .build()

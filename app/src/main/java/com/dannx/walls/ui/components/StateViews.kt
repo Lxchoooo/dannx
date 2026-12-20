@@ -328,11 +328,12 @@ fun ErrorState(
 @Composable
 fun OfflineBanner(modifier: Modifier = Modifier) {
     val reduceMotion = LocalReduceMotion.current
+    // Se lee dentro de graphicsLayer: la respiración no recompone la fila en
+    // cada frame, solo redibuja el ícono.
     val cloudAlpha = if (reduceMotion) {
-        1f
+        null
     } else {
-        val transition = rememberInfiniteTransition(label = "offlineBanner")
-        val breath by transition.animateFloat(
+        rememberInfiniteTransition(label = "offlineBanner").animateFloat(
             initialValue = 0.55f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -341,7 +342,6 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
             ),
             label = "offlineCloudBreath",
         )
-        breath
     }
     Row(
         modifier = modifier
@@ -354,7 +354,7 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
             contentDescription = null,
             modifier = Modifier
                 .size(16.dp)
-                .graphicsLayer { alpha = cloudAlpha },
+                .graphicsLayer { alpha = cloudAlpha?.value ?: 1f },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.size(8.dp))

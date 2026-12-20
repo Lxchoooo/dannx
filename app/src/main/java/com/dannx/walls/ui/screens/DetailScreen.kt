@@ -421,9 +421,15 @@ fun DetailScreen(
                 .networkCachePolicy(CachePolicy.DISABLED)
                 .build()
         }
+        var fullFallback by remember(
+            wallpaper.id,
+            wallpaper.displayUrl,
+            wallpaper.imageUrl,
+        ) { mutableStateOf(false) }
+        val fullSource = if (fullFallback) wallpaper.imageUrl else wallpaper.displayUrl
         val imageRequest = remember(
             wallpaper.id,
-            wallpaper.imageUrl,
+            fullSource,
             windowSize,
             liteMode,
         ) {
@@ -431,7 +437,7 @@ fun DetailScreen(
             // pesa la mitad en memoria a costa de algo de nitidez al hacer zoom.
             val scale = if (liteMode) 0.7f else 1f
             ImageRequest.Builder(context)
-                .data(wallpaper.imageUrl)
+                .data(fullSource)
                 .size(
                     (windowSize.width * scale).toInt(),
                     (windowSize.height * scale).toInt(),
@@ -507,6 +513,11 @@ fun DetailScreen(
                         .fillMaxSize()
                         .graphicsLayer { alpha = fullImageAlpha },
                     onSuccess = { fullImageLoaded = true },
+                    onError = {
+                        // Si la variante de pantalla falta, se muestra el
+                        // original en vez de dejar el detalle en error.
+                        if (fullSource != wallpaper.imageUrl) fullFallback = true
+                    },
                 )
             }
         }

@@ -12,10 +12,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -58,6 +60,11 @@ fun StatefulImage(
      * suma frames que compiten con el desplazamiento.
      */
     crossfadeMillis: Int = 220,
+    /**
+     * Se invoca si la carga falla. La grilla lo usa para reintentar con el
+     * original cuando falta la variante WebP.
+     */
+    onError: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lite = LocalLiteMode.current
@@ -76,6 +83,10 @@ fun StatefulImage(
     // comparaciones de tipo nunca se cumplen. Empty es el primer frame, así
     // que cuenta como cargando igual que Loading.
     val painterState by painter.state.collectAsState()
+    val currentOnError by rememberUpdatedState(onError)
+    LaunchedEffect(painterState) {
+        if (painterState is AsyncImagePainter.State.Error) currentOnError?.invoke()
+    }
     Box(modifier = modifier) {
         FoundationImage(
             painter = painter,

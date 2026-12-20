@@ -400,8 +400,10 @@ class WallsApi(
         requireToken()
         val prepared = prepareUploadImage(context, uri, MAX_BYTES)
         val fileName = "${UUID.randomUUID()}.${prepared.extension}"
+        val variants = runCatching { prepareWallpaperVariants(context, prepared.file) }.getOrNull()
         try {
             uploadObject(fileName, prepared)
+            uploadVariants(fileName, variants)
             val author = prefs.adminEmail?.substringBefore('@') ?: "DannX"
             val created = try {
                 insertWallpaper(
@@ -423,6 +425,7 @@ class WallsApi(
                 // El archivo ya está arriba pero la ficha falló: se borra para
                 // no dejar basura en el almacenamiento.
                 runCatching { deleteObject(fileName) }
+                deleteVariantsQuietly(fileName)
                 throw if (error.message.orEmpty().contains("Could not find the table")) {
                     DannXError.Unexpected("Falta crear las tablas del catálogo.")
                 } else {
@@ -451,6 +454,7 @@ class WallsApi(
             )
         } finally {
             prepared.file.delete()
+            variants?.delete()
         }
     }
 
@@ -732,11 +736,13 @@ class WallsApi(
         requireToken()
         val prepared = prepareUploadImage(context, uri, MAX_BYTES)
         val fileName = "${UUID.randomUUID()}.${prepared.extension}"
+        val variants = runCatching { prepareWallpaperVariants(context, prepared.file) }.getOrNull()
         val oldPath = wallpaper.storagePath.ifBlank {
             wallpaper.imageUrl.substringAfter("/object/public/wallpapers/", "")
         }
         try {
             uploadObject(fileName, prepared)
+            uploadVariants(fileName, variants)
             val body = executeAuthorized(
                 build = { token ->
                     Request.Builder()
@@ -764,13 +770,16 @@ class WallsApi(
             // nueva. Si el PATCH no confirmó, la ficha sigue usando la vieja.
             if (oldPath.isNotBlank() && oldPath != fileName) {
                 runCatching { deleteObject(oldPath) }
+                deleteVariantsQuietly(oldPath)
             }
             updated
         } catch (error: Throwable) {
             runCatching { deleteObject(fileName) }
+            deleteVariantsQuietly(fileName)
             throw error
         } finally {
             prepared.file.delete()
+            variants?.delete()
         }
     }
 
@@ -848,6 +857,8 @@ class WallsApi(
                     error,
                 )
             }
+        } else {
+            deleteVariantsQuietly(path)
         }
         deletedImage
     }
@@ -1592,12 +1603,13 @@ class WallsApi(
     private suspend fun uploadObject(
         fileName: String,
         prepared: PreparedImage,
+        multipartName: String = fileName,
     ) {
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
             .addFormDataPart(
                 "file",
-                fileName,
+                multipartName,
                 prepared.file.asRequestBody(prepared.mime.toMediaType()),
             )
             .build()
@@ -1615,6 +1627,45 @@ class WallsApi(
             )
         } catch (error: Throwable) {
             throw error.uploadFriendly()
+        }
+    }
+
+    /**
+     * Sube las variantes propias. Si alguna falla, la publicación sigue: el
+     * lector cae al original cuando la miniatura no existe.
+     */
+    private suspend fun uploadVariants(fileName: String, variants: WallpaperVariants?) {
+        if (variants == null) return
+        val thumbName = wallpaperVariantObjectName(fileName, WallpaperThumbFolder) ?: return
+        val displayName = wallpaperVariantObjectName(fileName, WallpaperDisplayFolder) ?: return
+        uploadVariantBestEffort(thumbName, variants.thumb)
+        uploadVariantBestEffort(displayName, variants.display)
+    }
+
+    private suspend fun uploadVariantBestEffort(objectName: String, image: PreparedImage) {
+        try {
+            uploadObject(objectName, image, image.file.name)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            // Variante opcional: el original sigue sirviendo de respaldo.
+        }
+    }
+
+    /**
+     * Limpieza best-effort de las variantes de una imagen que se reemplazó o
+     * borró. No debe tapar el resultado de la operación principal.
+     */
+    private suspend fun deleteVariantsQuietly(fileName: String) {
+        for (folder in listOf(WallpaperThumbFolder, WallpaperDisplayFolder)) {
+            val objectName = wallpaperVariantObjectName(fileName, folder) ?: continue
+            try {
+                deleteObject(objectName)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                // Si la variante nunca se subió, no hay nada que limpiar.
+            }
         }
     }
 

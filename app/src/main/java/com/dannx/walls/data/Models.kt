@@ -15,27 +15,40 @@ const val CategoryFeatured = "__featured__"
 const val WallpaperThumbWidth = 540
 const val WallpaperThumbHeight = 960
 
+/** Variantes WebP que la app genera y sube junto al original. */
+const val WallpaperThumbFolder = "thumbs"
+const val WallpaperDisplayFolder = "display"
+const val WallpaperVariantExtension = "webp"
+
 /**
- * URL de miniatura vía Supabase Storage Transform para objetos públicos del
- * bucket `wallpapers`. Devuelve `null` si la URL no es de ese bucket (demo,
- * locales, otros hosts): el caller cae al objeto original, sin romper nada.
- * El transform recorta con `cover`, igual que `ContentScale.Crop`.
+ * Ruta del objeto de una variante a partir del `storage_path` original:
+ * `uuid.jpg` -> `thumbs/uuid.webp`. Conserva las subcarpetas del original.
+ * Devuelve `null` si la ruta no sirve para derivar una variante.
  */
-fun supabaseImageTransformUrl(
-    url: String,
-    width: Int,
-    height: Int,
-    quality: Int = 60,
-): String? {
+fun wallpaperVariantObjectName(storagePath: String, folder: String): String? {
+    val path = storagePath.trim().substringBefore('?').substringBefore('#')
+    if (path.isBlank() || folder.isBlank()) return null
+    if (path.split('/').any { it.isEmpty() || it == "." || it == ".." }) return null
+    val slash = path.lastIndexOf('/')
+    val dot = path.lastIndexOf('.')
+    val withoutExtension = if (dot > slash) path.substring(0, dot) else path
+    if (withoutExtension.isBlank() || withoutExtension.endsWith('/')) return null
+    return "$folder/$withoutExtension.$WallpaperVariantExtension"
+}
+
+/**
+ * URL pública de la variante derivada de la URL pública del original. Es la
+ * misma convención que usa la subida; para demo, locales u otros hosts
+ * devuelve `null` y el caller cae al original sin romper nada.
+ */
+fun wallpaperVariantUrl(imageUrl: String, folder: String): String? {
     val marker = "/storage/v1/object/public/wallpapers/"
-    val index = url.indexOf(marker)
-    if (index < 0 || width <= 0 || height <= 0) return null
-    val base = url.substring(0, index)
-    val path = url.substring(index + marker.length).substringBefore('?')
-    if (path.isBlank()) return null
-    val q = quality.coerceIn(1, 100)
-    return "$base/storage/v1/render/image/public/wallpapers/$path" +
-        "?width=$width&height=$height&resize=cover&quality=$q"
+    val index = imageUrl.indexOf(marker)
+    if (index < 0) return null
+    val base = imageUrl.substring(0, index)
+    val path = imageUrl.substring(index + marker.length).substringBefore('?')
+    val variant = wallpaperVariantObjectName(path, folder) ?: return null
+    return "$base$marker$variant"
 }
 
 @Immutable
@@ -59,15 +72,20 @@ data class Wallpaper(
     val archivedAt: String = "",
     val deletedAt: String = "",
 ) {
-    val thumbnailUrl: String
-        get() = thumbUrl.ifBlank {
-            supabaseImageTransformUrl(
-                url = imageUrl,
-                width = WallpaperThumbWidth,
-                height = WallpaperThumbHeight,
-                quality = 60,
-            ) ?: imageUrl
-        }
+    /**
+     * Miniatura derivada de la variante `thumbs/` que sube la app. Si no hay
+     * URL de producción (demo, local) o no se puede derivar, usa `thumbUrl` y
+     * por último el original.
+     */
+    val thumbnailUrl: String = thumbUrl.ifBlank {
+        wallpaperVariantUrl(imageUrl, WallpaperThumbFolder) ?: imageUrl
+    }
+
+    /**
+     * Variante de pantalla para hero/detalle. El original queda reservado para
+     * aplicar/descargar y para el editor.
+     */
+    val displayUrl: String = wallpaperVariantUrl(imageUrl, WallpaperDisplayFolder) ?: imageUrl
 
     val isArchived: Boolean
         get() = archivedAt.isNotBlank()

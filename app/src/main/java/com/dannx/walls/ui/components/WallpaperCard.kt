@@ -34,8 +34,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -261,6 +263,33 @@ internal fun wallpaperThumbRequest(
         // lite va aparte: así al cambiar de modo no se reusan las pesadas.
         .memoryCacheKey(
             if (lite) "dannx-thumb-lite:${wallpaper.id}" else "dannx-thumb:${wallpaper.id}",
+        )
+        .apply {
+            if (lite || USE_RGB565_FOR_THUMBS) {
+                allowRgb565(true)
+            }
+        }
+        .build()
+
+/**
+ * Respaldo cuando la variante WebP no existe (por ejemplo, un fondo viejo
+ * antes del backfill): misma medida de decodificación, pero con el original.
+ * Clave de memoria aparte para no ensuciar la de la miniatura buena.
+ */
+private fun wallpaperOriginalThumbRequest(
+    context: Context,
+    wallpaper: Wallpaper,
+    lite: Boolean = false,
+): ImageRequest =
+    ImageRequest.Builder(context)
+        .data(wallpaper.imageUrl)
+        .size(
+            if (lite) LiteThumbWidth else ThumbWidth,
+            if (lite) LiteThumbHeight else ThumbHeight,
+        )
+        .memoryCacheKey(
+            if (lite) "dannx-thumb-orig-lite:${wallpaper.id}"
+            else "dannx-thumb-orig:${wallpaper.id}",
         )
         .apply {
             if (lite || USE_RGB565_FOR_THUMBS) {
@@ -644,16 +673,32 @@ private fun WallpaperImage(
         Modifier.sharedWallpaperImage(wallpaper.id)
     }
     val heroSize = if (isHero) heroImageSize(heroWidth, heroHeight) else null
-    val thumbModel = remember(wallpaper.id, wallpaper.thumbnailUrl, lite) {
-        wallpaperThumbRequest(context, wallpaper, lite)
+    var thumbFallback by remember(
+        wallpaper.id,
+        wallpaper.thumbnailUrl,
+        wallpaper.imageUrl,
+    ) { mutableStateOf(false) }
+    val thumbSource = if (thumbFallback) wallpaper.imageUrl else wallpaper.thumbnailUrl
+    val thumbModel = remember(wallpaper.id, thumbSource, lite) {
+        if (thumbSource == wallpaper.thumbnailUrl) {
+            wallpaperThumbRequest(context, wallpaper, lite)
+        } else {
+            wallpaperOriginalThumbRequest(context, wallpaper, lite)
+        }
     }
-    val heroModel = remember(wallpaper.id, wallpaper.imageUrl, heroSize, lite) {
+    var heroFallback by remember(
+        wallpaper.id,
+        wallpaper.displayUrl,
+        wallpaper.imageUrl,
+    ) { mutableStateOf(false) }
+    val heroSource = if (heroFallback) wallpaper.imageUrl else wallpaper.displayUrl
+    val heroModel = remember(wallpaper.id, heroSource, heroSize, lite) {
         if (heroSize != null) {
             // El hero es la imagen más grande del feed: en lite se pide más
             // chica y en RGB_565, que es donde más se nota el ahorro.
             val scale = if (lite) 0.6f else 1f
             ImageRequest.Builder(context)
-                .data(wallpaper.imageUrl)
+                .data(heroSource)
                 .size((heroSize.width * scale).toInt(), (heroSize.height * scale).toInt())
                 .apply {
                     if (lite) allowRgb565(true)
@@ -668,28 +713,54 @@ private fun WallpaperImage(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        StatefulImage(
-            model = thumbModel,
-            // El tile ya describe el contenido por el texto superpuesto.
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            // En la grilla se muestran muchas tarjetas cargando a la vez: el giro
-            // y el fundido se reservan para el hero, que es una sola imagen grande.
-            animateLoading = isHero,
-            crossfadeMillis = if (isHero) 220 else 0,
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (heroModel != null && wallpaper.thumbnailUrl != wallpaper.imageUrl) {
-            // Capa completa sobre la miniatura: el hero se ve al instante y
-            // se nitidece al llegar la descarga, sin flash de fondo.
+        if (!isHero) {
             StatefulImage(
-                model = heroModel,
+                model = thumbModel,
+                // El tile ya describe el contenido por el texto superpuesto.
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                // En la grilla se muestran muchas tarjetas cargando a la vez: el
+                // giro y el fundido se reservan para el hero, que es una sola
+                // imagen grande.
                 animateLoading = false,
-                crossfadeMillis = 220,
+                crossfadeMillis = 0,
+                onError = if (thumbSource != wallpaper.imageUrl) {
+                    { thumbFallback = true }
+                } else {
+                    null
+                },
                 modifier = Modifier.fillMaxSize(),
             )
+        } else {
+            // El hero usa la variante de pantalla; la miniatura queda debajo
+            // como adelanto liviano mientras llega la completa.
+            val showThumbPlaceholder =
+                thumbSource != heroSource && thumbSource != wallpaper.imageUrl
+            if (showThumbPlaceholder) {
+                StatefulImage(
+                    model = thumbModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    animateLoading = true,
+                    crossfadeMillis = 220,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (heroModel != null) {
+                StatefulImage(
+                    model = heroModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    animateLoading = !showThumbPlaceholder,
+                    crossfadeMillis = 220,
+                    onError = if (heroSource != wallpaper.imageUrl) {
+                        { heroFallback = true }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
