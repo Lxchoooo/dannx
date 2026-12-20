@@ -1,7 +1,7 @@
 package com.dannx.walls.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
@@ -269,26 +269,11 @@ private fun ColorSwatchItem(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                AnimatedVisibility(
+                SwatchCheck(
                     visible = selected,
-                    enter = fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)) +
-                        scaleIn(
-                            animationSpec = Motion.bouncy(reduceMotion),
-                            initialScale = 0.4f,
-                        ),
-                    exit = fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)) +
-                        scaleOut(
-                            animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
-                            targetScale = 0.4f,
-                        ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = checkTintFor(color),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                    tint = checkTintFor(color),
+                    reduceMotion = reduceMotion,
+                )
             }
             AnimatedVisibility(
                 visible = selected,
@@ -316,6 +301,34 @@ private fun ColorSwatchItem(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SwatchCheck(
+    visible: Boolean,
+    tint: Color,
+    reduceMotion: Boolean,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)) +
+            scaleIn(
+                animationSpec = Motion.bouncy(reduceMotion),
+                initialScale = 0.4f,
+            ),
+        exit = fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)) +
+            scaleOut(
+                animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
+                targetScale = 0.4f,
+            ),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Check,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
