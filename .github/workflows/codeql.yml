@@ -43,14 +43,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
 
       # Kotlin solo se analiza con un build real; "none" no lo cubre.
-      # `tools: nightly` es temporal: la 2.27.7 todavía rechaza Kotlin 2.5.0
-      # (github/codeql#23167). Al salir el bundle 2.27.8, volver a la estable.
       - name: Initialize CodeQL
         uses: github/codeql-action/init@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
         with:
           languages: java-kotlin
           build-mode: manual
-          tools: nightly
 
       - name: Build debug sources for CodeQL
         # La caché de Gradle convierte la compilación en un acierto y CodeQL
