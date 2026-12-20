@@ -598,14 +598,17 @@ class FeedController(
     fun setColor(value: WallpaperColor?) {
         savedState[KEY_COLOR] = value?.key
         if (value == state.value.color) return
-        state.update { it.copy(color = value) }
         if (value == null) {
+            savedState[KEY_COLOR_SIMILAR] = false
             colorJob?.cancel()
             colorJob = null
-            state.update { it.copy(classifyingColors = false) }
-        } else {
-            classifyPendingColors()
+            state.update {
+                it.copy(color = null, similarColors = false, classifyingColors = false)
+            }
+            return
         }
+        state.update { it.copy(color = value) }
+        classifyPendingColors()
     }
 
     fun setColorSimilar(enabled: Boolean) {
