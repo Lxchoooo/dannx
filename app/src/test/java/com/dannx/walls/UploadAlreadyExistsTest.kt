@@ -17,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,7 +95,7 @@ class UploadAlreadyExistsTest {
             assertNull(state.messageAction)
             assertEquals(0, state.uploadSuccessCount)
             assertEquals(listOf("existing"), state.wallpapers.map { it.id })
-            assertEquals(listOf("existing"), state.adminWallpapers.map { it.id })
+            assertTrue(state.adminWallpapers.isEmpty())
         }
 
     @Test
