@@ -121,6 +121,7 @@
     <string name="home_color_filter_black">Preto</string>
     <string name="home_color_filter_gray">Branco ou cinza</string>
     <string name="home_color_filtering">Analisando cores…</string>
+    <string name="home_color_similar">Cores parecidas</string>
     <string name="filter_all">Todos</string>
     <string name="filter_featured">Destaques</string>
     <string name="filter_all_tags">Todas</string>
@@ -440,6 +441,7 @@
     <string name="studio_no_collections_hint">Crie uma coleção nesta seção para agrupar o papel de parede.</string>
     <string name="studio_no_collection">Sem coleção</string>
     <string name="studio_uploading">Enviando…</string>
+    <string name="studio_restoring_session">Restaurando sessão…</string>
     <string name="studio_publish">Publicar papel de parede</string>
     <string name="studio_my_walls">Meus papéis de parede</string>
     <string name="studio_archived">Arquivados</string>
@@ -568,6 +570,7 @@
     <string name="msg_signed_in">Conectado como %1$s.</string>
     <string name="msg_signed_out">Desconectado.</string>
     <string name="msg_wallpaper_published">Papel de parede publicado.</string>
+    <string name="msg_wallpaper_exists">Essa imagem já está publicada.</string>
     <string name="msg_uploaded_without_collection">O papel de parede foi publicado, mas não foi possível adicioná-lo à coleção.</string>
     <string name="msg_category_name_required">Dê um nome à categoria.</string>
     <string name="msg_name_reserved">Esse nome é reservado. Escolha outro.</string>

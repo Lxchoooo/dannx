@@ -3,6 +3,8 @@ package com.dannx.walls.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ fun ExpressiveFilterChip(
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: @Composable (() -> Unit)? = null,
+    colors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
 ) {
     val reduceMotion = LocalReduceMotion.current
     val haptics = LocalHapticFeedback.current
@@ -50,5 +53,6 @@ fun ExpressiveFilterChip(
         modifier = modifier,
         leadingIcon = leadingIcon,
         shape = ChipMorphShapes[corner.roundToInt().coerceIn(32, 50) - 32],
+        colors = colors,
     )
 }

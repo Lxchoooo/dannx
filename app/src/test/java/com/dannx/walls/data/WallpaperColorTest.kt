@@ -1,7 +1,9 @@
 package com.dannx.walls.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WallpaperColorTest {
@@ -55,5 +57,32 @@ class WallpaperColorTest {
         assertEquals(WallpaperColor.PINK, WallpaperColor.fromKey("pink"))
         assertNull(WallpaperColor.fromKey("turquesa"))
         assertNull(WallpaperColor.fromKey(null))
+    }
+
+    @Test
+    fun `colores parecidos incluyen el propio y sus vecinos`() {
+        assertEquals(
+            setOf(WallpaperColor.RED, WallpaperColor.ORANGE, WallpaperColor.PINK),
+            WallpaperColor.RED.similarColors(),
+        )
+        assertEquals(
+            setOf(WallpaperColor.PURPLE, WallpaperColor.BLUE, WallpaperColor.PINK),
+            WallpaperColor.PURPLE.similarColors(),
+        )
+        assertEquals(
+            setOf(WallpaperColor.GRAY, WallpaperColor.BLACK),
+            WallpaperColor.GRAY.similarColors(),
+        )
+    }
+
+    @Test
+    fun `matchesColor respeta el modo exacto y el parecido`() {
+        assertTrue(WallpaperColor.RED.matchesColor(WallpaperColor.RED, similar = false))
+        assertFalse(WallpaperColor.RED.matchesColor(WallpaperColor.ORANGE, similar = false))
+        assertTrue(WallpaperColor.RED.matchesColor(WallpaperColor.ORANGE, similar = true))
+        assertFalse(WallpaperColor.RED.matchesColor(WallpaperColor.GREEN, similar = true))
+        assertFalse(WallpaperColor.RED.matchesColor(null, similar = true))
+        assertTrue(WallpaperColor.BLACK.matchesColor(WallpaperColor.GRAY, similar = true))
+        assertFalse(WallpaperColor.BLUE.matchesColor(WallpaperColor.BLACK, similar = true))
     }
 }

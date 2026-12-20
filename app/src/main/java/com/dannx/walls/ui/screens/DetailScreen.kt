@@ -120,6 +120,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -131,9 +132,12 @@ import com.dannx.walls.R
 import com.dannx.walls.DownloadPrompt
 import com.dannx.walls.UiAction
 import com.dannx.walls.data.Wallpaper
+import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.ui.components.ApplyWallpaperSheet
 import com.dannx.walls.ui.components.WallpaperCard
+import com.dannx.walls.ui.components.wallpaperColorBase
+import com.dannx.walls.ui.components.wallpaperColorLabel
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.components.rememberFavoriteBounce
 import com.dannx.walls.ui.components.sharedWallpaperImage
@@ -207,6 +211,8 @@ fun DetailScreen(
     onNext: (() -> Unit)? = null,
     related: List<Wallpaper> = emptyList(),
     onOpenRelated: (Wallpaper) -> Unit = {},
+    dominantColor: WallpaperColor? = null,
+    onOpenColorFilter: ((WallpaperColor) -> Unit)? = null,
 ) {
     var zoom by rememberSaveable(wallpaper.id, stateSaver = ZoomStateSaver) {
         mutableStateOf(ZoomState())
@@ -421,9 +427,15 @@ fun DetailScreen(
                 .networkCachePolicy(CachePolicy.DISABLED)
                 .build()
         }
+        var fullFallback by remember(
+            wallpaper.id,
+            wallpaper.displayUrl,
+            wallpaper.imageUrl,
+        ) { mutableStateOf(false) }
+        val fullSource = if (fullFallback) wallpaper.imageUrl else wallpaper.displayUrl
         val imageRequest = remember(
             wallpaper.id,
-            wallpaper.imageUrl,
+            fullSource,
             windowSize,
             liteMode,
         ) {
@@ -431,7 +443,7 @@ fun DetailScreen(
             // pesa la mitad en memoria a costa de algo de nitidez al hacer zoom.
             val scale = if (liteMode) 0.7f else 1f
             ImageRequest.Builder(context)
-                .data(wallpaper.imageUrl)
+                .data(fullSource)
                 .size(
                     (windowSize.width * scale).toInt(),
                     (windowSize.height * scale).toInt(),
@@ -507,6 +519,11 @@ fun DetailScreen(
                         .fillMaxSize()
                         .graphicsLayer { alpha = fullImageAlpha },
                     onSuccess = { fullImageLoaded = true },
+                    onError = {
+                        // Si la variante de pantalla falta, se muestra el
+                        // original en vez de dejar el detalle en error.
+                        if (fullSource != wallpaper.imageUrl) fullFallback = true
+                    },
                 )
             }
         }
@@ -760,7 +777,25 @@ fun DetailScreen(
                         if (hidden > 0) {
                             DetailPill("+$hidden")
                         }
+                        if (dominantColor != null && onOpenColorFilter != null) {
+                            DetailColorPill(
+                                color = dominantColor,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onOpenColorFilter.invoke(dominantColor)
+                                },
+                            )
+                        }
                     }
+                } else if (dominantColor != null && onOpenColorFilter != null) {
+                    Spacer(Modifier.height(10.dp))
+                    DetailColorPill(
+                        color = dominantColor,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenColorFilter.invoke(dominantColor)
+                        },
+                    )
                 }
                 Spacer(Modifier.height(20.dp))
                 if (offline) {
@@ -1381,6 +1416,51 @@ private fun DetailPill(text: String) {
     ) {
         Text(
             text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.92f),
+            maxLines = 1,
+        )
+    }
+}
+
+/** Color dominante del fondo: tocarlo filtra el inicio por ese color. */
+@Composable
+private fun DetailColorPill(
+    color: WallpaperColor,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(wallpaperColorLabel(color))
+    val description = stringResource(R.string.home_color_filter_description, label)
+    Row(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .background(Color.White.copy(alpha = 0.10f), CircleShape)
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.30f),
+                shape = CircleShape,
+            )
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .semantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .background(wallpaperColorBase(color), CircleShape)
+                .border(
+                    width = 1.dp,
+                    color = if (color == WallpaperColor.BLACK) {
+                        Color.White.copy(alpha = 0.55f)
+                    } else {
+                        Color.White.copy(alpha = 0.25f)
+                    },
+                    shape = CircleShape,
+                ),
+        )
+        Text(
+            text = label,
             style = MaterialTheme.typography.labelMedium,
             color = Color.White.copy(alpha = 0.92f),
             maxLines = 1,

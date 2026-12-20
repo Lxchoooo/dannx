@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -146,11 +147,12 @@ import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.update.ReleaseInfo
 import com.dannx.walls.ui.components.BackdropGlass
-import com.dannx.walls.ui.components.ColorFilterRow
+import com.dannx.walls.ui.components.ColorFilterTray
 import com.dannx.walls.ui.components.EmptyState
 import com.dannx.walls.ui.components.ErrorState
 import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.components.FeaturedCard
+import com.dannx.walls.ui.components.edgeFaded
 import com.dannx.walls.ui.components.FeedSkeleton
 import com.dannx.walls.ui.components.HeroHeight
 import com.dannx.walls.ui.components.HeroWidthRatio
@@ -206,6 +208,7 @@ fun HomeScreen(
     onCategoryChange: (String?) -> Unit,
     onTagChange: (String?) -> Unit,
     onColorChange: (WallpaperColor?) -> Unit = {},
+    onColorSimilarChange: (Boolean) -> Unit = {},
     onRefresh: () -> Unit,
     onOpenWallpaper: (Wallpaper) -> Unit,
     onRandomWallpaper: (Wallpaper) -> Unit = onOpenWallpaper,
@@ -249,6 +252,7 @@ fun HomeScreen(
         state.category,
         state.tags,
         state.color,
+        state.similarColors,
         colorFilterKey,
     ) {
         state.filtered
@@ -293,8 +297,14 @@ fun HomeScreen(
     }
     // Clave de la animación de entrada: se arma una vez y no por cada tarjeta
     // que se compone al scrollear.
-    val staggerResetKey = remember(state.query, state.category, state.tags, state.color) {
-        "${state.query}|${state.category}|${state.tags.joinToString(",")}|${state.color?.key}"
+    val staggerResetKey = remember(
+        state.query,
+        state.category,
+        state.tags,
+        state.color,
+        state.similarColors,
+    ) {
+        "${state.query}|${state.category}|${state.tags.joinToString(",")}|${state.color?.key}|${state.similarColors}"
     }
     val context = LocalContext.current
     val liteMode = LocalLiteMode.current
@@ -673,30 +683,18 @@ fun HomeScreen(
                             ) + fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast))
                         },
                     ) {
-                        Column {
-                            Spacer(Modifier.height(12.dp))
-                            ColorFilterRow(
-                                selected = state.color,
-                                onSelect = { color ->
-                                    onColorChange(if (state.color == color) null else color)
-                                },
-                            )
-                            if (state.color != null && state.classifyingColors) {
-                                Spacer(Modifier.height(6.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.home_color_filtering),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
+                        ColorFilterTray(
+                            selected = state.color,
+                            similarColors = state.similarColors,
+                            classifyingColors = state.classifyingColors,
+                            onSelect = { color ->
+                                onColorChange(if (state.color == color) null else color)
+                            },
+                            onSimilarChange = onColorSimilarChange,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                        )
                     }
                     AnimatedVisibility(
                         visible = searchFocused &&
@@ -799,8 +797,15 @@ fun HomeScreen(
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
+                val categoryListState = rememberLazyListState()
                 LazyRow(
-                    contentPadding = PaddingValues(end = 20.dp),
+                    state = categoryListState,
+                    modifier = Modifier.edgeFaded(
+                        categoryListState,
+                        fadeWidth = 24.dp,
+                        label = "homeCategory",
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (filtered.isNotEmpty()) {

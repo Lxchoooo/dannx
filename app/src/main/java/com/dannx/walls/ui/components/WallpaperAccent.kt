@@ -103,6 +103,8 @@ fun rememberWallpaperAccent(url: String, fallback: Color): Color {
 
 private suspend fun extractAccent(context: Context, url: String): Color? {
     if (url.isBlank()) return null
+    // La miniatura WebP propia ya pesa poco: Coil la decodifica a 64 px sin
+    // bajar el original.
     val request = ImageRequest.Builder(context)
         .data(url)
         .size(64)

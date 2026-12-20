@@ -1,6 +1,9 @@
 package com.dannx.walls.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -45,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +63,61 @@ import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
 import java.util.Locale
+
+/**
+ * Flecha de reordenar del Estudio: al presionarla se achica un toque y, al
+ * soltar, da un paso corto en su dirección. En movimiento reducido el icono
+ * queda quieto y solo responde el botón.
+ */
+@Composable
+internal fun ReorderArrowButton(
+    up: Boolean,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled && !reduceMotion) 0.88f else 1f,
+        animationSpec = Motion.press(reduceMotion),
+        label = "reorderArrowPress",
+    )
+    val nudge by animateFloatAsState(
+        targetValue = if (pressed && enabled && !reduceMotion) {
+            if (up) -2f else 2f
+        } else {
+            0f
+        },
+        animationSpec = Motion.spatial(reduceMotion),
+        label = "reorderArrowNudge",
+    )
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+    ) {
+        Icon(
+            imageVector = if (up) {
+                Icons.Rounded.KeyboardArrowUp
+            } else {
+                Icons.Rounded.KeyboardArrowDown
+            },
+            contentDescription = contentDescription,
+            tint = if (enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            },
+            modifier = Modifier.graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+                translationY = nudge.dp.toPx()
+            },
+        )
+    }
+}
 
 @Composable
 internal fun CategoriesPanel(
@@ -144,24 +203,18 @@ internal fun CategoriesPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(
-                onClick = { onMove(category.id, -1) },
+            ReorderArrowButton(
+                up = true,
+                contentDescription = stringResource(R.string.studio_move_up),
                 enabled = index > 0 && !state.studioBusy,
-            ) {
-                Icon(
-                    Icons.Rounded.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.studio_move_up),
-                )
-            }
-            IconButton(
-                onClick = { onMove(category.id, 1) },
+                onClick = { onMove(category.id, -1) },
+            )
+            ReorderArrowButton(
+                up = false,
+                contentDescription = stringResource(R.string.studio_move_down),
                 enabled = index < state.categories.lastIndex && !state.studioBusy,
-            ) {
-                Icon(
-                    Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.studio_move_down),
-                )
-            }
+                onClick = { onMove(category.id, 1) },
+            )
             IconButton(onClick = { onEdit(category) }) {
                 Icon(
                     Icons.Rounded.Edit,

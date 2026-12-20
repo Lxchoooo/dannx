@@ -1,6 +1,8 @@
 package com.dannx.walls.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -319,10 +321,28 @@ fun ErrorState(
 }
 
 /**
- * Aviso discreto de que se está mostrando contenido guardado.
+ * Aviso discreto de que se está mostrando contenido guardado. La nube
+ * respira despacio (una opacidad suave que va y vuelve): el aviso se siente
+ * vivo sin distraer. Con movimiento reducido queda quieta.
  */
 @Composable
 fun OfflineBanner(modifier: Modifier = Modifier) {
+    val reduceMotion = LocalReduceMotion.current
+    // Se lee dentro de graphicsLayer: la respiración no recompone la fila en
+    // cada frame, solo redibuja el ícono.
+    val cloudAlpha = if (reduceMotion) {
+        null
+    } else {
+        rememberInfiniteTransition(label = "offlineBanner").animateFloat(
+            initialValue = 0.55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "offlineCloudBreath",
+        )
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -332,7 +352,9 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
         Icon(
             imageVector = Icons.Rounded.CloudOff,
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier
+                .size(16.dp)
+                .graphicsLayer { alpha = cloudAlpha?.value ?: 1f },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.size(8.dp))

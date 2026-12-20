@@ -140,7 +140,8 @@ class MainViewModel(
     private val _state = MutableStateFlow(
         UiState(
             favorites = prefs.favorites(),
-            session = prefs.session(),
+            session = null,
+            sessionRestoring = api.isConfigured,
             isDemo = !api.isConfigured,
             onboardingDone = prefs.onboardingDone(),
             downloadedIds = prefs.downloadedIds(),
@@ -152,6 +153,7 @@ class MainViewModel(
                 ?: emptySet(),
             tagCatalog = savedState.get<List<String>>(KEY_TAG_CATALOG) ?: emptyList(),
             color = WallpaperColor.fromKey(savedState.get<String>(KEY_COLOR)),
+            similarColors = savedState.get<Boolean>(KEY_COLOR_SIMILAR) ?: false,
             selectedUploadUri = savedState.get<String>(KEY_UPLOAD_URI),
             themeMode = appearance.themeMode(),
             liteMode = appearance.liteMode(),
@@ -1056,14 +1058,25 @@ class MainViewModel(
     fun setColor(value: WallpaperColor?) {
         savedState[KEY_COLOR] = value?.key
         if (value == _state.value.color) return
-        _state.update { it.copy(color = value) }
         if (value == null) {
+            savedState[KEY_COLOR_SIMILAR] = false
             colorJob?.cancel()
             colorJob = null
-            _state.update { it.copy(classifyingColors = false) }
-        } else {
-            classifyPendingColors()
+            _state.update {
+                it.copy(color = null, similarColors = false, classifyingColors = false)
+            }
+            return
         }
+        _state.update { it.copy(color = value) }
+        classifyPendingColors()
+    }
+
+    /** Amplía el filtro al color elegido y sus vecinos ya cacheados. */
+    fun setColorSimilar(enabled: Boolean) {
+        if (_state.value.color == null) return
+        savedState[KEY_COLOR_SIMILAR] = enabled
+        if (enabled == _state.value.similarColors) return
+        _state.update { it.copy(similarColors = enabled) }
     }
 
     private fun classifyPendingColors() {
@@ -1305,13 +1318,17 @@ class MainViewModel(
         wallpaperActionsController.cancelAction()
         decoyOpenedInThisProcess = false
         // Revocar en el servidor antes de borrar el token local: un token
-        // copiado no debe seguir vivo tras cerrar sesión.
-        val accessToken = prefs.session()?.token
-        prefs.clearSession()
+        // copiado no debe seguir vivo tras cerrar sesión. El descifrado del
+        // Keystore y el borrado de la sesión corren en IO.
+        viewModelScope.launch {
+            val accessToken = withContext(ioDispatcher) {
+                prefs.session()?.token.also { prefs.clearSession() }
+            }
+            api.revokeSession(accessToken)
+        }
         prefs.removeFavorites(prefs.favorites())
         prefs.clearRecentSearches()
         prefs.clearDownloads()
-        viewModelScope.launch { api.revokeSession(accessToken) }
         savedState[KEY_UPLOAD_URI] = null
         val fallback = mergedWithLocal(
             _state.value.collectionItems.filter { it.isLocal || it.isPublic },
@@ -1320,6 +1337,7 @@ class MainViewModel(
             it.copy(
                 session = null,
                 sessionValidated = false,
+                sessionRestoring = false,
                 adminWallpapers = emptyList(),
                 trashWallpapers = emptyList(),
                 favorites = emptySet(),
@@ -1386,6 +1404,16 @@ class MainViewModel(
                     tags = tags,
                     collectionId = collectionId,
                 )
+                if (outcome.alreadyExists) {
+                    _state.update {
+                        it.copy(
+                            uploading = false,
+                            message = strings.get(R.string.msg_wallpaper_exists),
+                            messageAction = null,
+                        )
+                    }
+                    return@launch
+                }
                 val created = outcome.wallpaper
                 val collections = loadCollectionsOrEmpty(_state.value.collectionItems)
                 _state.update {
@@ -2978,34 +3006,46 @@ class MainViewModel(
     private fun restoreSession() {
         if (!api.isConfigured) return
         authJob = viewModelScope.launch {
-            val session = api.refreshSession()
-            if (session == null) {
-                // Si el refresh token fue rechazado, la implementación borra
-                // las preferencias; en ese caso tampoco dejamos la sesión
-                // vieja en pantalla ni colecciones privadas cacheadas.
-                if (prefs.session() == null) {
-                    _state.update {
-                        val publicCollections = it.collectionItems.filter {
-                            c -> c.isLocal || c.isPublic
-                        }
-                        decoyOpenedInThisProcess = false
-                        it.copy(
-                            session = null,
-                            sessionValidated = false,
-                            adminWallpapers = emptyList(),
-                            trashWallpapers = emptyList(),
-                            collectionItems = publicCollections,
-                            collections = if (publicCollections.isEmpty()) {
-                                LoadState.Empty
-                            } else {
-                                LoadState.Content(publicCollections)
-                            },
-                        )
-                    }
+            try {
+                // El descifrado del Keystore no va en el hilo principal: se
+                // lee la sesión guardada en IO y recién después se publica,
+                // sin marcarla validada hasta que el servidor responda.
+                val stored = withContext(ioDispatcher) { prefs.session() }
+                if (stored != null) {
+                    _state.update { it.copy(session = stored) }
                 }
-                return@launch
+                val session = api.refreshSession()
+                if (session == null) {
+                    // Si el refresh token fue rechazado, la implementación borra
+                    // las preferencias; en ese caso tampoco dejamos la sesión
+                    // vieja en pantalla ni colecciones privadas cacheadas.
+                    val remaining = withContext(ioDispatcher) { prefs.session() }
+                    if (remaining == null) {
+                        _state.update {
+                            val publicCollections = it.collectionItems.filter {
+                                c -> c.isLocal || c.isPublic
+                            }
+                            decoyOpenedInThisProcess = false
+                            it.copy(
+                                session = null,
+                                sessionValidated = false,
+                                adminWallpapers = emptyList(),
+                                trashWallpapers = emptyList(),
+                                collectionItems = publicCollections,
+                                collections = if (publicCollections.isEmpty()) {
+                                    LoadState.Empty
+                                } else {
+                                    LoadState.Content(publicCollections)
+                                },
+                            )
+                        }
+                    }
+                    return@launch
+                }
+                _state.update { it.copy(session = session, sessionValidated = true) }
+            } finally {
+                _state.update { it.copy(sessionRestoring = false) }
             }
-            _state.update { it.copy(session = session, sessionValidated = true) }
         }
     }
 
@@ -3241,6 +3281,7 @@ class MainViewModel(
         private const val KEY_TAGS = "tags"
         private const val KEY_TAG_CATALOG = "tag_catalog"
         private const val KEY_COLOR = "color"
+        private const val KEY_COLOR_SIMILAR = "color_similar"
         private const val KEY_UPLOAD_URI = "upload_uri"
         private const val SEARCH_DEBOUNCE_MS = 300L
         private const val REFRESH_WINDOW_MS = 5 * 60 * 1000L

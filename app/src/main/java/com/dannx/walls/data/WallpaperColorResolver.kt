@@ -27,7 +27,8 @@ class CoilWallpaperColorResolver(
         colorFromTags(wallpaper.tags)?.let { return it }
         val url = wallpaper.thumbnailUrl
         if (url.isBlank()) return null
-
+        // La miniatura propia ya es chica (WebP): se descarga una vez y Coil
+        // la decodifica a 64 px para contar el color dominante.
         val request = ImageRequest.Builder(context)
             .data(url)
             .size(SAMPLE_SIZE)

@@ -1,9 +1,12 @@
 package com.dannx.walls.ui.screens
 
 import android.os.SystemClock
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +34,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -41,6 +45,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dannx.walls.R
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
 
 private const val SECRET_TAP_COUNT = 5
 
@@ -60,6 +66,13 @@ fun DecoyScreen(
     val haptics = LocalHapticFeedback.current
     var consecutiveTaps by remember { mutableIntStateOf(0) }
     var lastTapAt by remember { mutableLongStateOf(0L) }
+    val backInteraction = remember { MutableInteractionSource() }
+    val backPressed by backInteraction.collectIsPressedAsState()
+    val backPressScale by animateFloatAsState(
+        targetValue = if (backPressed && !LocalReduceMotion.current) 0.9f else 1f,
+        animationSpec = Motion.press(LocalReduceMotion.current),
+        label = "decoyBackPress",
+    )
 
     Box(
         modifier = Modifier
@@ -69,9 +82,14 @@ fun DecoyScreen(
     ) {
         IconButton(
             onClick = onBack,
+            interactionSource = backInteraction,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 8.dp, top = 8.dp),
+                .padding(start = 8.dp, top = 8.dp)
+                .graphicsLayer {
+                    scaleX = backPressScale
+                    scaleY = backPressScale
+                },
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,

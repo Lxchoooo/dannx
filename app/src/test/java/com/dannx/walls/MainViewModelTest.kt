@@ -6,9 +6,11 @@ import com.dannx.walls.data.AppearanceStore
 import com.dannx.walls.data.DannXError
 import com.dannx.walls.data.InMemoryAppearanceStore
 import com.dannx.walls.data.LiveMotion
+import com.dannx.walls.data.UploadOutcome
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperColor
+import com.dannx.walls.data.WallpaperColorResolver
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.isLocal
 import com.dannx.walls.util.StringResolver
@@ -50,6 +52,7 @@ class MainViewModelTest {
                 "El fondo ya no se ve en la app, pero no se pudo borrar el archivo de imagen."
             R.string.msg_image_delete_failed_many ->
                 "Los fondos ya no se ven en la app, pero hubo archivos de imagen que no se pudieron borrar."
+            R.string.msg_wallpaper_exists -> "Esa imagen ya está publicada."
             else -> "string"
         }
     }
@@ -58,6 +61,7 @@ class MainViewModelTest {
         online: Boolean = true,
         now: () -> Long = System::currentTimeMillis,
         appearance: AppearanceStore = InMemoryAppearanceStore(),
+        colorResolver: WallpaperColorResolver? = null,
     ): MainViewModel = MainViewModel(
         savedState = SavedStateHandle(),
         prefs = store,
@@ -68,6 +72,7 @@ class MainViewModelTest {
         appearance = appearance,
         strings = strings,
         now = now,
+        colorResolver = colorResolver,
         ioDispatcher = dispatcher,
     )
 
@@ -1529,6 +1534,76 @@ class MainViewModelTest {
             assertEquals("cat-playa", state.tagCategories.single().categoryId)
             assertEquals("cat-playa", state.adminWallpapers.single().categoryId)
             assertEquals("Playa", state.adminWallpapers.single().category)
+        }
+
+    @Test
+    fun `the saved session is published while the server validation is pending`() =
+        runTest(dispatcher) {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            repository.refreshGate = gate
+            repository.session = AdminSession("admin@test", "token", "u1")
+            store.saveSession("admin@test", "token", null, "u1")
+
+            val model = viewModel()
+
+            assertNull(model.state.value.session)
+            assertTrue(model.state.value.sessionRestoring)
+
+            runCurrent()
+            assertEquals("admin@test", model.state.value.session?.email)
+            assertTrue(model.state.value.sessionRestoring)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            val state = model.state.value
+            assertFalse(state.sessionRestoring)
+            assertTrue(state.sessionValidated)
+            assertEquals("admin@test", state.session?.email)
+        }
+
+    @Test
+    fun `similar color filter includes neighbours without resolving new colors`() =
+        runTest(dispatcher) {
+            val colors = mapOf(
+                "red" to WallpaperColor.RED,
+                "orange" to WallpaperColor.ORANGE,
+                "blue" to WallpaperColor.BLUE,
+                "green" to WallpaperColor.GREEN,
+                "pink" to WallpaperColor.PINK,
+            )
+            var resolves = 0
+            repository.wallpapers = colors.keys.map { wallpaper(it) }
+            val model = viewModel(
+                colorResolver = WallpaperColorResolver { wallpaper ->
+                    resolves += 1
+                    colors[wallpaper.id]
+                },
+            )
+            advanceUntilIdle()
+
+            model.setColor(WallpaperColor.RED)
+            advanceUntilIdle()
+            assertEquals(listOf("red"), model.state.value.filtered.map { it.id })
+
+            val resolvesBefore = resolves
+            model.setColorSimilar(true)
+
+            assertEquals(
+                listOf("red", "orange", "pink"),
+                model.state.value.filtered.map { it.id },
+            )
+            assertEquals(resolvesBefore, resolves)
+
+            model.setColorSimilar(false)
+            assertEquals(listOf("red"), model.state.value.filtered.map { it.id })
+
+            model.setColorSimilar(true)
+            model.setColor(null)
+            val state = model.state.value
+            assertNull(state.color)
+            assertFalse(state.similarColors)
+            assertEquals(colors.size, state.filtered.size)
         }
 
     private fun wallpaper(id: String) = Wallpaper(

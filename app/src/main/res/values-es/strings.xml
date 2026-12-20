@@ -121,6 +121,7 @@
     <string name="home_color_filter_black">Negro</string>
     <string name="home_color_filter_gray">Blanco o gris</string>
     <string name="home_color_filtering">Analizando colores…</string>
+    <string name="home_color_similar">Colores parecidos</string>
     <string name="filter_all">Todos</string>
     <string name="filter_featured">Destacados</string>
     <string name="filter_all_tags">Todas</string>
@@ -440,6 +441,7 @@
     <string name="studio_no_collections_hint">Crea una colección desde esta sección para agrupar el fondo.</string>
     <string name="studio_no_collection">Sin colección</string>
     <string name="studio_uploading">Subiendo…</string>
+    <string name="studio_restoring_session">Restaurando sesión…</string>
     <string name="studio_publish">Publicar fondo</string>
     <string name="studio_my_walls">Mis fondos</string>
     <string name="studio_archived">Archivados</string>
@@ -568,6 +570,7 @@
     <string name="msg_signed_in">Sesión iniciada como %1$s.</string>
     <string name="msg_signed_out">Sesión cerrada.</string>
     <string name="msg_wallpaper_published">Fondo publicado.</string>
+    <string name="msg_wallpaper_exists">Esa imagen ya está publicada.</string>
     <string name="msg_uploaded_without_collection">El fondo se publicó, pero no se pudo agregar a la colección.</string>
     <string name="msg_category_name_required">Escribe un nombre para la categoría.</string>
     <string name="msg_name_reserved">Ese nombre está reservado. Elige otro.</string>

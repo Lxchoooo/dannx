@@ -16,6 +16,7 @@ import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.collectTags
 import com.dannx.walls.data.filterWallpapers
 import com.dannx.walls.data.isLocal
+import com.dannx.walls.data.matchesColor
 import com.dannx.walls.data.mergeDistinctBy
 import com.dannx.walls.data.normalizeSearch
 import com.dannx.walls.data.primaryTag
@@ -130,6 +131,8 @@ data class UiState(
     val tagCategories: List<TagCategory> = emptyList(),
     /** Color elegido en el feed; null = sin filtro de color. */
     val color: WallpaperColor? = null,
+    /** Incluye vecinos del color elegido (mismo círculo cromático). */
+    val similarColors: Boolean = false,
     /** Color resuelto por fondo. Se completa al usar el filtro. */
     val wallpaperColors: Map<String, WallpaperColor> = emptyMap(),
     val classifyingColors: Boolean = false,
@@ -144,6 +147,8 @@ data class UiState(
     val session: AdminSession? = null,
     /** La sesión guardada ya pasó por refreshSession; habilita datos privados cacheados. */
     val sessionValidated: Boolean = false,
+    /** La sesión guardada se está leyendo/validando en segundo plano. */
+    val sessionRestoring: Boolean = false,
     val isDemo: Boolean = true,
     val uploading: Boolean = false,
     val onboardingDone: Boolean = false,
@@ -202,7 +207,10 @@ data class UiState(
         val chosenColor = color
         val visible = when {
             chosenColor != null ->
-                matched.filter { !it.isDeleted && wallpaperColors[it.id] == chosenColor }
+                matched.filter { wallpaper ->
+                    !wallpaper.isDeleted &&
+                        chosenColor.matchesColor(wallpaperColors[wallpaper.id], similarColors)
+                }
             // `filterWallpapers` devuelve el mismo feed cuando no hay consulta
             // ni filtros; si además no quedó ningún borrado se reutiliza tal
             // cual, sin una segunda copia de toda la lista.

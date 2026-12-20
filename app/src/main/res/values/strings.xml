@@ -121,6 +121,7 @@
     <string name="home_color_filter_black">Black</string>
     <string name="home_color_filter_gray">White or gray</string>
     <string name="home_color_filtering">Analyzing colors…</string>
+    <string name="home_color_similar">Similar colors</string>
     <string name="filter_all">All</string>
     <string name="filter_featured">Featured</string>
     <string name="filter_all_tags">All</string>
@@ -442,6 +443,7 @@
     <string name="studio_no_collections_hint">Create a collection from this section to group the wallpaper.</string>
     <string name="studio_no_collection">No collection</string>
     <string name="studio_uploading">Uploading…</string>
+    <string name="studio_restoring_session">Restoring session…</string>
     <string name="studio_publish">Publish wallpaper</string>
     <string name="studio_my_walls">My wallpapers</string>
     <string name="studio_archived">Archived</string>
@@ -570,6 +572,7 @@
     <string name="msg_signed_in">Signed in as %1$s.</string>
     <string name="msg_signed_out">Signed out.</string>
     <string name="msg_wallpaper_published">Wallpaper published.</string>
+    <string name="msg_wallpaper_exists">That image is already published.</string>
     <string name="msg_uploaded_without_collection">The wallpaper was published, but it couldn\'t be added to the collection.</string>
     <string name="msg_category_name_required">Give the category a name.</string>
     <string name="msg_name_reserved">That name is reserved. Choose another.</string>
