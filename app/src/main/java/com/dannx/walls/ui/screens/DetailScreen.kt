@@ -262,6 +262,12 @@ fun DetailScreen(
         animationSpec = Motion.press(LocalReduceMotion.current),
         label = "detailSharePress",
     )
+    // El botón principal toma el color de la imagen para sentirse parte de ella.
+    // Se muestrea la miniatura (ya pedida por el feed) en vez de la foto
+    // completa: antes abrir un detalle descargaba y decodificaba dos veces la
+    // misma imagen grande solo para sacar un color.
+    val accent = rememberWallpaperAccent(wallpaper.thumbnailUrl, MaterialTheme.colorScheme.primary)
+    val onAccent = if (accent.luminance() > 0.5f) Color.Black else Color.White
     // El corazón del detalle se tiñe con el acento de la foto al marcarse;
     // el color se funde en vez de saltar entre blanco y acento.
     val favoriteTint by animateColorAsState(
@@ -269,12 +275,6 @@ fun DetailScreen(
         animationSpec = Motion.fade(LocalReduceMotion.current, MotionDuration.Medium),
         label = "detailFavoriteTint",
     )
-    // El botón principal toma el color de la imagen para sentirse parte de ella.
-    // Se muestrea la miniatura (ya pedida por el feed) en vez de la foto
-    // completa: antes abrir un detalle descargaba y decodificaba dos veces la
-    // misma imagen grande solo para sacar un color.
-    val accent = rememberWallpaperAccent(wallpaper.thumbnailUrl, MaterialTheme.colorScheme.primary)
-    val onAccent = if (accent.luminance() > 0.5f) Color.Black else Color.White
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     val scope = rememberCoroutineScope()
     val scaleAnimation = remember { Animatable(1f) }
