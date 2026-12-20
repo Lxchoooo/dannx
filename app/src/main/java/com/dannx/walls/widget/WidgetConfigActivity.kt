@@ -7,7 +7,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -373,7 +372,7 @@ private fun ShapeOption(shape: WidgetShape, selected: Boolean, onClick: () -> Un
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = selected,
                 enter = fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)) +
                     scaleIn(
