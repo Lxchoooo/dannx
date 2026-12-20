@@ -151,6 +151,11 @@ with the administrator's session.
     `SECURITY.md`
   - I3 `main` rejects force-pushes; PRs require `lint` and `tests` green.
     Enforced: branch ruleset (assumed: GitHub settings, see `SECURITY.md`)
+- note: CodeQL is configured (`.github/workflows/codeql.yml`) but its Kotlin
+  extractor rejects Kotlin 2.5.0 until the supporting bundle ships
+  (github/codeql#23167; nightly still fails as of 2026-12-20). The job is left
+  red on purpose so the missing coverage is visible; re-check when CodeQL
+  2.27.8+ is available.
 - sinks: signed APK publication, provenance attestation, rolling release.
 
 ## Global invariants
