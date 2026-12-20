@@ -661,7 +661,6 @@
     <string name="rotation_source_feed">Feed</string>
     <string name="rotation_source_favorites">Favoritos</string>
     <string name="rotation_source_collection">Coleção</string>
-    <string name="rotation_pick_collection">Escolha uma coleção</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_hint">Exporte ou restaure favoritos, coleções e ajustes.</string>
     <string name="settings_backup_export">Exportar backup</string>
@@ -672,6 +671,8 @@
     <string name="settings_sync_wallpaper">Sincronizar com o papel de parede</string>
     <string name="settings_sync_wallpaper_hint">Seguir a cor do papel de parede do sistema.</string>
     <string name="settings_widget">Widget da tela inicial</string>
+    <string name="settings_widget_default">Widgets novos</string>
+    <string name="settings_widget_hint">Usado ao adicionar um widget novo. Cada widget pode ser alterado na tela inicial.</string>
     <string name="widget_source_daily">Do dia</string>
     <string name="widget_source_random">Aleatório</string>
     <string name="widget_source_collection">Coleção</string>

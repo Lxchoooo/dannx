@@ -663,7 +663,6 @@
     <string name="rotation_source_feed">Feed</string>
     <string name="rotation_source_favorites">Favorites</string>
     <string name="rotation_source_collection">Collection</string>
-    <string name="rotation_pick_collection">Choose a collection</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_hint">Export or restore favorites, collections and settings.</string>
     <string name="settings_backup_export">Export backup</string>
@@ -674,6 +673,8 @@
     <string name="settings_sync_wallpaper">Sync with wallpaper</string>
     <string name="settings_sync_wallpaper_hint">Follow the system wallpaper color as it changes.</string>
     <string name="settings_widget">Home-screen widget</string>
+    <string name="settings_widget_default">New widgets</string>
+    <string name="settings_widget_hint">Used when you add a new widget. Each widget can be changed from the home screen.</string>
     <string name="widget_source_daily">Daily</string>
     <string name="widget_source_random">Random</string>
     <string name="widget_source_collection">Collection</string>

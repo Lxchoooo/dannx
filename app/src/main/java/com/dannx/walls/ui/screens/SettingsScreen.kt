@@ -17,6 +17,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,6 +83,7 @@ import com.dannx.walls.data.LastCrashStore
 import com.dannx.walls.data.LiveMotion
 import com.dannx.walls.data.ThemeMode
 import com.dannx.walls.ui.components.ColorSettingsCard
+import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.components.SettingsCard
 import com.dannx.walls.ui.components.SettingsCardHeader
 import com.dannx.walls.ui.components.SettingsIcon
@@ -94,7 +97,7 @@ import com.dannx.walls.util.openUrl
 /**
  * Ajustes de la app: apariencia, comportamiento, caché y datos generales.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     state: UiState,
@@ -410,11 +413,25 @@ fun SettingsScreen(
                                 }
                             }
                             if (rotation.source == com.dannx.walls.data.RotationSource.COLLECTION) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(stringResource(R.string.rotation_pick_collection), style = MaterialTheme.typography.bodySmall)
-                                collections.forEach { col ->
-                                    TextButton(onClick = { onRotationCollectionIdChange(col.id) }) {
-                                        Text((if (rotation.collectionId == col.id) "• " else "") + col.name)
+                                Spacer(Modifier.height(10.dp))
+                                if (collections.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.detail_no_collections),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        collections.forEach { col ->
+                                            ExpressiveFilterChip(
+                                                selected = rotation.collectionId == col.id,
+                                                onClick = { onRotationCollectionIdChange(col.id) },
+                                                label = { Text(col.name) },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -465,8 +482,12 @@ fun SettingsScreen(
             staggeredItem(21) {
                 SettingsCard {
                     Column(Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.settings_widget), style = MaterialTheme.typography.titleSmallEmphasized)
-                        Spacer(Modifier.height(6.dp))
+                        SettingsCardHeader(
+                            icon = Icons.Rounded.Widgets,
+                            title = stringResource(R.string.settings_widget_default),
+                            hint = stringResource(R.string.settings_widget_hint),
+                        )
+                        Spacer(Modifier.height(12.dp))
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                             com.dannx.walls.data.WidgetSource.entries.forEachIndexed { index, source ->
                                 SegmentedButton(
@@ -478,10 +499,25 @@ fun SettingsScreen(
                             }
                         }
                         if (widgetSource == com.dannx.walls.data.WidgetSource.COLLECTION) {
-                            Spacer(Modifier.height(8.dp))
-                            collections.forEach { col ->
-                                TextButton(onClick = { onWidgetCollectionIdChange(col.id) }) {
-                                    Text((if (widgetCollectionId == col.id) "• " else "") + col.name)
+                            Spacer(Modifier.height(10.dp))
+                            if (collections.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.widget_no_collections),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    collections.forEach { col ->
+                                        ExpressiveFilterChip(
+                                            selected = widgetCollectionId == col.id,
+                                            onClick = { onWidgetCollectionIdChange(col.id) },
+                                            label = { Text(col.name) },
+                                        )
+                                    }
                                 }
                             }
                         }

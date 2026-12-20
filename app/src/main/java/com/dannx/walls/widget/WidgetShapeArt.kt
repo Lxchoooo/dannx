@@ -85,6 +85,7 @@ internal object WidgetShapeArt {
         density: Float,
         gradient: IntArray = intArrayOf(0xFF4A5A68.toInt(), 0xFF1C2229.toInt()),
         titleColor: Int = android.graphics.Color.WHITE,
+        titleTypeface: Typeface? = null,
     ): Bitmap {
         val w = widthPx.coerceAtLeast(8)
         val h = heightPx.coerceAtLeast(8)
@@ -129,7 +130,7 @@ internal object WidgetShapeArt {
         if (title.isNotBlank()) {
             val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = titleColor
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                typeface = titleTypeface ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             val rounded = shape == WidgetShape.ROUNDED
             val margin = 14f * density

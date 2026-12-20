@@ -153,6 +153,25 @@ class RotationBackupWidgetTest {
     }
 
     @Test
+    fun `new widget inherits default source from settings slot`() {
+        val context = RuntimeEnvironment.getApplication()
+        val store = WidgetConfigPrefs(context)
+        store.removeWidgetSettings(0)
+        store.removeWidgetSettings(42)
+        store.saveWidgetSettings(
+            0,
+            WidgetSettings(WidgetSource.RANDOM, "", WidgetShape.ROUNDED),
+        )
+        assertFalse(store.hasWidgetSettings(42))
+        assertEquals(WidgetSource.RANDOM, store.widgetSettings(42).source)
+        store.saveWidgetSettings(42, WidgetSettings(WidgetSource.DAILY, "", WidgetShape.GEM))
+        assertEquals(WidgetSource.DAILY, store.widgetSettings(42).source)
+        assertEquals(WidgetShape.GEM, store.widgetSettings(42).shape)
+        store.removeWidgetSettings(42)
+        store.removeWidgetSettings(0)
+    }
+
+    @Test
     fun `backup keeps widget shape`() {
         val backup = DannXBackup(
             widget = BackupWidget(

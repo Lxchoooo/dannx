@@ -43,17 +43,24 @@ class WidgetConfigPrefs(context: Context) : WidgetConfigStore {
 
     override fun widgetSettings(widgetId: Int): WidgetSettings {
         val prefix = prefix(widgetId)
+        // Un widget sin configuración propia hereda los valores por defecto
+        // que Ajustes guarda en el slot 0. El slot 0 nunca se hereda a sí mismo.
+        val readPrefix = if (widgetId == 0 || prefs.contains(prefix + KEY_SOURCE)) {
+            prefix
+        } else {
+            prefix(0)
+        }
         return WidgetSettings(
             source = runCatching {
                 WidgetSource.valueOf(
-                    prefs.getString(prefix + KEY_SOURCE, null)
+                    prefs.getString(readPrefix + KEY_SOURCE, null)
                         ?: WidgetSource.DAILY.name,
                 )
             }.getOrDefault(WidgetSource.DAILY),
-            collectionId = prefs.getString(prefix + KEY_COLLECTION_ID, null).orEmpty(),
+            collectionId = prefs.getString(readPrefix + KEY_COLLECTION_ID, null).orEmpty(),
             shape = runCatching {
                 WidgetShape.valueOf(
-                    prefs.getString(prefix + KEY_SHAPE, null)
+                    prefs.getString(readPrefix + KEY_SHAPE, null)
                         ?: WidgetShape.ROUNDED.name,
                 )
             }.getOrDefault(WidgetShape.ROUNDED),

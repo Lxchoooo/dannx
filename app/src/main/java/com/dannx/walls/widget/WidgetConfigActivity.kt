@@ -3,6 +3,7 @@ package com.dannx.walls.widget
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -87,6 +88,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.content.res.ResourcesCompat
 import com.dannx.walls.R
 import com.dannx.walls.data.FeedCache
 import com.dannx.walls.data.WallpaperCollection
@@ -98,7 +100,6 @@ import com.dannx.walls.ui.theme.DannXTheme
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -122,11 +123,15 @@ class WidgetConfigActivity : ComponentActivity() {
         val store = WidgetConfigPrefs(this)
         val initial = store.widgetSettings(widgetId)
         val isEditing = store.hasWidgetSettings(widgetId)
+        val options = AppWidgetManager.getInstance(this).getAppWidgetOptions(widgetId)
+        val portrait = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        val previewSizeDp = currentWidgetSizeDp(options, portrait)
         setContent {
             DannXTheme {
                 WidgetConfigScreen(
                     initial = initial,
                     isEditing = isEditing,
+                    previewSizeDp = previewSizeDp,
                     onSave = { settings ->
                         store.saveWidgetSettings(widgetId, settings)
                         val update = Intent(
@@ -165,6 +170,7 @@ private sealed interface CollectionsUiState {
 private fun WidgetConfigScreen(
     initial: WidgetSettings,
     isEditing: Boolean,
+    previewSizeDp: Pair<Int, Int>,
     onSave: (WidgetSettings) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -269,6 +275,8 @@ private fun WidgetConfigScreen(
                                 shape = shape,
                                 title = previewTitle,
                                 base = previewBase,
+                                widthDp = previewSizeDp.first,
+                                heightDp = previewSizeDp.second,
                             )
                         }
                     }
@@ -398,11 +406,21 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun WidgetPreviewImage(shape: WidgetShape, title: String, base: Bitmap?) {
+private fun WidgetPreviewImage(
+    shape: WidgetShape,
+    title: String,
+    base: Bitmap?,
+    widthDp: Int,
+    heightDp: Int,
+) {
+    val context = LocalContext.current
     val density = LocalDensity.current.density
     val scheme = MaterialTheme.colorScheme
     val shapeLabel = stringResource(shape.labelRes())
     val description = stringResource(R.string.widget_preview_description, shapeLabel, title)
+    val typeface = remember(context) {
+        ResourcesCompat.getFont(context, R.font.google_sans_flex_bold)
+    }
     val gradient = remember(scheme.primary, scheme.secondary, scheme.tertiary) {
         intArrayOf(
             scheme.primary.toArgb(),
@@ -410,20 +428,23 @@ private fun WidgetPreviewImage(shape: WidgetShape, title: String, base: Bitmap?)
             scheme.tertiary.toArgb(),
         )
     }
-    val bitmap = remember(shape, title, gradient, density, base) {
-        // 250×112dp es la proporción de un widget 4×2; se acota el lado mayor
-        // para no dibujar de más en pantallas de alta densidad.
-        val scale = (640f / (250f * density)).coerceAtMost(1f)
-        val widthPx = (250f * density * scale).roundToInt().coerceAtLeast(8)
-        val heightPx = (112f * density * scale).roundToInt().coerceAtLeast(8)
+    val bitmap = remember(shape, title, gradient, density, base, widthDp, heightDp, typeface) {
+        // Mismo aspecto y presupuesto que el widget real, según el tamaño
+        // que informó el launcher para esta instancia.
+        val (widthPx, heightPx) = WidgetShapeArt.sizePx(
+            widthDp = widthDp.toFloat(),
+            heightDp = heightDp.toFloat(),
+            density = density,
+        )
         WidgetShapeArt.render(
             shape = shape,
             widthPx = widthPx,
             heightPx = heightPx,
             base = base,
             title = title,
-            density = density * scale,
+            density = widthPx.toFloat() / widthDp.toFloat(),
             gradient = gradient,
+            titleTypeface = typeface,
         )
     }
     Image(

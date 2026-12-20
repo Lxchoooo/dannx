@@ -661,7 +661,6 @@
     <string name="rotation_source_feed">Fil d\'actualité</string>
     <string name="rotation_source_favorites">Favoris</string>
     <string name="rotation_source_collection">Collection</string>
-    <string name="rotation_pick_collection">Choisissez une collection</string>
     <string name="settings_backup">Sauvegarde</string>
     <string name="settings_backup_hint">Exportez ou restaurez favoris, collections et réglages.</string>
     <string name="settings_backup_export">Exporter la sauvegarde</string>
@@ -672,6 +671,8 @@
     <string name="settings_sync_wallpaper">Synchroniser avec le fond d\'écran</string>
     <string name="settings_sync_wallpaper_hint">Suivre la couleur du fond système.</string>
     <string name="settings_widget">Widget d\'écran d\'accueil</string>
+    <string name="settings_widget_default">Nouveaux widgets</string>
+    <string name="settings_widget_hint">Utilisé lors de l\'ajout d\'un widget. Chaque widget se modifie depuis l\'écran d\'accueil.</string>
     <string name="widget_source_daily">Du jour</string>
     <string name="widget_source_random">Aléatoire</string>
     <string name="widget_source_collection">Collection</string>
