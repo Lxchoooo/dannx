@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -248,24 +245,18 @@ internal fun FeaturedOrderPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(
-                    onClick = { onMove(wallpaper.id, -1) },
+                ReorderArrowButton(
+                    up = true,
+                    contentDescription = stringResource(R.string.studio_move_up),
                     enabled = index > 0 && !state.studioBusy,
-                ) {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowUp,
-                        contentDescription = stringResource(R.string.studio_move_up),
-                    )
-                }
-                IconButton(
-                    onClick = { onMove(wallpaper.id, 1) },
+                    onClick = { onMove(wallpaper.id, -1) },
+                )
+                ReorderArrowButton(
+                    up = false,
+                    contentDescription = stringResource(R.string.studio_move_down),
                     enabled = index < featured.lastIndex && !state.studioBusy,
-                ) {
-                    Icon(
-                        Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.studio_move_down),
-                    )
-                }
+                    onClick = { onMove(wallpaper.id, 1) },
+                )
             }
         }
     }

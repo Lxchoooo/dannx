@@ -26,14 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -624,7 +622,10 @@ internal fun CollectionOrderDialog(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        IconButton(
+                        ReorderArrowButton(
+                            up = true,
+                            contentDescription = stringResource(R.string.studio_move_up),
+                            enabled = index > 0,
                             onClick = {
                                 if (index > 0) {
                                     order = order.toMutableList().also {
@@ -633,14 +634,11 @@ internal fun CollectionOrderDialog(
                                     }
                                 }
                             },
-                            enabled = index > 0,
-                        ) {
-                            Icon(
-                                Icons.Rounded.KeyboardArrowUp,
-                                contentDescription = stringResource(R.string.studio_move_up),
-                            )
-                        }
-                        IconButton(
+                        )
+                        ReorderArrowButton(
+                            up = false,
+                            contentDescription = stringResource(R.string.studio_move_down),
+                            enabled = index < order.lastIndex,
                             onClick = {
                                 if (index < order.lastIndex) {
                                     order = order.toMutableList().also {
@@ -649,13 +647,7 @@ internal fun CollectionOrderDialog(
                                     }
                                 }
                             },
-                            enabled = index < order.lastIndex,
-                        ) {
-                            Icon(
-                                Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = stringResource(R.string.studio_move_down),
-                            )
-                        }
+                        )
                     }
                 }
                 if (order.isEmpty()) {
@@ -837,9 +829,15 @@ internal fun TagEditDialog(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        val arrowRotation by animateFloatAsState(
+                            targetValue = if (categoryMenu) 180f else 0f,
+                            animationSpec = Motion.spatial(LocalReduceMotion.current),
+                            label = "tagCategoryArrow",
+                        )
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = null,
+                            modifier = Modifier.graphicsLayer { rotationZ = arrowRotation },
                         )
                     }
                     BackdropGlass(enabled = categoryMenu) {
