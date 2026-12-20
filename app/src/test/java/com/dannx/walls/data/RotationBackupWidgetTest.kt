@@ -1,12 +1,28 @@
 package com.dannx.walls.data
 
+import com.dannx.walls.BackupController
+import com.dannx.walls.MAX_BACKUP_IMPORT_BYTES
+import com.dannx.walls.UiState
+import com.dannx.walls.util.StringResolver
 import com.dannx.walls.util.WallpaperTarget
+import java.io.ByteArrayInputStream
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class RotationBackupWidgetTest {
 
     @Test
@@ -147,5 +163,23 @@ class RotationBackupWidgetTest {
         assertEquals(false, settings.enabled)
         assertEquals(WallpaperTarget.BOTH, settings.target)
         assertEquals(RotationInterval.DAILY, settings.interval)
+    }
+
+    @Test
+    fun `backup import rejects oversized files`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val controller = BackupController(
+            appContext = context,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            state = MutableStateFlow(UiState()),
+            prefs = prefs,
+            appearance = InMemoryAppearanceStore(),
+            rotationStore = InMemoryRotationStore(),
+            widgetStore = InMemoryWidgetConfigStore(),
+            strings = StringResolver { _, _ -> "x" },
+        )
+        val huge = ByteArrayInputStream(ByteArray(MAX_BACKUP_IMPORT_BYTES + 1))
+        assertFalse(controller.importFrom(huge))
     }
 }

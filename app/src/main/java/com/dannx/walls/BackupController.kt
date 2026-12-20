@@ -120,9 +120,27 @@ class BackupController(
         }
     }
 
-    /** Reads and applies a backup from [input]. Returns true on success. */
+    /**
+     * Reads and applies a backup from [input] with a byte cap, so a huge or
+     * endless file picked by mistake fails instead of exhausting memory.
+     * Returns true on success.
+     */
     suspend fun importFrom(input: InputStream): Boolean {
-        val text = withContext(ioDispatcher) { input.readBytes().toString(Charsets.UTF_8) }
+        val text = withContext(ioDispatcher) {
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            var total = 0
+            input.use { stream ->
+                while (true) {
+                    val read = stream.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    if (total > MAX_BACKUP_IMPORT_BYTES) return@withContext null
+                    out.write(buffer, 0, read)
+                }
+            }
+            out.toString("UTF-8")
+        } ?: return false
         val backup = BackupCodec.decode(text).getOrElse { return false }
         applyBackup(backup)
         return true
@@ -239,3 +257,6 @@ class BackupController(
         }
     }
 }
+
+/** Tope de importación de backup: un backup legítimo entra en unos cientos de KB. */
+internal const val MAX_BACKUP_IMPORT_BYTES = 2 * 1024 * 1024
