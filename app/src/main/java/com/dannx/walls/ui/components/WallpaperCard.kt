@@ -85,8 +85,8 @@ import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
 import java.util.Locale
 
-internal const val ThumbWidth = 540
-internal const val ThumbHeight = 960
+internal const val ThumbWidth = com.dannx.walls.data.WallpaperThumbWidth
+internal const val ThumbHeight = com.dannx.walls.data.WallpaperThumbHeight
 
 /**
  * Modo lite: una miniatura de 360x640 en RGB_565 ocupa ~4 veces menos memoria
@@ -644,7 +644,10 @@ private fun WallpaperImage(
         Modifier.sharedWallpaperImage(wallpaper.id)
     }
     val heroSize = if (isHero) heroImageSize(heroWidth, heroHeight) else null
-    val model = remember(wallpaper.id, wallpaper.thumbnailUrl, isHero, heroSize, lite) {
+    val thumbModel = remember(wallpaper.id, wallpaper.thumbnailUrl, lite) {
+        wallpaperThumbRequest(context, wallpaper, lite)
+    }
+    val heroModel = remember(wallpaper.id, wallpaper.imageUrl, heroSize, lite) {
         if (heroSize != null) {
             // El hero es la imagen más grande del feed: en lite se pide más
             // chica y en RGB_565, que es donde más se nota el ahorro.
@@ -657,22 +660,38 @@ private fun WallpaperImage(
                 }
                 .build()
         } else {
-            wallpaperThumbRequest(context, wallpaper, lite)
+            null
         }
     }
-    StatefulImage(
-        model = model,
-        // El tile ya describe el contenido por el texto superpuesto.
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        // En la grilla se muestran muchas tarjetas cargando a la vez: el giro
-        // y el fundido se reservan para el hero, que es una sola imagen grande.
-        animateLoading = isHero,
-        crossfadeMillis = if (isHero) 220 else 0,
+    Box(
         modifier = sharedModifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceVariant),
-    )
+    ) {
+        StatefulImage(
+            model = thumbModel,
+            // El tile ya describe el contenido por el texto superpuesto.
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            // En la grilla se muestran muchas tarjetas cargando a la vez: el giro
+            // y el fundido se reservan para el hero, que es una sola imagen grande.
+            animateLoading = isHero,
+            crossfadeMillis = if (isHero) 220 else 0,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (heroModel != null && wallpaper.thumbnailUrl != wallpaper.imageUrl) {
+            // Capa completa sobre la miniatura: el hero se ve al instante y
+            // se nitidece al llegar la descarga, sin flash de fondo.
+            StatefulImage(
+                model = heroModel,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                animateLoading = false,
+                crossfadeMillis = 220,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }
 
 @Composable

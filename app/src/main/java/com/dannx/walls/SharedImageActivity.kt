@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.dannx.walls.ui.components.ExpressiveFilterChip
 import com.dannx.walls.ui.theme.DannXTheme
 import com.dannx.walls.util.WallpaperFiles
@@ -219,9 +220,14 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
 @Composable
 private fun SharedImagePreview(imageUris: List<Uri>) {
     val description = stringResource(R.string.shared_image_preview)
+    val context = LocalContext.current
     if (imageUris.size == 1) {
+        val uri = imageUris.first()
+        val model = remember(uri) {
+            ImageRequest.Builder(context).data(uri).size(1080, 1920).build()
+        }
         AsyncImage(
-            model = imageUris.first(),
+            model = model,
             contentDescription = description,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -237,8 +243,11 @@ private fun SharedImagePreview(imageUris: List<Uri>) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             imageUris.forEach { uri ->
+                val model = remember(uri) {
+                    ImageRequest.Builder(context).data(uri).size(264, 469).build()
+                }
                 AsyncImage(
-                    model = uri,
+                    model = model,
                     contentDescription = description,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

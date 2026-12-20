@@ -11,6 +11,33 @@ const val CategoryAll = "__all__"
 /** Valor interno del chip “Destacados”. No se muestra tal cual en la interfaz. */
 const val CategoryFeatured = "__featured__"
 
+/** Tamaño de miniatura del feed: coincide con el decode de `WallpaperCard`. */
+const val WallpaperThumbWidth = 540
+const val WallpaperThumbHeight = 960
+
+/**
+ * URL de miniatura vía Supabase Storage Transform para objetos públicos del
+ * bucket `wallpapers`. Devuelve `null` si la URL no es de ese bucket (demo,
+ * locales, otros hosts): el caller cae al objeto original, sin romper nada.
+ * El transform recorta con `cover`, igual que `ContentScale.Crop`.
+ */
+fun supabaseImageTransformUrl(
+    url: String,
+    width: Int,
+    height: Int,
+    quality: Int = 60,
+): String? {
+    val marker = "/storage/v1/object/public/wallpapers/"
+    val index = url.indexOf(marker)
+    if (index < 0 || width <= 0 || height <= 0) return null
+    val base = url.substring(0, index)
+    val path = url.substring(index + marker.length).substringBefore('?')
+    if (path.isBlank()) return null
+    val q = quality.coerceIn(1, 100)
+    return "$base/storage/v1/render/image/public/wallpapers/$path" +
+        "?width=$width&height=$height&resize=cover&quality=$q"
+}
+
 @Immutable
 data class Wallpaper(
     val id: String,
@@ -33,7 +60,14 @@ data class Wallpaper(
     val deletedAt: String = "",
 ) {
     val thumbnailUrl: String
-        get() = thumbUrl.ifBlank { imageUrl }
+        get() = thumbUrl.ifBlank {
+            supabaseImageTransformUrl(
+                url = imageUrl,
+                width = WallpaperThumbWidth,
+                height = WallpaperThumbHeight,
+                quality = 60,
+            ) ?: imageUrl
+        }
 
     val isArchived: Boolean
         get() = archivedAt.isNotBlank()

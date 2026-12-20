@@ -27,9 +27,12 @@ class CoilWallpaperColorResolver(
         colorFromTags(wallpaper.tags)?.let { return it }
         val url = wallpaper.thumbnailUrl
         if (url.isBlank()) return null
+        // Igual que el acento del detalle: muestreo chico en servidor en vez
+        // de bajar la miniatura completa para contar píxeles.
+        val sampleUrl = supabaseImageTransformUrl(url, width = SAMPLE_SIZE, height = SAMPLE_SIZE, quality = 40) ?: url
 
         val request = ImageRequest.Builder(context)
-            .data(url)
+            .data(sampleUrl)
             .size(SAMPLE_SIZE)
             .allowHardware(false)
             .build()
