@@ -25,30 +25,42 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -65,6 +77,10 @@ import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import kotlinx.coroutines.delay
+
+private val TrayEdgeFade = 10.dp
+private val TrayContentPadding = 10.dp
 
 /**
  * Bandeja de filtros por color bajo el buscador. Agrupa la paleta y el chip
@@ -72,6 +88,8 @@ import com.dannx.walls.ui.theme.MotionDuration
  * contenedor se tiñe suavemente, el círculo se convierte en una píldora con
  * el nombre y el check, y el pie muestra las opciones relacionadas.
  *
+ * La fila se desvanece en los bordes cuando queda contenido por recorrer y
+ * lleva el color activo a la vista para que su nombre no quede cortado.
  * Tocar el color activo lo deselecciona; el filtro sigue viviendo en la
  * pantalla para combinarse con la búsqueda y las categorías.
  */
@@ -87,26 +105,87 @@ fun ColorFilterTray(
     val reduceMotion = LocalReduceMotion.current
     val trayShape = MaterialTheme.shapes.large
     val trayBase = MaterialTheme.colorScheme.surfaceContainer
-    val selectedWash = selected?.let(::swatchFor)?.base
+    val selectedSwatch = selected?.let(::swatchFor)
     val trayColor by animateColorAsState(
-        targetValue = if (selectedWash != null) {
-            lerp(trayBase, selectedWash, 0.10f)
+        targetValue = if (selectedSwatch != null) {
+            lerp(trayBase, selectedSwatch.base, 0.09f)
         } else {
             trayBase
         },
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
         label = "colorTraySurface",
     )
+    val listState = rememberLazyListState()
+    val selectedIndex = selected?.let { WallpaperColor.entries.indexOf(it) } ?: -1
+    // La píldora activa crece hacia la derecha: se ancla su inicio a la
+    // izquierda para que el nombre se vea. Se repite tras la expansión porque
+    // los últimos colores solo pueden alinearse contra el final de la fila.
+    LaunchedEffect(selected) {
+        if (selectedIndex < 0) return@LaunchedEffect
+        if (reduceMotion) {
+            listState.scrollToItem(selectedIndex)
+            withFrameNanos { }
+            listState.scrollToItem(selectedIndex)
+        } else {
+            listState.animateScrollToItem(selectedIndex)
+            delay(MotionDuration.ExtraSlow.toLong())
+            listState.animateScrollToItem(selectedIndex)
+        }
+    }
+    val leftFade by animateFloatAsState(
+        targetValue = if (listState.canScrollBackward) 1f else 0f,
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
+        label = "colorTrayLeftFade",
+    )
+    val rightFade by animateFloatAsState(
+        targetValue = if (listState.canScrollForward) 1f else 0f,
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
+        label = "colorTrayRightFade",
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(trayColor, trayShape)
-            .padding(top = 6.dp, bottom = 4.dp),
+            .clip(trayShape)
+            .padding(top = 4.dp, bottom = 4.dp),
     ) {
         LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val fade = TrayEdgeFade.toPx()
+                    if (leftFade > 0f) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, Color.Black),
+                                startX = 0f,
+                                endX = fade,
+                            ),
+                            size = Size(fade, size.height),
+                            alpha = leftFade,
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                    if (rightFade > 0f) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Black, Color.Transparent),
+                                startX = size.width - fade,
+                                endX = size.width,
+                            ),
+                            topLeft = Offset(size.width - fade, 0f),
+                            size = Size(fade, size.height),
+                            alpha = rightFade,
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                },
+            contentPadding = PaddingValues(horizontal = TrayContentPadding),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items(WallpaperColor.entries, key = { "color-filter-${it.key}" }) { color ->
@@ -127,6 +206,7 @@ fun ColorFilterTray(
             ) + fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)),
         ) {
             ColorFilterFooter(
+                accent = selectedSwatch?.base,
                 similarColors = similarColors,
                 classifyingColors = classifyingColors,
                 onSimilarChange = onSimilarChange,
@@ -138,21 +218,29 @@ fun ColorFilterTray(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorFilterFooter(
+    accent: Color?,
     similarColors: Boolean,
     classifyingColors: Boolean,
     onSimilarChange: (Boolean) -> Unit,
 ) {
     val reduceMotion = LocalReduceMotion.current
+    val neutral = MaterialTheme.colorScheme.surfaceContainerHighest
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = if (accent != null) lerp(neutral, accent, 0.18f) else neutral,
+        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.onSurface,
+    )
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+            .padding(start = TrayContentPadding, end = TrayContentPadding, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         ExpressiveFilterChip(
             selected = similarColors,
             onClick = { onSimilarChange(!similarColors) },
+            colors = chipColors,
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Rounded.BlurOn,
@@ -204,16 +292,27 @@ private fun ColorSwatchItem(
         animationSpec = Motion.press(reduceMotion),
         label = "colorSwatchPress",
     )
-    // La píldora activa hereda un tinte del color elegido; el resto queda
-    // transparente para que el círculo respire sobre la bandeja.
+    val colorScheme = MaterialTheme.colorScheme
+    // La píldora activa hereda un tinte del color elegido y un borde neutro
+    // que la separa de la bandeja; el resto queda transparente para que el
+    // círculo respire.
     val container by animateColorAsState(
         targetValue = if (selected) {
-            lerp(MaterialTheme.colorScheme.surfaceContainerHigh, swatch.base, 0.16f)
+            lerp(colorScheme.surfaceContainerHighest, swatch.base, 0.22f)
         } else {
             Color.Transparent
         },
         animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
         label = "colorSwatchContainer",
+    )
+    val pillBorder by animateColorAsState(
+        targetValue = if (selected) {
+            colorScheme.outline.copy(alpha = 0.42f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "colorSwatchBorder",
     )
     val swatchSize by animateDpAsState(
         targetValue = if (selected) 28.dp else 36.dp,
@@ -226,12 +325,11 @@ private fun ColorSwatchItem(
         label = "colorSwatchEndPadding",
     )
     // El objetivo táctil mide 48 dp; el círculo visible es más chico y, al
-    // seleccionarse, se encoge dentro de una píldora que conserva ese alto.
+    // seleccionarse, se encoge dentro de una píldora de 40 dp de alto.
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clip(CircleShape)
-            .background(container)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -250,6 +348,10 @@ private fun ColorSwatchItem(
                     scaleX = pressScale
                     scaleY = pressScale
                 }
+                .height(40.dp)
+                .clip(CircleShape)
+                .background(container)
+                .border(1.dp, pillBorder, CircleShape)
                 .padding(start = 6.dp, end = endPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -257,16 +359,19 @@ private fun ColorSwatchItem(
                 modifier = Modifier
                     .size(swatchSize)
                     .clip(CircleShape)
-                    .background(
-                        brush = Brush.linearGradient(
-                            colors = listOf(swatch.light, swatch.base, swatch.dark),
-                        ),
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f),
-                        shape = CircleShape,
-                    ),
+                    .drawWithCache {
+                        val brush = Brush.radialGradient(
+                            colors = listOf(
+                                lerp(swatch.base, swatch.light, 0.9f),
+                                swatch.base,
+                                lerp(swatch.base, swatch.dark, 0.55f),
+                            ),
+                            center = Offset(size.width * 0.34f, size.height * 0.28f),
+                            radius = size.minDimension * 1.18f,
+                        )
+                        onDrawBehind { drawCircle(brush = brush) }
+                    }
+                    .border(1.dp, swatchBorder(color, colorScheme), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 SwatchCheck(
@@ -291,7 +396,7 @@ private fun ColorSwatchItem(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelLargeEmphasized,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = colorScheme.onSurface,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -387,7 +492,7 @@ private fun swatchFor(color: WallpaperColor): SwatchGradient = when (color) {
         dark = Color(0xFFC2185B),
     )
     WallpaperColor.BLACK -> SwatchGradient(
-        light = Color(0xFF4F4F4F),
+        light = Color(0xFF5A5A5F),
         base = Color(0xFF1C1C1F),
         dark = Color(0xFF000000),
     )
@@ -398,9 +503,20 @@ private fun swatchFor(color: WallpaperColor): SwatchGradient = when (color) {
     )
 }
 
+private fun swatchBorder(color: WallpaperColor, scheme: ColorScheme): Color =
+    if (color == WallpaperColor.BLACK) {
+        // En oscuro el negro necesita un aro claro; en claro, uno sutil.
+        scheme.onSurface.copy(alpha = 0.28f)
+    } else {
+        scheme.outlineVariant.copy(alpha = 0.85f)
+    }
+
+/**
+ * El check busca contraste real sobre el degradado del círculo (mínimo 3:1):
+ * oscuro sobre los tonos luminosos y blanco solo en morado y negro.
+ */
 private fun checkTintFor(color: WallpaperColor): Color = when (color) {
-    WallpaperColor.ORANGE,
-    WallpaperColor.YELLOW,
-    WallpaperColor.GRAY -> Color(0xFF1B1B1F)
-    else -> Color.White
+    WallpaperColor.PURPLE,
+    WallpaperColor.BLACK -> Color.White
+    else -> Color(0xFF1B1B1F)
 }

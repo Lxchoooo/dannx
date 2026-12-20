@@ -48,6 +48,12 @@ class ColorFilterScreenshotTest : ColorFilterScreenshotBase() {
     )
 
     @Test
+    fun `tray with the last color selected`() = tray(
+        "color_tray_last_selected_en",
+        selected = WallpaperColor.GRAY,
+    )
+
+    @Test
     fun `tray with similar colors and analysis dark`() = tray(
         "color_tray_similar_dark_en",
         darkTheme = true,
@@ -76,7 +82,7 @@ abstract class ColorFilterScreenshotBase : ScreenshotTestBase() {
         similar: Boolean = false,
         analyzing: Boolean = false,
     ) {
-        captureSettled(name, darkTheme = darkTheme) {
+        captureSettled(name, darkTheme = darkTheme, settleMillis = 3_000L) {
             SampleTray(selected, similar, analyzing)
         }
     }
