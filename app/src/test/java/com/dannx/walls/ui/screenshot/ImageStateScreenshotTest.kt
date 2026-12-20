@@ -21,6 +21,9 @@ import coil3.asImage
 import coil3.decode.DataSource
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
+import coil3.intercept.Interceptor
+import coil3.request.transitionFactory
+import coil3.transition.Transition
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.ui.components.FeaturedCard
 import com.dannx.walls.ui.components.HeroHeight
@@ -247,6 +250,18 @@ class ImageStateScreenshotTest : ScreenshotTestBase() {
         fun install(context: Context) {
             val loader = ImageLoader.Builder(context)
                 .components {
+                    // El crossfade del hero mide tiempo real con
+                    // TimeSource.Monotonic y en Robolectric queda en alfa 0:
+                    // se anula solo en la prueba para capturar la imagen ya
+                    // asentada, sin cambiar el código de producción.
+                    add(
+                        Interceptor { chain ->
+                            val settled = chain.request.newBuilder()
+                                .transitionFactory(Transition.Factory.NONE)
+                                .build()
+                            chain.withRequest(settled).proceed()
+                        },
+                    )
                     add(
                         Fetcher.Factory<Any> { data, _, _ ->
                             val url = data.toString()
