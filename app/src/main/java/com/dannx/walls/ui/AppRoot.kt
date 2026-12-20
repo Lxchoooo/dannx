@@ -477,7 +477,7 @@ private fun MainApp(
                                 else -> {
                                     fadeIn(tween(MotionDuration.Medium)) +
                                         slideInHorizontally(
-                                            animationSpec = Motion.spatial<Float>(reduceMotion),
+                                            animationSpec = Motion.spatial<androidx.compose.ui.unit.IntOffset>(reduceMotion),
                                         ) { it / 14 } +
                                         scaleIn(
                                             animationSpec = Motion.spatial<Float>(reduceMotion),
