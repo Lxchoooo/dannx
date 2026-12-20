@@ -241,6 +241,20 @@ fun DetailScreen(
         animationSpec = Motion.press(LocalReduceMotion.current),
         label = "detailSavePress",
     )
+    val previousInteraction = remember { MutableInteractionSource() }
+    val previousPressed by previousInteraction.collectIsPressedAsState()
+    val previousPressScale by animateFloatAsState(
+        targetValue = if (previousPressed && !LocalReduceMotion.current) 0.9f else 1f,
+        animationSpec = Motion.press(LocalReduceMotion.current),
+        label = "detailPreviousPress",
+    )
+    val nextInteraction = remember { MutableInteractionSource() }
+    val nextPressed by nextInteraction.collectIsPressedAsState()
+    val nextPressScale by animateFloatAsState(
+        targetValue = if (nextPressed && !LocalReduceMotion.current) 0.9f else 1f,
+        animationSpec = Motion.press(LocalReduceMotion.current),
+        label = "detailNextPress",
+    )
     // El botón principal toma el color de la imagen para sentirse parte de ella.
     // Se muestrea la miniatura (ya pedida por el feed) en vez de la foto
     // completa: antes abrir un detalle descargaba y decodificaba dos veces la
@@ -605,10 +619,15 @@ fun DetailScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             previous()
                         },
+                        interactionSource = previousInteraction,
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .padding(start = 12.dp)
-                            .size(48.dp),
+                            .size(48.dp)
+                            .graphicsLayer {
+                                scaleX = previousPressScale
+                                scaleY = previousPressScale
+                            },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.35f),
                             contentColor = Color.White,
@@ -626,10 +645,15 @@ fun DetailScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             next()
                         },
+                        interactionSource = nextInteraction,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .padding(end = 12.dp)
-                            .size(48.dp),
+                            .size(48.dp)
+                            .graphicsLayer {
+                                scaleX = nextPressScale
+                                scaleY = nextPressScale
+                            },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.35f),
                             contentColor = Color.White,

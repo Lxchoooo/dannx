@@ -1,5 +1,6 @@
 package com.dannx.walls.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -54,6 +55,9 @@ import com.dannx.walls.UiState
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.collectAllTags
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 import java.util.Locale
 
 @Composable
@@ -191,18 +195,31 @@ internal fun TagPreviewChips(tags: List<String>) {
     ) {
         tags.forEachIndexed { index, tag ->
             val primary = index == 0
-            Surface(
-                shape = CircleShape,
-                color = if (primary) {
+            // El chip principal se funde a primaryContainer sin saltos; el
+            // resto queda en surfaceVariant. En movimiento reducido salta.
+            val reduceMotion = LocalReduceMotion.current
+            val chipColor by animateColorAsState(
+                targetValue = if (primary) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceVariant
                 },
-                contentColor = if (primary) {
+                animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+                label = "tagPreviewColor",
+            )
+            val chipContent by animateColorAsState(
+                targetValue = if (primary) {
                     MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
+                animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+                label = "tagPreviewContent",
+            )
+            Surface(
+                shape = CircleShape,
+                color = chipColor,
+                contentColor = chipContent,
             ) {
                 Text(
                     text = "#$tag",
