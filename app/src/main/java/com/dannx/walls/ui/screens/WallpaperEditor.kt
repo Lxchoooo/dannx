@@ -1,6 +1,8 @@
 package com.dannx.walls.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -89,6 +92,9 @@ import com.dannx.walls.ui.components.GlassSheetAlpha
 import com.dannx.walls.ui.components.StatefulImage
 import com.dannx.walls.ui.components.wallpaperThumbRequest
 import com.dannx.walls.ui.theme.LocalLiteMode
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -670,20 +676,43 @@ private fun EditorTagChip(
     onEnd: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    Surface(
-        shape = CircleShape,
-        color = if (primary) {
+    // El chip principal se funde a primaryContainer y el resto a surfaceVariant
+    // sin saltos; al arrastrar, se agranda levemente para leerse como tomado.
+    // En movimiento reducido todo salta al estado final.
+    val reduceMotion = LocalReduceMotion.current
+    val chipColor by animateColorAsState(
+        targetValue = if (primary) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
-        contentColor = if (primary) {
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "editorTagChipColor",
+    )
+    val chipContent by animateColorAsState(
+        targetValue = if (primary) {
             MaterialTheme.colorScheme.onPrimaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "editorTagChipContent",
+    )
+    val dragScale by animateFloatAsState(
+        targetValue = if (dragging && !reduceMotion) 1.08f else 1f,
+        animationSpec = Motion.bouncy(reduceMotion),
+        label = "editorTagChipDrag",
+    )
+    Surface(
+        shape = CircleShape,
+        color = chipColor,
+        contentColor = chipContent,
         modifier = Modifier
             .alpha(if (dragging) 0.55f else 1f)
+            .graphicsLayer {
+                scaleX = dragScale
+                scaleY = dragScale
+            }
             .pointerInput(enabled, tag) {
                 if (!enabled) return@pointerInput
                 detectDragGesturesAfterLongPress(

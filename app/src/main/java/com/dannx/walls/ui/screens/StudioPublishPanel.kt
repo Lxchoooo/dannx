@@ -5,6 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,6 +15,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,10 +53,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -63,6 +69,9 @@ import com.dannx.walls.data.DefaultCategories
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.parseTags
 import com.dannx.walls.ui.components.ExpressiveFilterChip
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 
 @Composable
 internal fun PublishPanel(
@@ -137,15 +146,43 @@ internal fun PublishPanel(
         ),
     ) {
         Column(Modifier.padding(16.dp)) {
+            // La zona de imagen confirma el toque achicándose un poco y se
+            // tiñe al tener foto: choose → chosen se lee sin abrir el picker.
+            val reduceMotion = LocalReduceMotion.current
+            val pickInteraction = remember { MutableInteractionSource() }
+            val pickPressed by pickInteraction.collectIsPressedAsState()
+            val pickScale by animateFloatAsState(
+                targetValue = if (pickPressed && !reduceMotion) 0.98f else 1f,
+                animationSpec = Motion.press(reduceMotion),
+                label = "pickImagePress",
+            )
+            val pickBackground by animateColorAsState(
+                targetValue = if (selectedUri != null) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+                label = "pickImageBackground",
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(230.dp)
+                    .graphicsLayer {
+                        scaleX = pickScale
+                        scaleY = pickScale
+                    }
                     .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = pickBackground,
                         shape = MaterialTheme.shapes.large,
                     )
-                    .clickable {
+                    .clickable(
+                        interactionSource = pickInteraction,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.studio_choose_image),
+                    ) {
                         picker.launch(
                             PickVisualMediaRequest(
                                 ActivityResultContracts.PickVisualMedia.ImageOnly,
