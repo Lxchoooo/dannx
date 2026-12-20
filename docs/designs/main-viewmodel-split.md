@@ -1,7 +1,7 @@
 # MainViewModel Split
 
 *   **Status:** in progress — slices 1 (appearance), 2 (favorites),
-    3 (wallpaper actions) and 4 (collections) merged
+    3 (wallpaper actions), 4 (collections) and 5 (feed) merged
 *   **Date:** 2026-11-16
 
 ---
@@ -58,8 +58,11 @@ visible surface.
     CRUD mutations, with the detail-state `UiState` extensions. Shared
     helpers (feed cache writes, local save, quiet reload, error mapping)
     stay in the ViewModel and are passed as lambdas.
-5.  Feed → `FeedController` (largest and most entangled; last of the data
-    slices).
+5.  **Feed** → `FeedController` (merged): first page, pagination, filters,
+    search, color classification, daily wallpaper and the feed cache. Shared
+    helpers (local-collections merge and prune, the reload metadata loaders,
+    the tag-catalogue store and error mapping) stay in the ViewModel and are
+    passed as lambdas; wallpaper detail and related wallpapers also stay.
 6.  Studio → `StudioController` (largest cluster).
 
 Each slice lands as its own PR with CI green before the next starts.
@@ -76,6 +79,10 @@ Each slice lands as its own PR with CI green before the next starts.
 *   `CollectionsController` extracted (~590 lines): collection detail
     resolution (memory → cache → network) and all mutations, local and
     remote.
+*   `FeedController` extracted (~640 lines): cache hydration, first-page
+    loads with their metadata, pagination, search/category/tag/color
+    filters, lazy color classification and the daily wallpaper, with their
+    jobs and the in-memory color cache.
 
 ## When to stop
 
