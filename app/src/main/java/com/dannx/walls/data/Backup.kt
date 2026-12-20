@@ -43,6 +43,7 @@ data class BackupRotation(
 data class BackupWidget(
     val source: String = WidgetSource.DAILY.name,
     val collectionId: String = "",
+    val shape: String = WidgetShape.ROUNDED.name,
 )
 
 @Serializable

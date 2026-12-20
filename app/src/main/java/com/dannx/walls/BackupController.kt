@@ -16,6 +16,7 @@ import com.dannx.walls.data.RotationSource
 import com.dannx.walls.data.RotationStore
 import com.dannx.walls.data.ThemeMode
 import com.dannx.walls.data.WidgetSettings
+import com.dannx.walls.data.WidgetShape
 import com.dannx.walls.data.WidgetSource
 import com.dannx.walls.data.WidgetConfigStore
 import com.dannx.walls.data.isLocal
@@ -83,6 +84,7 @@ class BackupController(
                     com.dannx.walls.data.BackupWidget(
                         source = it.source.name,
                         collectionId = it.collectionId,
+                        shape = it.shape.name,
                     )
                 },
                 recentSearches = prefs.recentSearches(),
@@ -220,6 +222,8 @@ class BackupController(
                 source = runCatching { WidgetSource.valueOf(backup.widget.source) }
                     .getOrDefault(WidgetSource.DAILY),
                 collectionId = backup.widget.collectionId,
+                shape = runCatching { WidgetShape.valueOf(backup.widget.shape) }
+                    .getOrDefault(WidgetShape.ROUNDED),
             ),
         )
 

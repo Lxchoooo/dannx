@@ -6,10 +6,24 @@ import androidx.core.content.edit
 /** What the home-screen widget shows. */
 enum class WidgetSource { DAILY, RANDOM, COLLECTION }
 
+/** Silueta del widget: el rectángulo redondeado clásico o una forma M3 Expressive. */
+enum class WidgetShape {
+    ROUNDED,
+    CIRCLE,
+    COOKIE_4,
+    COOKIE_9,
+    COOKIE_12,
+    CLOVER_4,
+    FLOWER,
+    SUNNY,
+    GEM,
+}
+
 /** Persisted widget settings, keyed by app widget id; 0 = default slot. */
 data class WidgetSettings(
     val source: WidgetSource = WidgetSource.DAILY,
     val collectionId: String = "",
+    val shape: WidgetShape = WidgetShape.ROUNDED,
 ) {
     companion object {
         val DEFAULT = WidgetSettings()
@@ -36,6 +50,12 @@ class WidgetConfigPrefs(context: Context) : WidgetConfigStore {
                 )
             }.getOrDefault(WidgetSource.DAILY),
             collectionId = prefs.getString(prefix + KEY_COLLECTION_ID, null).orEmpty(),
+            shape = runCatching {
+                WidgetShape.valueOf(
+                    prefs.getString(prefix + KEY_SHAPE, null)
+                        ?: WidgetShape.ROUNDED.name,
+                )
+            }.getOrDefault(WidgetShape.ROUNDED),
         )
     }
 
@@ -44,6 +64,7 @@ class WidgetConfigPrefs(context: Context) : WidgetConfigStore {
         prefs.edit {
             putString(prefix + KEY_SOURCE, settings.source.name)
             putString(prefix + KEY_COLLECTION_ID, settings.collectionId)
+            putString(prefix + KEY_SHAPE, settings.shape.name)
         }
     }
 
@@ -52,6 +73,7 @@ class WidgetConfigPrefs(context: Context) : WidgetConfigStore {
         prefs.edit {
             remove(prefix + KEY_SOURCE)
             remove(prefix + KEY_COLLECTION_ID)
+            remove(prefix + KEY_SHAPE)
         }
     }
 
@@ -61,6 +83,7 @@ class WidgetConfigPrefs(context: Context) : WidgetConfigStore {
         const val PREFS_NAME = "dannx_widget"
         private const val KEY_SOURCE = "source"
         private const val KEY_COLLECTION_ID = "collection_id"
+        private const val KEY_SHAPE = "shape"
     }
 }
 

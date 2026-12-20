@@ -140,12 +140,28 @@ class RotationBackupWidgetTest {
         val store = InMemoryWidgetConfigStore()
         assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(7))
         store.saveWidgetSettings(
-            7, WidgetSettings(WidgetSource.COLLECTION, "local-1"),
+            7, WidgetSettings(WidgetSource.COLLECTION, "local-1", WidgetShape.COOKIE_9),
         )
         assertEquals(WidgetSource.COLLECTION, store.widgetSettings(7).source)
+        assertEquals(WidgetShape.COOKIE_9, store.widgetSettings(7).shape)
         assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(0))
         store.removeWidgetSettings(7)
         assertEquals(WidgetSettings.DEFAULT, store.widgetSettings(7))
+    }
+
+    @Test
+    fun `backup keeps widget shape`() {
+        val backup = DannXBackup(
+            widget = BackupWidget(
+                source = WidgetSource.RANDOM.name,
+                collectionId = "c1",
+                shape = WidgetShape.FLOWER.name,
+            ),
+        )
+        val decoded = BackupCodec.decode(BackupCodec.encode(backup)).getOrThrow()
+        assertEquals(WidgetSource.RANDOM.name, decoded.widget.source)
+        assertEquals("c1", decoded.widget.collectionId)
+        assertEquals(WidgetShape.FLOWER.name, decoded.widget.shape)
     }
 
     @Test

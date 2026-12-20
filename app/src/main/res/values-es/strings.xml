@@ -680,4 +680,19 @@
     <string name="widget_configure_title">Configurar widget</string>
     <string name="widget_configure_save">Añadir widget</string>
     <string name="widget_pick_collection">Elige una colección</string>
+    <string name="widget_no_collections">Aún no tienes colecciones.</string>
+    <string name="widget_preview">Vista previa</string>
+    <string name="widget_shape_section">Forma</string>
+    <string name="widget_shape_rounded">Redondeado</string>
+    <string name="widget_shape_circle">Círculo</string>
+    <string name="widget_shape_cookie_4">Cookie 4</string>
+    <string name="widget_shape_cookie_9">Cookie 9</string>
+    <string name="widget_shape_cookie_12">Cookie 12</string>
+    <string name="widget_shape_clover">Trébol</string>
+    <string name="widget_shape_flower">Flor</string>
+    <string name="widget_shape_sunny">Sol</string>
+    <string name="widget_shape_gem">Gema</string>
+    <string name="widget_shape_title_daily">Hoy</string>
+    <string name="widget_shape_title_random">Aleatorio</string>
+    <string name="widget_shape_title_collection">Colección</string>
 </resources>

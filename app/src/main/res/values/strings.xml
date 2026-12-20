@@ -682,4 +682,19 @@
     <string name="widget_configure_title">Configure widget</string>
     <string name="widget_configure_save">Add widget</string>
     <string name="widget_pick_collection">Choose a collection</string>
+    <string name="widget_no_collections">You don\'t have any collections yet.</string>
+    <string name="widget_preview">Preview</string>
+    <string name="widget_shape_section">Shape</string>
+    <string name="widget_shape_rounded">Rounded</string>
+    <string name="widget_shape_circle">Circle</string>
+    <string name="widget_shape_cookie_4">Cookie 4</string>
+    <string name="widget_shape_cookie_9">Cookie 9</string>
+    <string name="widget_shape_cookie_12">Cookie 12</string>
+    <string name="widget_shape_clover">Clover</string>
+    <string name="widget_shape_flower">Flower</string>
+    <string name="widget_shape_sunny">Sunny</string>
+    <string name="widget_shape_gem">Gem</string>
+    <string name="widget_shape_title_daily">Today</string>
+    <string name="widget_shape_title_random">Random</string>
+    <string name="widget_shape_title_collection">Collection</string>
 </resources>

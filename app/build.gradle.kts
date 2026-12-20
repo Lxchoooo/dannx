@@ -170,6 +170,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material3.window.size)
     implementation(libs.compose.material.icons)
+    implementation(libs.androidx.graphics.shapes)
     implementation(libs.material.color.utilities)
 
     implementation(libs.coil.compose)

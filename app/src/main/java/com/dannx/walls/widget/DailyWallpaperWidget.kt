@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.core.graphics.drawable.toBitmap
@@ -23,6 +24,7 @@ import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.FeedCache
 import com.dannx.walls.data.RotationPicker
 import com.dannx.walls.data.WidgetConfigPrefs
+import com.dannx.walls.data.WidgetShape
 import com.dannx.walls.data.WidgetSource
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -52,6 +54,13 @@ internal fun widgetTitleRes(source: WidgetSource): Int = when (source) {
     WidgetSource.DAILY -> R.string.widget_daily_title
     WidgetSource.RANDOM -> R.string.widget_random_title
     WidgetSource.COLLECTION -> R.string.widget_collection_title
+}
+
+/** Etiqueta corta para las siluetas: el título largo no entra en una forma. */
+internal fun widgetShapeTitleRes(source: WidgetSource): Int = when (source) {
+    WidgetSource.DAILY -> R.string.widget_shape_title_daily
+    WidgetSource.RANDOM -> R.string.widget_shape_title_random
+    WidgetSource.COLLECTION -> R.string.widget_shape_title_collection
 }
 
 /**
@@ -126,28 +135,7 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         scope.launch {
             try {
                 appWidgetIds.forEach { widgetId ->
-                    val wallpaper = loadWidgetWallpaper(context, widgetId)
-                    if (wallpaper == null) {
-                        Log.w(TAG, "Sin fondo disponible para el widget")
-                    }
-                    val bitmap = wallpaper?.let { loadDailyBitmap(context, it) }
-                    val launch = PendingIntent.getActivity(
-                        context,
-                        widgetId,
-                        dailyWallpaperIntent(context, wallpaper?.id),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    )
-                    val views = RemoteViews(context.packageName, R.layout.widget_daily)
-                    if (bitmap != null) {
-                        views.setImageViewBitmap(R.id.widget_image, bitmap)
-                    }
-                    val source = WidgetConfigPrefs(context).widgetSettings(widgetId).source
-                    views.setTextViewText(
-                        R.id.widget_title,
-                        context.getString(widgetTitleRes(source)),
-                    )
-                    views.setOnClickPendingIntent(R.id.widget_root, launch)
-                    appWidgetManager.updateAppWidget(widgetId, views)
+                    updateWidget(context, appWidgetManager, widgetId)
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -160,6 +148,66 @@ class DailyWallpaperWidget : AppWidgetProvider() {
                 pending.finish()
             }
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        // Al cambiar el tamaño o la orientación se recalcula la silueta y el
+        // título para el nuevo rectángulo.
+        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
+    private suspend fun updateWidget(
+        context: Context,
+        manager: AppWidgetManager,
+        widgetId: Int,
+    ) {
+        val settings = WidgetConfigPrefs(context).widgetSettings(widgetId)
+        val wallpaper = loadWidgetWallpaper(context, widgetId)
+        if (wallpaper == null) {
+            Log.w(TAG, "Sin fondo disponible para el widget")
+        }
+        val bitmap = wallpaper?.let { loadDailyBitmap(context, it) }
+        val launch = PendingIntent.getActivity(
+            context,
+            widgetId,
+            dailyWallpaperIntent(context, wallpaper?.id),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val options = manager.getAppWidgetOptions(widgetId)
+        val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            .takeIf { it > 0 } ?: 180
+        val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            .takeIf { it > 0 } ?: 110
+        val density = context.resources.displayMetrics.density
+        val (widthPx, heightPx) = WidgetShapeArt.sizePx(
+            widthDp = widthDp.toFloat(),
+            heightDp = heightDp.toFloat(),
+            density = density,
+        )
+        val fullTitle = context.getString(widgetTitleRes(settings.source))
+        val title = if (settings.shape == WidgetShape.ROUNDED) {
+            fullTitle
+        } else {
+            context.getString(widgetShapeTitleRes(settings.source))
+        }
+        val art = WidgetShapeArt.render(
+            shape = settings.shape,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            base = bitmap,
+            title = title,
+            density = density,
+        )
+        val views = RemoteViews(context.packageName, R.layout.widget_daily)
+        views.setImageViewBitmap(R.id.widget_image, art.fitWidgetBudget())
+        views.setContentDescription(R.id.widget_image, fullTitle)
+        views.setOnClickPendingIntent(R.id.widget_root, launch)
+        manager.updateAppWidget(widgetId, views)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {

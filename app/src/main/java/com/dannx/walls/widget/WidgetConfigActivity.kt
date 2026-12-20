@@ -6,44 +6,101 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.dannx.walls.R
 import com.dannx.walls.data.FeedCache
+import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.WidgetConfigPrefs
 import com.dannx.walls.data.WidgetSettings
+import com.dannx.walls.data.WidgetShape
 import com.dannx.walls.data.WidgetSource
+import com.dannx.walls.ui.theme.DannXTheme
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * System widget-configuration screen: pick the source for one widget
- * instance, then trigger its first update. Launched by the launcher when
- * the widget is added (see daily_widget_info.xml).
+ * System widget-configuration screen: pick the source and the silhouette for
+ * one widget instance, preview it, then trigger its first update. Launched by
+ * the launcher when the widget is added (see daily_widget_info.xml).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,103 +116,397 @@ class WidgetConfigActivity : ComponentActivity() {
         val store = WidgetConfigPrefs(this)
         val initial = store.widgetSettings(widgetId)
         setContent {
-            MaterialTheme {
-                var selected by remember { mutableStateOf(initial.source) }
-                var collectionId by remember { mutableStateOf(initial.collectionId) }
-                Scaffold(
-                    topBar = { TopAppBar(title = { Text(stringResource(R.string.widget_configure_title)) }) },
-                ) { padding ->
-                    Column(
-                        Modifier.fillMaxSize().padding(padding).padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        SourceRow(
-                            selected = selected == WidgetSource.DAILY,
-                            label = stringResource(R.string.widget_source_daily),
-                            onClick = { selected = WidgetSource.DAILY },
-                        )
-                        SourceRow(
-                            selected = selected == WidgetSource.RANDOM,
-                            label = stringResource(R.string.widget_source_random),
-                            onClick = { selected = WidgetSource.RANDOM },
-                        )
-                        SourceRow(
-                            selected = selected == WidgetSource.COLLECTION,
-                            label = stringResource(R.string.widget_source_collection),
-                            onClick = { selected = WidgetSource.COLLECTION },
-                        )
-                        if (selected == WidgetSource.COLLECTION) {
-                            CollectionPicker(
-                                selectedId = collectionId,
-                                onSelect = { collectionId = it },
+            DannXTheme {
+                WidgetConfigScreen(
+                    initial = initial,
+                    onSave = { settings ->
+                        store.saveWidgetSettings(widgetId, settings)
+                        val update = Intent(
+                            this@WidgetConfigActivity,
+                            DailyWallpaperWidget::class.java,
+                        ).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                            .putExtra(
+                                AppWidgetManager.EXTRA_APPWIDGET_IDS,
+                                intArrayOf(widgetId),
                             )
-                        }
-                        Button(
-                            onClick = {
-                                store.saveWidgetSettings(
-                                    widgetId,
-                                    WidgetSettings(selected, collectionId),
-                                )
-                                val update = Intent(
-                                    this@WidgetConfigActivity,
-                                    DailyWallpaperWidget::class.java,
-                                ).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                                    .putExtra(
-                                        AppWidgetManager.EXTRA_APPWIDGET_IDS,
-                                        intArrayOf(widgetId),
-                                    )
-                                sendBroadcast(update)
-                                setResult(
-                                    Activity.RESULT_OK,
-                                    Intent().putExtra(
-                                        AppWidgetManager.EXTRA_APPWIDGET_ID,
-                                        widgetId,
-                                    ),
-                                )
-                                finish()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.widget_configure_save))
-                        }
-                        TextButton(onClick = { finish() }) {
-                            Text(stringResource(R.string.action_cancel))
-                        }
-                    }
+                        sendBroadcast(update)
+                        setResult(
+                            Activity.RESULT_OK,
+                            Intent().putExtra(
+                                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                                widgetId,
+                            ),
+                        )
+                        finish()
+                    },
+                    onCancel = { finish() },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WidgetConfigScreen(
+    initial: WidgetSettings,
+    onSave: (WidgetSettings) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var source by remember { mutableStateOf(initial.source) }
+    var collectionId by remember { mutableStateOf(initial.collectionId) }
+    var shape by remember { mutableStateOf(initial.shape) }
+    val context = LocalContext.current
+    var collections by remember { mutableStateOf<List<WallpaperCollection>?>(null) }
+    LaunchedEffect(Unit) {
+        collections = withContext(Dispatchers.IO) {
+            runCatching { FeedCache(context).readCollections() }.getOrDefault(emptyList())
+        }
+    }
+    val previewTitle = if (shape == WidgetShape.ROUNDED) {
+        stringResource(widgetTitleRes(source))
+    } else {
+        stringResource(widgetShapeTitleRes(source))
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text(stringResource(R.string.widget_configure_title)) })
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                stringResource(R.string.widget_preview),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(144.dp)
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WidgetPreviewImage(shape = shape, title = previewTitle)
                 }
+            }
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                WidgetSource.entries.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = source == option,
+                        onClick = { source = option },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = WidgetSource.entries.size,
+                        ),
+                        label = { Text(stringResource(option.labelRes())) },
+                    )
+                }
+            }
+            if (source == WidgetSource.COLLECTION) {
+                CollectionPicker(
+                    collections = collections,
+                    selectedId = collectionId,
+                    onSelect = { collectionId = it },
+                )
+            }
+            Text(
+                stringResource(R.string.widget_shape_section),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+            ) {
+                items(WidgetShape.entries, key = { it.name }) { option ->
+                    ShapeOption(
+                        shape = option,
+                        selected = shape == option,
+                        onClick = { shape = option },
+                    )
+                }
+            }
+            Button(
+                onClick = {
+                    onSave(
+                        WidgetSettings(
+                            source = source,
+                            collectionId = collectionId,
+                            shape = shape,
+                        ),
+                    )
+                },
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+            ) {
+                Text(
+                    stringResource(R.string.widget_configure_save),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text(stringResource(R.string.action_cancel))
             }
         }
     }
 }
 
 @Composable
-private fun SourceRow(selected: Boolean, label: String, onClick: () -> Unit) {
-    androidx.compose.foundation.layout.Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
+private fun WidgetPreviewImage(shape: WidgetShape, title: String) {
+    val density = LocalDensity.current.density
+    val scheme = MaterialTheme.colorScheme
+    val gradient = remember(scheme.primary, scheme.secondary, scheme.tertiary) {
+        intArrayOf(
+            scheme.primary.toArgb(),
+            scheme.secondary.toArgb(),
+            scheme.tertiary.toArgb(),
+        )
+    }
+    val bitmap = remember(shape, title, gradient, density) {
+        // 250×112dp es la proporción de un widget 4×2; se acota el lado mayor
+        // para no dibujar de más en pantallas de alta densidad.
+        val scale = (640f / (250f * density)).coerceAtMost(1f)
+        val widthPx = (250f * density * scale).roundToInt().coerceAtLeast(8)
+        val heightPx = (112f * density * scale).roundToInt().coerceAtLeast(8)
+        WidgetShapeArt.render(
+            shape = shape,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            base = null,
+            title = title,
+            density = density * scale,
+            gradient = gradient,
+        )
+    }
+    Image(
+        bitmap = bitmap.asImageBitmap(),
+        contentDescription = title,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun ShapeOption(shape: WidgetShape, selected: Boolean, onClick: () -> Unit) {
+    val reduceMotion = LocalReduceMotion.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val emphasis by animateFloatAsState(
+        targetValue = if (selected && !reduceMotion) 1.06f else 1f,
+        animationSpec = Motion.bouncy(reduceMotion),
+        label = "shapeEmphasis",
+    )
+    val press by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.93f else 1f,
+        animationSpec = Motion.press(reduceMotion),
+        label = "shapePress",
+    )
+    val outline = remember(shape) { WidgetShapeOutline(shape) }
+    val fill by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "shapeFill",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "shapeContent",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "shapeLabel",
+    )
+    val label = stringResource(shape.labelRes())
+    Column(
+        modifier = Modifier.width(68.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(label, modifier = Modifier.padding(start = 8.dp))
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .graphicsLayer {
+                    scaleX = emphasis * press
+                    scaleY = emphasis * press
+                }
+                .clip(outline)
+                .background(fill)
+                .selectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    interactionSource = interaction,
+                    onClick = onClick,
+                )
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedVisibility(
+                visible = selected,
+                enter = fadeIn(Motion.fade(reduceMotion, MotionDuration.Fast)) +
+                    scaleIn(
+                        animationSpec = Motion.bouncy(reduceMotion),
+                        initialScale = 0.4f,
+                    ),
+                exit = fadeOut(Motion.fade(reduceMotion, MotionDuration.Fast)) +
+                    scaleOut(
+                        animationSpec = Motion.fade(reduceMotion, MotionDuration.Fast),
+                        targetScale = 0.4f,
+                    ),
+            ) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor,
+            maxLines = 1,
+        )
     }
 }
 
 @Composable
-private fun CollectionPicker(selectedId: String, onSelect: (String) -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var collections by remember { mutableStateOf(emptyList<com.dannx.walls.data.WallpaperCollection>()) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        collections = withContext(Dispatchers.IO) {
-            runCatching { FeedCache(context).readCollections() }.getOrDefault(emptyList())
-        }
-    }
-    Text(stringResource(R.string.widget_pick_collection))
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(collections, key = { it.id }) { collection ->
-            SourceRow(
-                selected = selectedId == collection.id,
-                label = collection.name,
-                onClick = { onSelect(collection.id) },
+private fun CollectionPicker(
+    collections: List<WallpaperCollection>?,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(R.string.widget_pick_collection),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        when {
+            collections == null -> Unit
+            collections.isEmpty() -> Text(
+                stringResource(R.string.widget_no_collections),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            else -> collections.forEach { collection ->
+                CollectionRow(
+                    collection = collection,
+                    selected = selectedId == collection.id,
+                    onSelect = { onSelect(collection.id) },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun CollectionRow(
+    collection: WallpaperCollection,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val interaction = remember { MutableInteractionSource() }
+    val container by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = Motion.fade(reduceMotion, MotionDuration.Medium),
+        label = "collectionRow",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(container)
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                interactionSource = interaction,
+                onClick = onSelect,
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            collection.name,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Forma Compose derivada del mismo contorno que usa el bitmap del widget. */
+private class WidgetShapeOutline(private val shape: WidgetShape) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        if (size.width <= 0f || size.height <= 0f) {
+            return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
+        }
+        val path = WidgetShapeArt.shapePath(shape, size.width, size.height).asComposePath()
+        return Outline.Generic(path)
+    }
+}
+
+@StringRes
+private fun WidgetSource.labelRes(): Int = when (this) {
+    WidgetSource.DAILY -> R.string.widget_source_daily
+    WidgetSource.RANDOM -> R.string.widget_source_random
+    WidgetSource.COLLECTION -> R.string.widget_source_collection
+}
+
+@StringRes
+private fun WidgetShape.labelRes(): Int = when (this) {
+    WidgetShape.ROUNDED -> R.string.widget_shape_rounded
+    WidgetShape.CIRCLE -> R.string.widget_shape_circle
+    WidgetShape.COOKIE_4 -> R.string.widget_shape_cookie_4
+    WidgetShape.COOKIE_9 -> R.string.widget_shape_cookie_9
+    WidgetShape.COOKIE_12 -> R.string.widget_shape_cookie_12
+    WidgetShape.CLOVER_4 -> R.string.widget_shape_clover
+    WidgetShape.FLOWER -> R.string.widget_shape_flower
+    WidgetShape.SUNNY -> R.string.widget_shape_sunny
+    WidgetShape.GEM -> R.string.widget_shape_gem
 }

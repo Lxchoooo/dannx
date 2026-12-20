@@ -1,36 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_bg">
+    android:layout_height="match_parent">
 
+    <!-- El bitmap ya trae la silueta, el velo y el título: RemoteViews no
+         recorta por forma ni compone texto sobre una imagen recortada. -->
     <ImageView
         android:id="@+id/widget_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@null"
-        android:scaleType="centerCrop"
+        android:scaleType="fitXY"
         android:src="@drawable/widget_placeholder" />
-
-    <!-- ImageView pelado como fondo: RemoteViews no admite View genérico. -->
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/widget_scrim"
-        android:contentDescription="@null" />
-
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|start"
-        android:layout_margin="14dp"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        tools:text="Wallpaper of the day" />
-
 </FrameLayout>
