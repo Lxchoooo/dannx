@@ -86,7 +86,7 @@ maintain them.
 - [ ] **Signed release distributed outside GitHub**, with checksum and
       attestation verification.
 - [x] **Daily wallpaper widget** on the home screen.
-- [ ] **Automatic rotation**: change the wallpaper every few hours on its
+- [x] **Automatic rotation**: change the wallpaper every few hours on its
       own.
 - [x] **More languages**, starting with Portuguese and French.
 

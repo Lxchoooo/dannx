@@ -57,6 +57,17 @@ import com.dannx.walls.data.WallpaperColorResolver
 import com.dannx.walls.data.WallpaperFilter
 import com.dannx.walls.data.WallpaperPage
 import com.dannx.walls.data.WallpapersRepository
+import com.dannx.walls.data.WidgetSource
+import com.dannx.walls.data.WidgetSettings
+import com.dannx.walls.data.InMemoryWidgetConfigStore
+import com.dannx.walls.data.WidgetConfigStore
+import com.dannx.walls.data.WidgetConfigPrefs
+import com.dannx.walls.data.InMemoryRotationStore
+import com.dannx.walls.data.RotationStore
+import com.dannx.walls.data.RotationSource
+import com.dannx.walls.data.RotationSettings
+import com.dannx.walls.data.RotationPrefs
+import com.dannx.walls.data.RotationInterval
 import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.allTags
 import com.dannx.walls.data.collectTagValues
@@ -112,6 +123,9 @@ class MainViewModel(
     private val colorCacheStore: ColorCacheStore = NoColorCacheStore,
     /** Pruebas lo reemplazan por su scheduler; en la app es el IO real. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val rotationStore: RotationStore = InMemoryRotationStore(),
+    private val widgetConfigStore: WidgetConfigStore = InMemoryWidgetConfigStore(),
+    private val appContext: Application? = null,
 ) : ViewModel() {
     private var refreshJob: Job? = null
     private var loadMoreJob: Job? = null
@@ -164,6 +178,9 @@ class MainViewModel(
             contrastLevel = appearance.contrastLevel(),
             amoled = appearance.amoled(),
             appSettings = prefs.appSettings(),
+            rotation = rotationStore.rotationSettings(),
+            widgetSettings = widgetConfigStore.widgetSettings(0),
+            syncWithWallpaper = appearance.syncWithWallpaper(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -179,6 +196,35 @@ class MainViewModel(
         appCache = appCache,
         strings = strings,
     )
+    private val rotationController = RotationController(
+        appContext = appContext,
+        state = _state,
+        rotationStore = rotationStore,
+        widgetStore = widgetConfigStore,
+    )
+    private val backupController: BackupController? = appContext?.let { app ->
+        BackupController(
+            appContext = app,
+            scope = viewModelScope,
+            state = _state,
+            prefs = prefs,
+            appearance = appearance,
+            rotationStore = rotationStore,
+            widgetStore = widgetConfigStore,
+            strings = strings,
+            ioDispatcher = ioDispatcher,
+            applyImportedFavorites = { imported ->
+                _state.update { st ->
+                    st.copy(
+                        favorites = imported,
+                        favoriteExtras = st.favoriteExtras.filter { it.id in imported },
+                    )
+                }
+            },
+            reloadCollections = { reloadCollectionsQuietly() },
+        )
+    }
+
     private val favoritesController = FavoritesController(
         state = _state,
         prefs = prefs,
@@ -2902,6 +2948,21 @@ class MainViewModel(
 
     /** Vuelve la apariencia a los valores de fábrica. */
     fun resetAppearance() = appearanceController.resetAppearance()
+    fun setSyncWithWallpaper(enabled: Boolean) =
+        appearanceController.setSyncWithWallpaper(enabled)
+    fun setRotationEnabled(enabled: Boolean) = rotationController.setRotationEnabled(enabled)
+    fun setRotationInterval(interval: RotationInterval) =
+        rotationController.setRotationInterval(interval)
+    fun setRotationSource(source: RotationSource) = rotationController.setRotationSource(source)
+    fun setRotationCollectionId(collectionId: String) =
+        rotationController.setRotationCollectionId(collectionId)
+    fun setRotationWifiOnly(enabled: Boolean) = rotationController.setRotationWifiOnly(enabled)
+    fun setRotationTarget(target: WallpaperTarget) = rotationController.setRotationTarget(target)
+    fun setWidgetSource(source: WidgetSource) = rotationController.setWidgetSource(source)
+    fun setWidgetCollectionId(collectionId: String) =
+        rotationController.setWidgetCollectionId(collectionId)
+    fun exportBackupTo(uri: android.net.Uri) { backupController?.exportToUri(uri) }
+    fun importBackupFrom(uri: android.net.Uri) { backupController?.importFromUri(uri) }
 
     /** Recalcula el espacio que ocupa la caché local. */
     fun refreshCacheSize() = appearanceController.refreshCacheSize()
@@ -3316,6 +3377,9 @@ class MainViewModel(
                     strings = application.stringResolver(),
                     colorResolver = CoilWallpaperColorResolver(application),
                     colorCacheStore = ColorCachePrefs(application),
+                    rotationStore = RotationPrefs(application),
+                    widgetConfigStore = WidgetConfigPrefs(application),
+                    appContext = application,
                 )
             }
         }
