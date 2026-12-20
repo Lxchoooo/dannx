@@ -25,6 +25,32 @@ enum class WallpaperColor(val key: String) {
     }
 }
 
+/**
+ * Indica si el color dominante resuelto entra en el filtro elegido. Con
+ * [similar] también acepta los vecinos del color (sin otro análisis de red:
+ * se reutiliza el color dominante ya resuelto y cacheado).
+ */
+fun WallpaperColor.matchesColor(resolved: WallpaperColor?, similar: Boolean): Boolean {
+    if (resolved == null) return false
+    return if (similar) resolved in similarColors() else resolved == this
+}
+
+private val similarColorGroups: Map<WallpaperColor, Set<WallpaperColor>> = mapOf(
+    WallpaperColor.RED to setOf(WallpaperColor.RED, WallpaperColor.ORANGE, WallpaperColor.PINK),
+    WallpaperColor.ORANGE to setOf(WallpaperColor.ORANGE, WallpaperColor.RED, WallpaperColor.YELLOW),
+    WallpaperColor.YELLOW to setOf(WallpaperColor.YELLOW, WallpaperColor.ORANGE, WallpaperColor.GREEN),
+    WallpaperColor.GREEN to setOf(WallpaperColor.GREEN, WallpaperColor.YELLOW, WallpaperColor.BLUE),
+    WallpaperColor.BLUE to setOf(WallpaperColor.BLUE, WallpaperColor.GREEN, WallpaperColor.PURPLE),
+    WallpaperColor.PURPLE to setOf(WallpaperColor.PURPLE, WallpaperColor.BLUE, WallpaperColor.PINK),
+    WallpaperColor.PINK to setOf(WallpaperColor.PINK, WallpaperColor.PURPLE, WallpaperColor.RED),
+    WallpaperColor.BLACK to setOf(WallpaperColor.BLACK, WallpaperColor.GRAY),
+    WallpaperColor.GRAY to setOf(WallpaperColor.GRAY, WallpaperColor.BLACK),
+)
+
+/** El propio color y sus vecinos inmediatos; los neutros comparten grupo. */
+fun WallpaperColor.similarColors(): Set<WallpaperColor> =
+    similarColorGroups.getValue(this)
+
 private val accents = "\\p{M}+".toRegex()
 
 private fun normalizeColorText(value: String): String {

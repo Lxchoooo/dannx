@@ -41,7 +41,9 @@ class FakeRepository : WallpapersRepository {
     /** Ids que el API entrega y luego descarta (como los fondos sin `storagePath`). */
     var droppedIds: Set<String> = emptySet()
     var session: AdminSession? = null
+    var refreshGate: CompletableDeferred<Unit>? = null
     var uploadWarning: String? = null
+    var uploadOutcome: UploadOutcome? = null
     var deletedCategory: Triple<String, String?, String?>? = null
     var lastCollectionWallpapers: Pair<String, List<String>>? = null
     var appSettings = AppSettings()
@@ -127,7 +129,10 @@ class FakeRepository : WallpapersRepository {
     override suspend fun signIn(email: String, password: String): AdminSession =
         session ?: AdminSession(email, "token")
 
-    override suspend fun refreshSession(): AdminSession? = session
+    override suspend fun refreshSession(): AdminSession? {
+        refreshGate?.await()
+        return session
+    }
 
     var revokedToken: String? = null
         private set
@@ -143,7 +148,7 @@ class FakeRepository : WallpapersRepository {
         categoryId: String?,
         tags: List<String>,
         collectionId: String?,
-    ): UploadOutcome = UploadOutcome(
+    ): UploadOutcome = uploadOutcome ?: UploadOutcome(
         wallpaper = Wallpaper(
             id = "new",
             title = title,

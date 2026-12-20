@@ -291,8 +291,10 @@ class WallsApi(
         }
 
     override suspend fun refreshSession(): AdminSession? =
-        refreshMutex.withLock {
-            (refreshSessionOnce() as? RefreshOutcome.Renewed)?.session
+        withContext(Dispatchers.IO) {
+            refreshMutex.withLock {
+                (refreshSessionOnce() as? RefreshOutcome.Renewed)?.session
+            }
         }
 
     /**
@@ -330,25 +332,27 @@ class WallsApi(
      * simultáneas comparten una única rotación del refresh token.
      */
     private suspend fun renewSession(failedToken: String): RefreshOutcome =
-        refreshMutex.withLock {
-            val current = prefs.accessToken
-            if (current != null && current != failedToken) {
-                return@withLock RefreshOutcome.Renewed(
-                    AdminSession(
-                        email = prefs.adminEmail.orEmpty(),
-                        token = current,
-                        userId = prefs.userId.orEmpty(),
-                    ),
-                )
+        withContext(Dispatchers.IO) {
+            refreshMutex.withLock {
+                val current = prefs.accessToken
+                if (current != null && current != failedToken) {
+                    return@withLock RefreshOutcome.Renewed(
+                        AdminSession(
+                            email = prefs.adminEmail.orEmpty(),
+                            token = current,
+                            userId = prefs.userId.orEmpty(),
+                        ),
+                    )
+                }
+                refreshSessionOnce()
             }
-            refreshSessionOnce()
         }
 
-    private suspend fun refreshSessionOnce(): RefreshOutcome {
-        if (!isConfigured) return RefreshOutcome.Rejected
-        val generation = prefs.sessionGeneration
-        val refresh = prefs.refreshToken ?: return RefreshOutcome.Rejected
-        return withContext(Dispatchers.IO) {
+    private suspend fun refreshSessionOnce(): RefreshOutcome =
+        withContext(Dispatchers.IO) {
+            if (!isConfigured) return@withContext RefreshOutcome.Rejected
+            val generation = prefs.sessionGeneration
+            val refresh = prefs.refreshToken ?: return@withContext RefreshOutcome.Rejected
             try {
                 val auth = authenticate(
                     path = "token?grant_type=refresh_token",
@@ -381,7 +385,6 @@ class WallsApi(
                 )
             }
         }
-    }
 
     /**
      * Sube una imagen normalizada: si el formato no está permitido (por ejemplo
@@ -399,62 +402,76 @@ class WallsApi(
         // Falla antes de preparar la imagen si no hay sesión.
         requireToken()
         val prepared = prepareUploadImage(context, uri, MAX_BYTES)
-        val fileName = "${UUID.randomUUID()}.${prepared.extension}"
-        val variants = runCatching { prepareWallpaperVariants(context, prepared.file) }.getOrNull()
+        val fileName = "${sha256Hex(prepared.file)}.${prepared.extension}"
         try {
-            uploadObject(fileName, prepared)
-            uploadVariants(fileName, variants)
-            val author = prefs.adminEmail?.substringBefore('@') ?: "DannX"
-            val created = try {
-                insertWallpaper(
-                    wallpaper = NewWallpaper(
-                        title = title.trim().ifBlank { "Sin título" }.take(120),
-                        category = category.trim().take(40).ifBlank { "Abstracto" },
-                        categoryId = categoryId,
-                        storagePath = fileName,
-                        author = author.take(60),
-                        width = prepared.width,
-                        height = prepared.height,
-                        tags = tags.map { it.trim() }
-                            .filter { it.isNotBlank() }
-                            .distinct()
-                            .take(12),
-                    ),
+            // El nombre lleva el hash del contenido: si ya existe una ficha
+            // viva con esa ruta, se devuelve sin volver a subir ni duplicar.
+            findWallpaperByStoragePath(fileName)?.let { existing ->
+                return@withContext UploadOutcome(
+                    wallpaper = existing.toWallpaper(baseUrl),
+                    warning = "El fondo ya está publicado.",
+                    alreadyExists = true,
                 )
-            } catch (error: Throwable) {
-                // El archivo ya está arriba pero la ficha falló: se borra para
-                // no dejar basura en el almacenamiento.
-                runCatching { deleteObject(fileName) }
-                deleteVariantsQuietly(fileName)
-                throw if (error.message.orEmpty().contains("Could not find the table")) {
-                    DannXError.Unexpected("Falta crear las tablas del catálogo.")
+            }
+            val variants = runCatching {
+                prepareWallpaperVariants(context, prepared.file)
+            }.getOrNull()
+            try {
+                uploadObject(fileName, prepared)
+                uploadVariants(fileName, variants)
+                val author = prefs.adminEmail?.substringBefore('@') ?: "DannX"
+                val created = try {
+                    insertWallpaper(
+                        wallpaper = NewWallpaper(
+                            title = title.trim().ifBlank { "Sin título" }.take(120),
+                            category = category.trim().take(40).ifBlank { "Abstracto" },
+                            categoryId = categoryId,
+                            storagePath = fileName,
+                            author = author.take(60),
+                            width = prepared.width,
+                            height = prepared.height,
+                            tags = tags.map { it.trim() }
+                                .filter { it.isNotBlank() }
+                                .distinct()
+                                .take(12),
+                        ),
+                    )
+                } catch (error: Throwable) {
+                    // El archivo ya está arriba pero la ficha falló: se borra para
+                    // no dejar basura en el almacenamiento.
+                    runCatching { deleteObject(fileName) }
+                    deleteVariantsQuietly(fileName)
+                    throw if (error.message.orEmpty().contains("Could not find the table")) {
+                        DannXError.Unexpected("Falta crear las tablas del catálogo.")
+                    } else {
+                        error
+                    }
+                }
+                val warning = if (collectionId != null) {
+                    try {
+                        insertCollectionItem(collectionId, created.id)
+                        null
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: DannXError.SessionExpired) {
+                        // La ficha ya está publicada; se propaga para que la app
+                        // vuelva a pedir sesión y no muestre un falso éxito.
+                        throw error
+                    } catch (error: Exception) {
+                        "El fondo se publicó, pero no se pudo agregar a la colección."
+                    }
                 } else {
-                    error
-                }
-            }
-            val warning = if (collectionId != null) {
-                try {
-                    insertCollectionItem(collectionId, created.id)
                     null
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: DannXError.SessionExpired) {
-                    // La ficha ya está publicada; se propaga para que la app
-                    // vuelva a pedir sesión y no muestre un falso éxito.
-                    throw error
-                } catch (error: Exception) {
-                    "El fondo se publicó, pero no se pudo agregar a la colección."
                 }
-            } else {
-                null
+                UploadOutcome(
+                    wallpaper = created.toWallpaper(baseUrl),
+                    warning = warning,
+                )
+            } finally {
+                variants?.delete()
             }
-            UploadOutcome(
-                wallpaper = created.toWallpaper(baseUrl),
-                warning = warning,
-            )
         } finally {
             prepared.file.delete()
-            variants?.delete()
         }
     }
 
@@ -1720,6 +1737,24 @@ class WallsApi(
 
             else -> this
         }
+    }
+
+    private suspend fun findWallpaperByStoragePath(storagePath: String): WallpaperDto? {
+        val body = executeAuthorized(
+            build = { token ->
+                Request.Builder()
+                    .url(
+                        "$baseUrl/rest/v1/wallpapers?select=*" +
+                            "&storage_path=eq.${encodeQueryValue(storagePath)}" +
+                            "&deleted_at=is.null&limit=1",
+                    )
+                    .header("apikey", anonKey)
+                    .header("Authorization", "Bearer $token")
+                    .get()
+                    .build()
+            },
+        )
+        return json.decodeFromString<List<WallpaperDto>>(body).firstOrNull()
     }
 
     private suspend fun insertWallpaper(wallpaper: NewWallpaper): WallpaperDto {

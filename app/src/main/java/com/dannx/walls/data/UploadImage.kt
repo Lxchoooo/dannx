@@ -186,6 +186,27 @@ internal fun prepareUploadImage(
     return convertToJpeg(context, uri, dir, maxBytes)
 }
 
+/** SHA-256 del archivo preparado, en hexadecimal minúscula. */
+internal fun sha256Hex(file: File): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    val bytes = digest.digest()
+    return buildString(bytes.size * 2) {
+        bytes.forEach { byte ->
+            val value = byte.toInt() and 0xFF
+            append("0123456789abcdef"[value ushr 4])
+            append("0123456789abcdef"[value and 0x0F])
+        }
+    }
+}
+
 private fun normalizeMime(raw: String?): String {
     val mime = raw?.trim()?.lowercase(Locale.ROOT).orEmpty()
     return when (mime) {

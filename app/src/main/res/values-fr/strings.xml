@@ -121,6 +121,7 @@
     <string name="home_color_filter_black">Noir</string>
     <string name="home_color_filter_gray">Blanc ou gris</string>
     <string name="home_color_filtering">Analyse des couleurs…</string>
+    <string name="home_color_similar">Couleurs proches</string>
     <string name="filter_all">Tous</string>
     <string name="filter_featured">À la une</string>
     <string name="filter_all_tags">Toutes</string>
@@ -440,6 +441,7 @@
     <string name="studio_no_collections_hint">Créez une collection depuis cette section pour regrouper le fond d\'écran.</string>
     <string name="studio_no_collection">Sans collection</string>
     <string name="studio_uploading">Envoi…</string>
+    <string name="studio_restoring_session">Restauration de la session…</string>
     <string name="studio_publish">Publier le fond d\'écran</string>
     <string name="studio_my_walls">Mes fonds d\'écran</string>
     <string name="studio_archived">Archivés</string>
@@ -568,6 +570,7 @@
     <string name="msg_signed_in">Connecté en tant que %1$s.</string>
     <string name="msg_signed_out">Déconnecté.</string>
     <string name="msg_wallpaper_published">Fond d\'écran publié.</string>
+    <string name="msg_wallpaper_exists">Cette image est déjà publiée.</string>
     <string name="msg_uploaded_without_collection">Le fond d\'écran a été publié, mais il n\'a pas pu être ajouté à la collection.</string>
     <string name="msg_category_name_required">Donnez un nom à la catégorie.</string>
     <string name="msg_name_reserved">Ce nom est réservé. Choisissez-en un autre.</string>

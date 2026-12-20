@@ -58,6 +58,7 @@ internal class AppActions(viewModel: MainViewModel) {
     val setCollectionWallpapers = viewModel::setCollectionWallpapers
     val setColor = viewModel::setColor
     val setColorSeed = viewModel::setColorSeed
+    val setColorSimilar = viewModel::setColorSimilar
     val setContrastLevel = viewModel::setContrastLevel
     val setLiteMode = viewModel::setLiteMode
     val setLiveMotion = viewModel::setLiveMotion

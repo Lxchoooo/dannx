@@ -8,10 +8,13 @@ import com.dannx.walls.util.WallpaperTarget
 /**
  * Resultado de publicar un fondo. El aviso permite contar cuando la ficha se
  * creó pero una operación secundaria, como sumarlo a una colección, falló.
+ * [alreadyExists] indica que el contenido ya estaba publicado: no se subió
+ * nada ni se creó otra ficha.
  */
 data class UploadOutcome(
     val wallpaper: Wallpaper,
     val warning: String? = null,
+    val alreadyExists: Boolean = false,
 )
 
 /** Filtros y ventana que pide el feed paginado. */

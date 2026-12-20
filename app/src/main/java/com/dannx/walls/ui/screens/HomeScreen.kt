@@ -206,6 +206,7 @@ fun HomeScreen(
     onCategoryChange: (String?) -> Unit,
     onTagChange: (String?) -> Unit,
     onColorChange: (WallpaperColor?) -> Unit = {},
+    onColorSimilarChange: (Boolean) -> Unit = {},
     onRefresh: () -> Unit,
     onOpenWallpaper: (Wallpaper) -> Unit,
     onRandomWallpaper: (Wallpaper) -> Unit = onOpenWallpaper,
@@ -249,6 +250,7 @@ fun HomeScreen(
         state.category,
         state.tags,
         state.color,
+        state.similarColors,
         colorFilterKey,
     ) {
         state.filtered
@@ -293,8 +295,14 @@ fun HomeScreen(
     }
     // Clave de la animación de entrada: se arma una vez y no por cada tarjeta
     // que se compone al scrollear.
-    val staggerResetKey = remember(state.query, state.category, state.tags, state.color) {
-        "${state.query}|${state.category}|${state.tags.joinToString(",")}|${state.color?.key}"
+    val staggerResetKey = remember(
+        state.query,
+        state.category,
+        state.tags,
+        state.color,
+        state.similarColors,
+    ) {
+        "${state.query}|${state.category}|${state.tags.joinToString(",")}|${state.color?.key}|${state.similarColors}"
     }
     val context = LocalContext.current
     val liteMode = LocalLiteMode.current
@@ -681,6 +689,18 @@ fun HomeScreen(
                                     onColorChange(if (state.color == color) null else color)
                                 },
                             )
+                            if (state.color != null) {
+                                Spacer(Modifier.height(8.dp))
+                                ExpressiveFilterChip(
+                                    selected = state.similarColors,
+                                    onClick = {
+                                        onColorSimilarChange(!state.similarColors)
+                                    },
+                                    label = {
+                                        Text(stringResource(R.string.home_color_similar))
+                                    },
+                                )
+                            }
                             if (state.color != null && state.classifyingColors) {
                                 Spacer(Modifier.height(6.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
