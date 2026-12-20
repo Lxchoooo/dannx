@@ -33,6 +33,7 @@ import com.dannx.walls.data.collectTagValues
 import com.dannx.walls.data.mergeDistinctBy
 import com.dannx.walls.data.mergeTagCatalog
 import com.dannx.walls.data.primaryTag
+import com.dannx.walls.data.isLocal
 import com.dannx.walls.R
 import com.dannx.walls.util.StringResolver
 import com.dannx.walls.util.get
