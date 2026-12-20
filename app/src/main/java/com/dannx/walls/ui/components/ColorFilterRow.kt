@@ -124,7 +124,7 @@ fun ColorFilterRow(
                             initialScale = 0.5f,
                         ) +
                             slideInVertically(
-                                animationSpec = Motion.spatial<Float>(reduceMotion),
+                                animationSpec = Motion.spatial<androidx.compose.ui.unit.IntOffset>(reduceMotion),
                                 initialOffsetY = { it / 3 },
                             ),
                         exit = fadeOut(
