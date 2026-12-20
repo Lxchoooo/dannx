@@ -152,7 +152,7 @@ class PrefsSessionTest {
  * Sustituto sin Keystore para correr en JVM: mismo formato `v1:` y las
  * mismas reglas de fallo, sin prometer confidencialidad real.
  */
-private class FakeSessionCipher : SessionCipher {
+internal class FakeSessionCipher : SessionCipher {
 
     override fun encrypt(plain: String): String =
         KeystoreSessionCipher.PREFIX +
