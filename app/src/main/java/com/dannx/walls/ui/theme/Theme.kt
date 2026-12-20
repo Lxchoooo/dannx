@@ -161,7 +161,7 @@ internal fun rememberSeedColor(colorSeed: String, darkTheme: Boolean): Color {
         val listener = WallpaperManager.OnColorsChangedListener { _, _ ->
             wallpaperTick += 1
         }
-        manager.addOnColorsChangedListener(listener, null)
+        manager.addOnColorsChangedListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
         onDispose { manager.removeOnColorsChangedListener(listener) }
     }
     @Suppress("UNUSED_EXPRESSION")

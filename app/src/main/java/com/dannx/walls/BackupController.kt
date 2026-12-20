@@ -21,6 +21,7 @@ import com.dannx.walls.data.WidgetConfigStore
 import com.dannx.walls.data.isLocal
 import com.dannx.walls.rotation.RotationScheduler
 import com.dannx.walls.util.WallpaperTarget
+import com.dannx.walls.util.get
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
