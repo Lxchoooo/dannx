@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -215,6 +216,31 @@ fun DetailScreen(
     var showPreview by rememberSaveable(wallpaper.id) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val favoriteScale = rememberFavoriteBounce(isFavorite)
+    // Los botones flotantes de arriba (atrás, vista previa, guardar) confirman
+    // el toque achicándose un poco, igual que el favorito: la fila superior
+    // ya no es la única zona sin respuesta al dedo. En movimiento reducido
+    // no hay escala. El favorito lleva su propio pop, así que no se incluye.
+    val backInteraction = remember { MutableInteractionSource() }
+    val backPressed by backInteraction.collectIsPressedAsState()
+    val backPressScale by animateFloatAsState(
+        targetValue = if (backPressed && !LocalReduceMotion.current) 0.9f else 1f,
+        animationSpec = Motion.press(LocalReduceMotion.current),
+        label = "detailBackPress",
+    )
+    val previewInteraction = remember { MutableInteractionSource() }
+    val previewPressed by previewInteraction.collectIsPressedAsState()
+    val previewPressScale by animateFloatAsState(
+        targetValue = if (previewPressed && !LocalReduceMotion.current) 0.9f else 1f,
+        animationSpec = Motion.press(LocalReduceMotion.current),
+        label = "detailPreviewPress",
+    )
+    val saveInteraction = remember { MutableInteractionSource() }
+    val savePressed by saveInteraction.collectIsPressedAsState()
+    val savePressScale by animateFloatAsState(
+        targetValue = if (savePressed && !LocalReduceMotion.current) 0.9f else 1f,
+        animationSpec = Motion.press(LocalReduceMotion.current),
+        label = "detailSavePress",
+    )
     // El botón principal toma el color de la imagen para sentirse parte de ella.
     // Se muestrea la miniatura (ya pedida por el feed) en vez de la foto
     // completa: antes abrir un detalle descargaba y decodificaba dos veces la
@@ -486,6 +512,11 @@ fun DetailScreen(
             ) {
                 FilledIconButton(
                     onClick = onBack,
+                    interactionSource = backInteraction,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = backPressScale
+                        scaleY = backPressScale
+                    },
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = Color.Black.copy(alpha = 0.35f),
                         contentColor = Color.White,
@@ -502,6 +533,11 @@ fun DetailScreen(
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showPreview = true
                         },
+                        interactionSource = previewInteraction,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = previewPressScale
+                            scaleY = previewPressScale
+                        },
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = Color.Black.copy(alpha = 0.35f),
                             contentColor = Color.White,
@@ -515,6 +551,11 @@ fun DetailScreen(
                     if (canManageCollections) {
                         FilledIconButton(
                             onClick = { showCollections = true },
+                            interactionSource = saveInteraction,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = savePressScale
+                                scaleY = savePressScale
+                            },
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = Color.Black.copy(alpha = 0.35f),
                                 contentColor = Color.White,

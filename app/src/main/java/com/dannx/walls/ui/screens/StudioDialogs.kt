@@ -1,6 +1,9 @@
 package com.dannx.walls.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,6 +65,8 @@ import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.ui.components.BackdropGlass
+import com.dannx.walls.ui.theme.LocalReduceMotion
+import com.dannx.walls.ui.theme.Motion
 import java.util.Locale
 
 @Composable
@@ -79,10 +85,29 @@ internal fun BulkCategoryDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 categories.forEach { category ->
+                    // La fila se achica un toque al presionarla, igual que las
+                    // tarjetas del feed: el diálogo ya no es la única zona
+                    // sin respuesta al dedo. En movimiento reducido no hay escala.
+                    val reduceMotion = LocalReduceMotion.current
+                    val rowInteraction = remember(category.id) { MutableInteractionSource() }
+                    val rowPressed by rowInteraction.collectIsPressedAsState()
+                    val rowScale by animateFloatAsState(
+                        targetValue = if (rowPressed && !reduceMotion) 0.98f else 1f,
+                        animationSpec = Motion.press(reduceMotion),
+                        label = "bulkCategoryPress",
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(role = Role.Button) { onSelect(category.id) }
+                            .graphicsLayer {
+                                scaleX = rowScale
+                                scaleY = rowScale
+                            }
+                            .clickable(
+                                interactionSource = rowInteraction,
+                                indication = androidx.compose.foundation.LocalIndication.current,
+                                role = Role.Button,
+                            ) { onSelect(category.id) }
                             .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
