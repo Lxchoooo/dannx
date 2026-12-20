@@ -23,7 +23,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +82,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -289,7 +291,8 @@ fun OnboardingScreen(
                     )
                     Box(
                         Modifier
-                            .padding(horizontal = 4.dp)
+                            // El punto mide 8 dp, pero el objetivo táctil llega a 48 dp.
+                            .minimumInteractiveComponentSize()
                             .size(width = dotWidth, height = 8.dp)
                             .clip(CircleShape)
                             .background(
@@ -301,20 +304,22 @@ fun OnboardingScreen(
                             )
                             // Cada punto lleva a su página sin pasar por el
                             // botón: mismo desplazamiento que al avanzar.
-                            .clickable(
-                                enabled = !finishing && index != pagerState.currentPage,
-                                onClickLabel = pageLabel,
-                            ) {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(
-                                        page = index,
-                                        animationSpec = tween(
-                                            durationMillis = 420,
-                                            easing = FastOutSlowInEasing,
-                                        ),
-                                    )
-                                }
-                            }
+                            .selectable(
+                                selected = index == pagerState.currentPage,
+                                enabled = !finishing,
+                                role = Role.Tab,
+                                onClick = {
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(
+                                            page = index,
+                                            animationSpec = tween(
+                                                durationMillis = 420,
+                                                easing = FastOutSlowInEasing,
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
                             .semantics { contentDescription = pageLabel },
                     )
                 }

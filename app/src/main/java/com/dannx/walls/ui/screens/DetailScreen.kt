@@ -44,7 +44,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BookmarkAdd
@@ -115,6 +117,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -996,7 +999,12 @@ private fun CollectionPickerDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable(enabled = !busy) { onPick(collection.id) }
+                                    .clickable(
+                                        enabled = !busy,
+                                        onClickLabel = stringResource(R.string.detail_save_collection),
+                                        role = Role.Button,
+                                        onClick = { onPick(collection.id) },
+                                    )
                                     .padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -1085,10 +1093,15 @@ private fun NewCollectionDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onDevice = true },
+                            .selectable(
+                                selected = onDevice,
+                                role = Role.RadioButton,
+                                onClick = { onDevice = true },
+                            )
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = onDevice, onClick = { onDevice = true })
+                        RadioButton(selected = onDevice, onClick = null)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.collection_destination_device),
@@ -1104,10 +1117,15 @@ private fun NewCollectionDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onDevice = false },
+                            .selectable(
+                                selected = !onDevice,
+                                role = Role.RadioButton,
+                                onClick = { onDevice = false },
+                            )
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = !onDevice, onClick = { onDevice = false })
+                        RadioButton(selected = !onDevice, onClick = null)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.collection_destination_account),
@@ -1312,11 +1330,18 @@ private fun LockScreenPreview(
     val typography = MaterialTheme.typography
     val clockStyle = remember(typography.displayLarge, clockShadow) {
         typography.displayLarge.copy(
-            fontSize = 76.sp,
-            lineHeight = 78.sp,
             fontWeight = FontWeight.Normal,
             letterSpacing = (-2).sp,
             shadow = clockShadow,
+        )
+    }
+    // El reloj crece con la fuente del sistema, pero se achica si no cabe en
+    // el ancho disponible: antes 76 sp fijos se cortaban con fuente grande.
+    val clockAutoSize = remember {
+        TextAutoSize.StepBased(
+            minFontSize = 32.sp,
+            maxFontSize = 76.sp,
+            stepSize = 2.sp,
         )
     }
     val clockDateStyle = remember(typography.titleMedium, clockShadow) {
@@ -1339,6 +1364,7 @@ private fun LockScreenPreview(
             .clickable(
                 interactionSource = dismissInteraction,
                 indication = null,
+                onClickLabel = stringResource(R.string.detail_preview_close),
                 onClick = onDismiss,
             ),
     ) {
@@ -1379,12 +1405,18 @@ private fun LockScreenPreview(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Text(
                         text = time,
                         style = clockStyle,
                         color = Color.White,
                         maxLines = 1,
+                        softWrap = false,
+                        autoSize = clockAutoSize,
                     )
                     period?.let { suffix ->
                         Text(

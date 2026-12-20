@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,6 +72,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -100,10 +102,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -985,13 +987,17 @@ private fun ToolButton(
             .width(52.dp)
             .clip(EditorToolShape)
             .background(background)
-            .clickable(onClick = onClick)
+            .clickable(
+                onClickLabel = label,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = label,
+            contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(22.dp),
         )
@@ -999,7 +1005,7 @@ private fun ToolButton(
         Text(
             text = label,
             color = contentColor,
-            fontSize = 9.sp,
+            style = MaterialTheme.typography.labelSmall,
             maxLines = 2,
             textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
@@ -1069,9 +1075,15 @@ private fun PreviewModeChip(
     )
     Box(
         modifier = Modifier
+            // El chip se ve compacto, pero el objetivo táctil llega a 48 dp.
+            .minimumInteractiveComponentSize()
             .clip(EditorPillShape)
             .background(container)
-            .clickable(onClick = onClick)
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(
@@ -1300,12 +1312,16 @@ private fun FiltersPanel(
             Column(
                 modifier = Modifier
                     .width(84.dp)
-                    .clickable { onSelect(thumb.preset) },
+                    .selectable(
+                        selected = thumb.preset.id == selectedId,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(thumb.preset) },
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Image(
                     bitmap = image,
-                    contentDescription = presetName,
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(width = 84.dp, height = 140.dp)

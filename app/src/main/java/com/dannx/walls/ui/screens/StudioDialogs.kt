@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Category
@@ -32,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +82,7 @@ internal fun BulkCategoryDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(category.id) }
+                            .clickable(role = Role.Button) { onSelect(category.id) }
                             .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -365,13 +369,17 @@ internal fun CategoryDeleteDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { reassignTo = option.id }
+                                .selectable(
+                                    selected = reassignTo == option.id,
+                                    role = Role.RadioButton,
+                                    onClick = { reassignTo = option.id },
+                                )
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Checkbox(
-                                checked = reassignTo == option.id,
-                                onCheckedChange = { reassignTo = option.id },
+                            RadioButton(
+                                selected = reassignTo == option.id,
+                                onClick = null,
                             )
                             Text(option.name)
                         }
@@ -507,25 +515,23 @@ internal fun CollectionWallsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                selected.value = if (wallpaper.id in selected.value) {
-                                    selected.value - wallpaper.id
-                                } else {
-                                    selected.value + wallpaper.id
-                                }
-                            }
+                            .toggleable(
+                                value = wallpaper.id in selected.value,
+                                role = Role.Checkbox,
+                                onValueChange = { checked ->
+                                    selected.value = if (checked) {
+                                        selected.value + wallpaper.id
+                                    } else {
+                                        selected.value - wallpaper.id
+                                    }
+                                },
+                            )
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
                             checked = wallpaper.id in selected.value,
-                            onCheckedChange = { checked ->
-                                selected.value = if (checked) {
-                                    selected.value + wallpaper.id
-                                } else {
-                                    selected.value - wallpaper.id
-                                }
-                            },
+                            onCheckedChange = null,
                         )
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -681,25 +687,23 @@ internal fun TagCreateDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                selected.value = if (wallpaper.id in selected.value) {
-                                    selected.value - wallpaper.id
-                                } else {
-                                    selected.value + wallpaper.id
-                                }
-                            }
+                            .toggleable(
+                                value = wallpaper.id in selected.value,
+                                role = Role.Checkbox,
+                                onValueChange = { checked ->
+                                    selected.value = if (checked) {
+                                        selected.value + wallpaper.id
+                                    } else {
+                                        selected.value - wallpaper.id
+                                    }
+                                },
+                            )
                             .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
                             checked = wallpaper.id in selected.value,
-                            onCheckedChange = { checked ->
-                                selected.value = if (checked) {
-                                    selected.value + wallpaper.id
-                                } else {
-                                    selected.value - wallpaper.id
-                                }
-                            },
+                            onCheckedChange = null,
                         )
                         Text(
                             wallpaper.title,

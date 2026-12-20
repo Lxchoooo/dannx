@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -57,6 +58,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -313,6 +315,7 @@ private fun CollectionCard(
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
+                role = Role.Button,
                 onClick = onClick,
             ),
         shape = MaterialTheme.shapes.extraLarge,
@@ -496,10 +499,15 @@ private fun CreateCollectionDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onDevice = true },
+                            .selectable(
+                                selected = onDevice,
+                                role = Role.RadioButton,
+                                onClick = { onDevice = true },
+                            )
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = onDevice, onClick = { onDevice = true })
+                        RadioButton(selected = onDevice, onClick = null)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.collection_destination_device),
@@ -515,10 +523,15 @@ private fun CreateCollectionDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onDevice = false },
+                            .selectable(
+                                selected = !onDevice,
+                                role = Role.RadioButton,
+                                onClick = { onDevice = false },
+                            )
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = !onDevice, onClick = { onDevice = false })
+                        RadioButton(selected = !onDevice, onClick = null)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.collection_destination_account),

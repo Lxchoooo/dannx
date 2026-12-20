@@ -15,10 +15,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -74,6 +73,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -117,7 +117,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -192,8 +192,8 @@ private const val PRECACHE_COUNT = 8
  */
 private const val NEW_ROW_COUNT = PRECACHE_COUNT
 
-/** A partir de acá el indicador del hero pasa de puntos a un contador. */
-private const val HERO_INDICATOR_MAX_DOTS = 8
+/** Con más puntos que esto no caben objetivos táctiles de 48 dp en pantallas angostas. */
+private const val HERO_INDICATOR_MAX_DOTS = 6
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -1318,13 +1318,10 @@ private fun HeroPageIndicator(
     val current = state.currentItem.coerceIn(0, count - 1)
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val label = stringResource(R.string.home_hero_page, current + 1, count)
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = label
-        },
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1334,6 +1331,7 @@ private fun HeroPageIndicator(
             if (count <= HERO_INDICATOR_MAX_DOTS) {
                 repeat(count) { index ->
                     val active = index == current
+                    val dotLabel = stringResource(R.string.home_hero_page, index + 1, count)
                     val dotWidth by animateDpAsState(
                         targetValue = if (active) 18.dp else 6.dp,
                         animationSpec = Motion.spatial(reduceMotion),
@@ -1341,19 +1339,23 @@ private fun HeroPageIndicator(
                     )
                     Box(
                         modifier = Modifier
+                            // El punto mide 24 dp de alto, pero el objetivo táctil llega a 48 dp.
+                            .minimumInteractiveComponentSize()
                             .size(24.dp)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                scope.launch {
-                                    state.animateScrollToItem(
-                                        index,
-                                        Motion.spatial(reduceMotion),
-                                    )
-                                }
-                            },
+                            .selectable(
+                                selected = active,
+                                role = Role.Tab,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch {
+                                        state.animateScrollToItem(
+                                            index,
+                                            Motion.spatial(reduceMotion),
+                                        )
+                                    }
+                                },
+                            )
+                            .semantics { contentDescription = dotLabel },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
