@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -80,6 +81,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -210,6 +212,10 @@ fun DetailScreen(
     onPrevious: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
     related: List<Wallpaper> = emptyList(),
+    /** Ids de [related] que llegaron por pHash y llevan la etiqueta «Similares». */
+    relatedSimilarIds: Set<String> = emptySet(),
+    /** Colores locales ya resueltos para las tarjetas relacionadas. */
+    relatedColors: Map<String, WallpaperColor> = emptyMap(),
     onOpenRelated: (Wallpaper) -> Unit = {},
     dominantColor: WallpaperColor? = null,
     onOpenColorFilter: ((WallpaperColor) -> Unit)? = null,
@@ -1014,17 +1020,42 @@ fun DetailScreen(
                         contentPadding = PaddingValues(end = 4.dp),
                     ) {
                         items(items = relatedItems, key = { it.id }) { item ->
-                            WallpaperCard(
-                                wallpaper = item,
-                                isFavorite = false,
-                                onClick = { onOpenRelated(item) },
-                                onToggleFavorite = {},
+                            Box(
                                 modifier = Modifier
                                     .width(116.dp)
                                     .height(174.dp),
-                                showFavorite = false,
-                                compact = true,
-                            )
+                            ) {
+                                WallpaperCard(
+                                    wallpaper = item,
+                                    isFavorite = false,
+                                    onClick = { onOpenRelated(item) },
+                                    onToggleFavorite = {},
+                                    modifier = Modifier.fillMaxSize(),
+                                    showFavorite = false,
+                                    dominantColor = relatedColors[item.id],
+                                    compact = true,
+                                )
+                                if (item.id in relatedSimilarIds) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = Color.Black.copy(alpha = 0.62f),
+                                        contentColor = Color.White,
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(6.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.detail_related_similar_badge),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(
+                                                horizontal = 7.dp,
+                                                vertical = 3.dp,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -419,6 +419,7 @@ fun FavoritesScreen(
                             },
                             selected = isSelected,
                             showFavorite = !selectionMode,
+                            dominantColor = state.wallpaperColors[wallpaper.id],
                             shareImage = !gridState.isScrollInProgress,
                             modifier = Modifier
                                 .fillMaxWidth()

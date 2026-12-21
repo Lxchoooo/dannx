@@ -101,6 +101,8 @@ data class UiState(
     val detailWallpaper: LoadState<Wallpaper>? = null,
     /** Fondos parecidos al del detalle, ya ordenados y sin el actual. */
     val detailRelated: List<Wallpaper> = emptyList(),
+    /** Ids de [detailRelated] encontrados por pHash (no solo por etiquetas). */
+    val detailRelatedSimilarIds: Set<String> = emptySet(),
     val detailCollectionId: String? = null,
     val detailCollection: LoadState<CollectionDetailData>? = null,
     /** Recarga del detalle en curso sin vaciar la grilla (gesto de actualizar). */

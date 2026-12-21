@@ -188,6 +188,7 @@
     <string name="detail_preview">Aperçu sur l\'écran de verrouillage</string>
     <string name="detail_preview_close">Fermer l\'aperçu</string>
     <string name="detail_related_title">Vous aimerez aussi</string>
+    <string name="detail_related_similar_badge">Similaires</string>
     <string name="detail_resolution">%1$d × %2$d</string>
 
     <!-- Settings -->

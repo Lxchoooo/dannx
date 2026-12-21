@@ -81,6 +81,8 @@ import coil3.request.ImageRequest
 import coil3.request.allowRgb565
 import com.dannx.walls.R
 import com.dannx.walls.data.Wallpaper
+import com.dannx.walls.data.WallpaperColor
+import com.dannx.walls.data.placeholderColorWith
 import com.dannx.walls.ui.theme.LocalLiteMode
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
@@ -310,6 +312,8 @@ fun WallpaperCard(
     onLongClick: (() -> Unit)? = null,
     showFavorite: Boolean = true,
     highlightQuery: String? = null,
+    /** Color local ya resuelto para tapar el hueco si falta el del servidor. */
+    dominantColor: WallpaperColor? = null,
     /** Tamaño reducido para filas horizontales, como la de relacionados. */
     compact: Boolean = false,
     /**
@@ -321,6 +325,9 @@ fun WallpaperCard(
     shareImage: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val placeholderColor = remember(wallpaper.placeholderColor, wallpaper.tags, dominantColor) {
+        wallpaper.placeholderColorWith(dominantColor)
+    }
     val reduceMotion = LocalReduceMotion.current
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale = animateFloatAsState(
@@ -719,7 +726,7 @@ private fun WallpaperImage(
                 // El tile ya describe el contenido por el texto superpuesto.
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                placeholderColor = wallpaper.placeholderColor,
+                placeholderColor = placeholderColor,
                 // En la grilla se muestran muchas tarjetas cargando a la vez: el
                 // giro y el fundido se reservan para el hero, que es una sola
                 // imagen grande.
@@ -742,7 +749,7 @@ private fun WallpaperImage(
                     model = thumbModel,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    placeholderColor = wallpaper.placeholderColor,
+                    placeholderColor = placeholderColor,
                     animateLoading = true,
                     crossfadeMillis = 220,
                     modifier = Modifier.fillMaxSize(),
@@ -753,7 +760,7 @@ private fun WallpaperImage(
                     model = heroModel,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    placeholderColor = wallpaper.placeholderColor,
+                    placeholderColor = placeholderColor,
                     animateLoading = !showThumbPlaceholder,
                     crossfadeMillis = 220,
                     onError = if (heroSource != wallpaper.imageUrl) {

@@ -77,6 +77,7 @@ import com.dannx.walls.LoadState
 import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCollection
+import com.dannx.walls.data.placeholderColorWith
 import com.dannx.walls.data.isLocal
 import com.dannx.walls.ui.LocalDockBottomSpace
 import com.dannx.walls.ui.LocalTabScroll
@@ -345,7 +346,7 @@ private fun CollectionCard(
                     model = coverRequest,
                     contentDescription = collection.name,
                     contentScale = ContentScale.Crop,
-                    placeholderColor = cover.placeholderColor,
+                    placeholderColor = cover.placeholderColorWith(),
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

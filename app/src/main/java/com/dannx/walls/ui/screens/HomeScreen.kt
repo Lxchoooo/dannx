@@ -143,6 +143,7 @@ import com.dannx.walls.data.CategoryFeatured
 import com.dannx.walls.data.DefaultCategories
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperColor
+import com.dannx.walls.data.placeholderColorWith
 import com.dannx.walls.ui.components.BackdropGlass
 import com.dannx.walls.ui.components.ColorFilterTray
 import com.dannx.walls.ui.components.EmptyState
@@ -823,6 +824,7 @@ fun HomeScreen(
                     if (daily != null) {
                         HomeDailyCard(
                             wallpaper = daily,
+                            dominantColor = state.wallpaperColors[daily.id],
                             onTap = { onOpenWallpaper(daily) },
                         )
                     }
@@ -914,6 +916,7 @@ fun HomeScreen(
                         icon = Icons.Rounded.Download,
                         wallpapers = state.downloadedWallpapers,
                         favorites = favorites,
+                        dominantColors = state.wallpaperColors,
                         onOpen = onOpenWallpaper,
                         onToggleFavorite = onToggleFavorite,
                     )
@@ -965,6 +968,7 @@ fun HomeScreen(
                         icon = Icons.Rounded.FiberNew,
                         wallpapers = newWallpapers,
                         favorites = favorites,
+                        dominantColors = state.wallpaperColors,
                         onOpen = onOpenWallpaper,
                         onToggleFavorite = onToggleFavorite,
                     )
@@ -1067,6 +1071,7 @@ fun HomeScreen(
                             onClick = { onOpenWallpaper(wallpaper) },
                             onToggleFavorite = { onToggleFavorite(wallpaper.id) },
                             highlightQuery = highlightQuery,
+                            dominantColor = state.wallpaperColors[wallpaper.id],
                             // Mientras la grilla se mueve no se registra la
                             // transición compartida: su seguimiento de límites
                             // compite con el scroll. En reposo se reactiva y el
@@ -1144,6 +1149,7 @@ fun HomeScreen(
 @Composable
 private fun HomeDailyCard(
     wallpaper: Wallpaper,
+    dominantColor: WallpaperColor? = null,
     onTap: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1177,7 +1183,7 @@ private fun HomeDailyCard(
                 },
                 contentDescription = wallpaper.title,
                 contentScale = ContentScale.Crop,
-                placeholderColor = wallpaper.placeholderColor,
+                placeholderColor = wallpaper.placeholderColorWith(dominantColor),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f),
@@ -1222,6 +1228,7 @@ private fun HomeWallpaperRow(
     icon: ImageVector,
     wallpapers: List<Wallpaper>,
     favorites: Set<String>,
+    dominantColors: Map<String, WallpaperColor> = emptyMap(),
     onOpen: (Wallpaper) -> Unit,
     onToggleFavorite: (String) -> Unit,
 ) {
@@ -1258,6 +1265,7 @@ private fun HomeWallpaperRow(
                     modifier = Modifier
                         .width(132.dp)
                         .aspectRatio(9f / 16f),
+                    dominantColor = dominantColors[wallpaper.id],
                     compact = true,
                 )
             }

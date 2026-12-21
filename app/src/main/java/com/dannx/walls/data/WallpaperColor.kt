@@ -104,6 +104,34 @@ private val tagColors = mapOf(
 fun colorFromTags(tags: List<String>): WallpaperColor? =
     allTags(tags).firstNotNullOfOrNull { tagColors[normalizeColorText(it)] }
 
+/**
+ * Color representativo de cada bucket de la paleta para usarlo como fondo
+ * provisional cuando el servidor no guardó un color dominante. No pretende ser
+ * el color exacto: solo evita el rectángulo gris mientras carga.
+ */
+fun WallpaperColor.placeholderHex(): String = when (this) {
+    WallpaperColor.RED -> "#7a3b32"
+    WallpaperColor.ORANGE -> "#8f5a32"
+    WallpaperColor.YELLOW -> "#8f7434"
+    WallpaperColor.GREEN -> "#3f6b4e"
+    WallpaperColor.BLUE -> "#355a7a"
+    WallpaperColor.PURPLE -> "#5c4a7a"
+    WallpaperColor.PINK -> "#8a4d6a"
+    WallpaperColor.BLACK -> "#1f2420"
+    WallpaperColor.GRAY -> "#5c615c"
+}
+
+/**
+ * Placeholder para la UI: prioriza el color dominante guardado en la base y,
+ * si falta, cae al color local resuelto/en las etiquetas.
+ */
+fun Wallpaper.placeholderColorWith(dominantColor: WallpaperColor? = null): String =
+    placeholderColor.ifBlank {
+        dominantColor?.placeholderHex()
+            ?: colorFromTags(tags)?.placeholderHex()
+            ?: ""
+    }
+
 /** Clasifica un píxel ARGB en la paleta del filtro. */
 fun colorBucketFor(argb: Int): WallpaperColor {
     val red = (argb shr 16 and 0xFF) / 255f

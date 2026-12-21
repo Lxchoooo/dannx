@@ -859,6 +859,7 @@ class MainViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("visual", "textual"), model.state.value.detailRelated.map { it.id })
+        assertEquals(setOf("visual"), model.state.value.detailRelatedSimilarIds)
     }
 
     @Test

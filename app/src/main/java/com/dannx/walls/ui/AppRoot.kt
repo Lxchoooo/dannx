@@ -1063,6 +1063,8 @@ private fun MainApp(
                                             }
                                         },
                                         related = state.detailRelated,
+                                        relatedSimilarIds = state.detailRelatedSimilarIds,
+                                        relatedColors = state.wallpaperColors,
                                         dominantColor = state.wallpaperColors[wallpaper.id]
                                             ?: colorFromTags(wallpaper.tags),
                                         onOpenColorFilter = { color ->

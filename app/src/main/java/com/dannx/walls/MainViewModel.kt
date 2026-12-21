@@ -358,7 +358,12 @@ class MainViewModel(
         }
         val current = _state.value
         if (current.detailWallpaperId != wallpaperId && current.detailRelated.isNotEmpty()) {
-            _state.update { it.copy(detailRelated = emptyList()) }
+            _state.update {
+                it.copy(
+                    detailRelated = emptyList(),
+                    detailRelatedSimilarIds = emptySet(),
+                )
+            }
         }
         if (!force) {
             if (current.detailWallpaperId == wallpaperId &&
@@ -456,6 +461,7 @@ class MainViewModel(
                 detailWallpaperId = null,
                 detailWallpaper = null,
                 detailRelated = emptyList(),
+                detailRelatedSimilarIds = emptySet(),
             )
         }
     }
@@ -472,7 +478,12 @@ class MainViewModel(
         // rankings (memoria, caché y servidor).
         val base = relatedCandidates()
         val local = relatedWallpapers(current, base)
-        _state.update { it.copy(detailRelated = local) }
+        _state.update {
+            it.copy(
+                detailRelated = local,
+                detailRelatedSimilarIds = emptySet(),
+            )
+        }
         if (local.size >= RELATED_LIMIT) return
 
         relatedJob = viewModelScope.launch {
@@ -486,7 +497,12 @@ class MainViewModel(
             if (_state.value.detailWallpaperId != current.id) return@launch
             val withCache = relatedWallpapers(current, base + cached)
             if (withCache != _state.value.detailRelated) {
-                _state.update { it.copy(detailRelated = withCache) }
+                _state.update {
+                    it.copy(
+                        detailRelated = withCache,
+                        detailRelatedSimilarIds = emptySet(),
+                    )
+                }
             }
             if (withCache.size >= RELATED_LIMIT || !isOnline() || !api.isConfigured) {
                 return@launch
@@ -498,7 +514,14 @@ class MainViewModel(
                 base + cached + remote.items,
                 preferredIds = remote.visualIds,
             )
-            _state.update { it.copy(detailRelated = ranked) }
+            val rankedIds = ranked.mapTo(HashSet()) { it.id }
+            val similarIds = remote.visualIds.filterTo(HashSet()) { it in rankedIds }
+            _state.update {
+                it.copy(
+                    detailRelated = ranked,
+                    detailRelatedSimilarIds = similarIds,
+                )
+            }
         }
     }
 
@@ -752,6 +775,7 @@ class MainViewModel(
                 detailWallpaperId = null,
                 detailWallpaper = null,
                 detailRelated = emptyList(),
+                detailRelatedSimilarIds = emptySet(),
                 detailCollectionId = null,
                 detailCollection = null,
             )

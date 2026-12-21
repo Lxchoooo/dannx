@@ -76,6 +76,28 @@ class WallpaperColorTest {
     }
 
     @Test
+    fun `placeholder usa el color del servidor y cae al local o a la etiqueta`() {
+        val base = Wallpaper(
+            id = "1",
+            title = "Uno",
+            category = "Abstracto",
+            imageUrl = "",
+            placeholderColor = "#112233",
+            tags = listOf("rojo"),
+        )
+        assertEquals("#112233", base.placeholderColorWith(WallpaperColor.BLUE))
+        assertEquals(
+            WallpaperColor.BLUE.placeholderHex(),
+            base.copy(placeholderColor = "").placeholderColorWith(WallpaperColor.BLUE),
+        )
+        assertEquals("#7a3b32", base.copy(placeholderColor = "").placeholderColorWith(null))
+        assertEquals(
+            "",
+            base.copy(placeholderColor = "", tags = emptyList()).placeholderColorWith(null),
+        )
+    }
+
+    @Test
     fun `matchesColor respeta el modo exacto y el parecido`() {
         assertTrue(WallpaperColor.RED.matchesColor(WallpaperColor.RED, similar = false))
         assertFalse(WallpaperColor.RED.matchesColor(WallpaperColor.ORANGE, similar = false))
