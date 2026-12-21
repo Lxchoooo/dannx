@@ -1,6 +1,9 @@
 package com.dannx.walls.ui
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -134,6 +137,7 @@ import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
 import com.dannx.walls.ui.theme.StandardEasing
 import com.dannx.walls.ui.update.UpdateState
+import com.dannx.walls.update.UpdateNotifier
 import com.dannx.walls.ui.update.UpdateViewModel
 import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.WallpaperFiles
@@ -232,9 +236,34 @@ private fun MainApp(
     )
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val updateAvailable = updateState is UpdateState.Available
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            UpdateNotifier.setEnabled(application, true)
+        } else {
+            updateViewModel.setNotificationsEnabled(false)
+            UpdateNotifier.setEnabled(application, false)
+        }
+    }
+    // En Android 13+ el permiso se pide una vez, sin insistir si se rechaza.
+    LaunchedEffect(Unit) {
+        if (
+            UpdateNotifier.needsNotificationPermission(application) &&
+            updateViewModel.notificationsEnabled.value &&
+            !updateViewModel.notificationPermissionAsked()
+        ) {
+            updateViewModel.markNotificationPermissionAsked()
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     // Se revalida al abrir la app y cada vez que vuelve a primer plano, con
     // un margen corto para no repetir la consulta en cada recreación.
     LifecycleResumeEffect(updateViewModel) {
+        if (updateViewModel.notificationsEnabled.value) {
+            UpdateNotifier.schedule(application)
+        }
+        UpdateNotifier.clear(application)
         updateViewModel.checkOnLaunch(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
         onPauseOrDispose { }
     }

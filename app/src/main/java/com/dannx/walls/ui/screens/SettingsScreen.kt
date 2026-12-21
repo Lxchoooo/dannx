@@ -1,5 +1,6 @@
 package com.dannx.walls.ui.screens
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
@@ -90,6 +92,7 @@ import com.dannx.walls.ui.components.SettingsIcon
 import com.dannx.walls.ui.components.SettingsRow
 import com.dannx.walls.ui.components.StaggeredAppear
 import com.dannx.walls.ui.update.UpdateViewModel
+import com.dannx.walls.update.UpdateNotifier
 import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.formatFileSize
 import com.dannx.walls.util.openUrl
@@ -140,6 +143,8 @@ fun SettingsScreen(
     }
     val launchPromptEnabled by updateViewModel.launchPromptEnabled
         .collectAsStateWithLifecycle()
+    val notificationsEnabled by updateViewModel.notificationsEnabled
+        .collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         onRefreshCacheSize()
         updateViewModel.checkInBackground(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
@@ -161,6 +166,16 @@ fun SettingsScreen(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) onImportBackup(uri) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            UpdateNotifier.setEnabled(context, true)
+        } else {
+            updateViewModel.setNotificationsEnabled(false)
+            UpdateNotifier.setEnabled(context, false)
+        }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -369,6 +384,25 @@ fun SettingsScreen(
                         onCheckedChange = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             updateViewModel.setLaunchPromptEnabled(it)
+                        },
+                    )
+                    SettingsRow(
+                        icon = Icons.Rounded.Notifications,
+                        title = stringResource(R.string.settings_update_notifications),
+                        hint = stringResource(R.string.settings_update_notifications_hint),
+                        checked = notificationsEnabled,
+                        onCheckedChange = { enabled ->
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            updateViewModel.setNotificationsEnabled(enabled)
+                            when {
+                                !enabled -> UpdateNotifier.setEnabled(context, false)
+                                UpdateNotifier.needsNotificationPermission(context) -> {
+                                    notificationPermissionLauncher.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    )
+                                }
+                                else -> UpdateNotifier.setEnabled(context, true)
+                            }
                         },
                     )
                 }

@@ -38,6 +38,21 @@ interface UpdateCheckStore {
     fun launchPromptEnabled(): Boolean = true
 
     fun setLaunchPromptEnabled(enabled: Boolean) = Unit
+
+    /** Aviso en la barra de notificaciones aunque la app esté cerrada. */
+    fun notificationsEnabled(): Boolean = true
+
+    fun setNotificationsEnabled(enabled: Boolean) = Unit
+
+    /** Última versión ya anunciada por notificación. */
+    fun lastNotifiedVersion(): String? = null
+
+    fun markNotified(version: String) = Unit
+
+    /** Si ya se pidió el permiso de notificaciones a la persona. */
+    fun notificationPermissionAsked(): Boolean = false
+
+    fun markNotificationPermissionAsked() = Unit
 }
 
 object NoUpdateCheckStore : UpdateCheckStore {
@@ -88,11 +103,35 @@ class UpdateCheckPrefs(context: Context) : UpdateCheckStore {
         prefs.edit { putBoolean(KEY_LAUNCH_PROMPT_ENABLED, enabled) }
     }
 
+    override fun notificationsEnabled(): Boolean =
+        prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, true)
+
+    override fun setNotificationsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled) }
+    }
+
+    override fun lastNotifiedVersion(): String? =
+        prefs.getString(KEY_LAST_NOTIFIED_VERSION, null)
+
+    override fun markNotified(version: String) {
+        prefs.edit { putString(KEY_LAST_NOTIFIED_VERSION, version) }
+    }
+
+    override fun notificationPermissionAsked(): Boolean =
+        prefs.getBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, false)
+
+    override fun markNotificationPermissionAsked() {
+        prefs.edit { putBoolean(KEY_NOTIFICATION_PERMISSION_ASKED, true) }
+    }
+
     private companion object {
         const val KEY_CACHED_UPDATE = "cached_update"
         const val KEY_DISMISSED_VERSION = "dismissed_version"
         const val KEY_POSTPONE_UNTIL = "postpone_launch_until"
         const val KEY_POSTPONE_VERSION = "postpone_launch_version"
         const val KEY_LAUNCH_PROMPT_ENABLED = "launch_prompt_enabled"
+        const val KEY_NOTIFICATIONS_ENABLED = "notifications_enabled"
+        const val KEY_LAST_NOTIFIED_VERSION = "last_notified_version"
+        const val KEY_NOTIFICATION_PERMISSION_ASKED = "notification_permission_asked"
     }
 }

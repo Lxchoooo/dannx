@@ -402,6 +402,37 @@ class UpdateViewModelTest {
         assertEquals("1.6.0", store.dismissed)
     }
 
+    @Test
+    fun `notifications setting is exposed and persisted`() = runTest(dispatcher) {
+        val store = FakeUpdateCheckStore()
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+        )
+
+        assertTrue(model.notificationsEnabled.value)
+        model.setNotificationsEnabled(false)
+
+        assertTrue(!model.notificationsEnabled.value)
+        assertTrue(!store.notificationsAllowed)
+    }
+
+    @Test
+    fun `notification permission is requested at most once`() = runTest(dispatcher) {
+        val store = FakeUpdateCheckStore()
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+        )
+
+        assertTrue(!model.notificationPermissionAsked())
+        model.markNotificationPermissionAsked()
+        assertTrue(model.notificationPermissionAsked())
+        assertTrue(store.permissionAsked)
+    }
+
     private fun releaseOf(version: String): ReleaseInfo = ReleaseInfo(
         version = version,
         tagName = "v$version",
@@ -419,6 +450,9 @@ class UpdateViewModelTest {
         var postponed: String? = null
         var postponedUntil: Long = 0L
         var enabled = true
+        var notificationsAllowed = true
+        var notifiedVersion: String? = null
+        var permissionAsked = false
 
         override fun read(): CachedUpdate? = cached
 
@@ -446,6 +480,24 @@ class UpdateViewModelTest {
 
         override fun setLaunchPromptEnabled(enabled: Boolean) {
             this.enabled = enabled
+        }
+
+        override fun notificationsEnabled(): Boolean = notificationsAllowed
+
+        override fun setNotificationsEnabled(enabled: Boolean) {
+            notificationsAllowed = enabled
+        }
+
+        override fun lastNotifiedVersion(): String? = notifiedVersion
+
+        override fun markNotified(version: String) {
+            notifiedVersion = version
+        }
+
+        override fun notificationPermissionAsked(): Boolean = permissionAsked
+
+        override fun markNotificationPermissionAsked() {
+            permissionAsked = true
         }
     }
 

@@ -23,6 +23,7 @@ import com.dannx.walls.data.update.UpdateCheckStore
 import com.dannx.walls.data.update.UpdateError
 import com.dannx.walls.data.update.UpdateRepository
 import com.dannx.walls.data.update.isUpdateAvailable
+import com.dannx.walls.update.UPDATE_POSTPONE_MS
 import com.dannx.walls.util.StringResolver
 import com.dannx.walls.util.get
 import com.dannx.walls.util.stringResolver
@@ -44,6 +45,9 @@ class UpdateViewModel(
 
     private val _launchPromptEnabled = MutableStateFlow(checkStore.launchPromptEnabled())
     val launchPromptEnabled: StateFlow<Boolean> = _launchPromptEnabled.asStateFlow()
+
+    private val _notificationsEnabled = MutableStateFlow(checkStore.notificationsEnabled())
+    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
 
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
@@ -170,6 +174,17 @@ class UpdateViewModel(
         }
     }
 
+    fun setNotificationsEnabled(enabled: Boolean) {
+        checkStore.setNotificationsEnabled(enabled)
+        _notificationsEnabled.value = enabled
+    }
+
+    fun notificationPermissionAsked(): Boolean = checkStore.notificationPermissionAsked()
+
+    fun markNotificationPermissionAsked() {
+        checkStore.markNotificationPermissionAsked()
+    }
+
     /** Reintenta la comprobación o la descarga que falló, según el error. */
     fun retry() {
         val error = _state.value as? UpdateState.Error ?: return
@@ -257,7 +272,7 @@ class UpdateViewModel(
         }
         if (version != null) {
             if (current is UpdateState.Available && version == launchPromptVersion) {
-                checkStore.postponeLaunchUntil(now() + POSTPONE_MS, version)
+                checkStore.postponeLaunchUntil(now() + UPDATE_POSTPONE_MS, version)
             } else {
                 checkStore.markDismissed(version)
             }
@@ -361,7 +376,6 @@ class UpdateViewModel(
         private const val DAY_MS = 24L * 60L * 60L * 1000L
         private const val BACKGROUND_CACHE_MS = 5L * 60L * 1000L
         private const val LAUNCH_RECHECK_MS = 60L * 1000L
-        private const val POSTPONE_MS = 3L * 24L * 60L * 60L * 1000L
 
         fun factory(application: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer {

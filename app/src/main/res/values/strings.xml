@@ -268,6 +268,8 @@
     <string name="settings_check_updates">Check for updates</string>
     <string name="settings_update_prompt">Announce updates on open</string>
     <string name="settings_update_prompt_hint">Shows a notice when you open DannX and a new version is available, whatever screen you are on.</string>
+    <string name="settings_update_notifications">Notify updates when closed</string>
+    <string name="settings_update_notifications_hint">Checks for a new version in the background and shows a notification even when DannX is closed.</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_crash_title">Last crash report</string>
     <string name="settings_crash_body">Stored only on this device. Nothing is sent automatically: share it by hand if you want to report the failure.</string>
@@ -286,6 +288,10 @@
     <string name="update_up_to_date_title">You\'re up to date</string>
     <string name="update_up_to_date">DannX %1$s is the latest version available.</string>
     <string name="update_available_title">DannX %1$s is available</string>
+    <string name="update_notification_channel">DannX updates</string>
+    <string name="update_notification_channel_description">Notices when a new DannX version is available.</string>
+    <string name="update_notification_text">Tap to review and install the update.</string>
+    <string name="update_notification_body">DannX %1$s is available. Tap to see what\'s new and install it from the app.</string>
     <string name="update_available_body">You can install it from the app. The download is verified before the Android installer opens.</string>
     <string name="update_notes">What\'s new</string>
     <string name="update_download">Download</string>
