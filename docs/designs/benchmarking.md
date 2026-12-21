@@ -244,13 +244,36 @@ regenerated the profile against `nonMinifiedRelease`: 30,221 lines, now includin
 `EdgeFadesKt`, `ColorFilterTrayKt` and `FeedController`. `app/src/main/baseline-prof.txt`
 holds that output.
 
+## Regeneration (2026-12-21)
+
+After the active-wallpaper theme, the lazy seed reads and the grid image state
+observer, run
+[`50898815446`](https://github.com/Lxchoooo/dannx/actions/runs/50898815446)
+on `main` at `66eb5fc` measured:
+
+| Test | Metric | Median | Min–max | Reference | Δ |
+| --- | --- | --- | --- | --- | --- |
+| `coldStartup` | `timeToInitialDisplayMs` | 658 ms | 633–668 ms | 729 ms | −10% |
+| `warmStartup` | `timeToInitialDisplayMs` | 53.8 ms | 52.9–116.2 ms | 57 ms | −6% |
+| `feedScroll` | `frameCount` | 66 | 65–70 | 72 (2026-12-19 run) | not comparable |
+| `feedScroll` | `frameDurationCpuMs` P50/P90/P95/P99 | 2.0 / 6.6 / 17.5 / 40.5 ms | — | — | first row with frame timing |
+
+Cold startup jumped around again on the emulator (432 ms three days earlier for
+the same reference platform), so treat the cold row as noise rather than a
+regression or an improvement. Warm startup stayed near the previous best and
+the scroll row now reports frame CPU time, which the earlier `frameCount`-only
+observations could not show. The same run generated the profile against
+`nonMinifiedRelease`: 31,462 lines (24,221 `HSPL` rules), which now includes
+the theme and image-state code paths. `app/src/main/baseline-prof.txt` holds
+that output.
+
 ## Current state and next steps
 
 *   The module, the benchmarks and the manual CI job work: run
     [`43752802276`](https://github.com/Lxchoooo/dannx/actions/runs/43752802276)
     finished green and produced the first numbers below.
-*   `baseline-prof.txt` is the generated profile (21,945 `HSPL` rules,
-    regenerated 2026-12-19), replaced automatically when the workflow
+*   `baseline-prof.txt` is the generated profile (24,221 `HSPL` rules,
+    regenerated 2026-12-21), replaced automatically when the workflow
     produces a new one.
 *   Next: compare `CompilationMode.None` against the default mode on the same
     APK to isolate how much of startup comes from the profile, and get the
