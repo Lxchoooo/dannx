@@ -30,11 +30,15 @@ import com.dannx.walls.data.WidgetConfigPrefs
 import com.dannx.walls.data.WidgetSettings
 import com.dannx.walls.data.WidgetShape
 import com.dannx.walls.data.WidgetSource
-import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -93,6 +97,7 @@ internal fun currentWidgetSizeDp(options: Bundle, portrait: Boolean): Pair<Int, 
 internal suspend fun loadWidgetWallpaper(
     context: Context,
     settings: WidgetSettings,
+    seed: Int = 0,
 ): Wallpaper? {
     val prefs = Prefs(context)
     val api = WallsApi(context, prefs)
@@ -126,11 +131,12 @@ internal suspend fun loadWidgetWallpaper(
                     .firstOrNull { it.id == collectionId }?.wallpaperIds
                 ?: emptyList()
             if (ids.isEmpty()) return null
-            val pickedId = RotationPicker.pick(ids, "") ?: return null
-            // Seed by widget id so different widgets don't always coincide.
-            val seeded = ids[(UUID.nameUUIDFromBytes(pickedId.toByteArray()).hashCode()
-                and Int.MAX_VALUE) % ids.size]
-            val resolved = if (seeded == pickedId) seeded else seeded
+            // Cada widget muestra una foto distinta de la colección y la
+            // conserva durante el día aunque se redimensione o reconfigure.
+            val resolved = RotationPicker.pickSeeded(
+                ids,
+                seed.toLong() + LocalDate.now().toEpochDay(),
+            ) ?: return null
             cache.readWallpapers().firstOrNull { it.id == resolved }
                 ?: api.loadWallpapersByIds(listOf(resolved)).firstOrNull()
         }
@@ -151,32 +157,33 @@ internal suspend fun loadWidgetWallpaper(
  */
 class DailyWallpaperWidget : AppWidgetProvider() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        if (appWidgetIds.isEmpty()) return
         val pending = goAsync()
+        val pendingJobs = appWidgetIds.map { widgetId ->
+            // Si llega otra actualización para este widget, la anterior se
+            // cancela y no puede pisar el resultado con una fuente vieja.
+            updateJobs.remove(widgetId)?.cancel()
+            val job = scope.launch {
+                try {
+                    updateWidget(context, appWidgetManager, widgetId)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(TAG, "No se pudo actualizar el widget $widgetId", error)
+                }
+            }
+            updateJobs[widgetId] = job
+            job.invokeOnCompletion { updateJobs.remove(widgetId, job) }
+            job
+        }
         scope.launch {
             try {
-                appWidgetIds.forEach { widgetId ->
-                    try {
-                        updateWidget(context, appWidgetManager, widgetId)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        Log.w(TAG, "No se pudo actualizar el widget $widgetId", error)
-                    }
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                // Sin red ni fondo disponible el widget queda con su fondo
-                // neutro; la próxima actualización del sistema lo reintenta.
-                // Se registra para poder diagnosticar desde logcat.
-                Log.w(TAG, "No se pudo actualizar el widget", error)
+                pendingJobs.joinAll()
             } finally {
                 pending.finish()
             }
@@ -199,12 +206,28 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         manager: AppWidgetManager,
         widgetId: Int,
     ) {
-        val settings = WidgetConfigPrefs(context).widgetSettings(widgetId)
-        val wallpaper = loadWidgetWallpaper(context, settings)
-        if (wallpaper == null) {
-            Log.w(TAG, "Sin fondo disponible para el widget")
+        val store = WidgetConfigPrefs(context)
+        val settings = store.widgetSettings(widgetId)
+        // Un fallo de red o de la imagen no debe dejar la vista anterior ni el
+        // placeholder: se dibuja la silueta con el degradado y el título.
+        val wallpaper = try {
+            loadWidgetWallpaper(context, settings, widgetId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "No se pudo resolver el fondo del widget $widgetId", error)
+            null
         }
-        val bitmap = wallpaper?.let { loadWidgetBitmap(context, it) }
+        val bitmap = wallpaper?.let { picked ->
+            try {
+                loadWidgetBitmap(context, picked)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "No se pudo cargar la imagen del widget $widgetId", error)
+                null
+            }
+        }
         val launch = PendingIntent.getActivity(
             context,
             widgetId,
@@ -240,6 +263,10 @@ class DailyWallpaperWidget : AppWidgetProvider() {
             titleTypeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_bold),
         )
         val views = buildWidgetViews(context, art.fitWidgetBudget(), fullTitle, launch)
+        // Si mientras se descargaba cambió la configuración, la actualización
+        // que corresponde ya está en curso: esta no debe sobrescribirla.
+        currentCoroutineContext().ensureActive()
+        if (store.widgetSettings(widgetId) != settings) return
         try {
             manager.updateAppWidget(widgetId, views)
         } catch (error: TransactionTooLargeException) {
@@ -267,12 +294,17 @@ class DailyWallpaperWidget : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val store = WidgetConfigPrefs(context)
-        appWidgetIds.forEach { store.removeWidgetSettings(it) }
+        appWidgetIds.forEach {
+            updateJobs.remove(it)?.cancel()
+            store.removeWidgetSettings(it)
+        }
         super.onDeleted(context, appWidgetIds)
     }
 
     private companion object {
         const val TAG = "DailyWidget"
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val updateJobs = ConcurrentHashMap<Int, Job>()
     }
 }
 

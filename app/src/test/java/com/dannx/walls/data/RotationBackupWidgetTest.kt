@@ -51,6 +51,16 @@ class RotationBackupWidgetTest {
     }
 
     @Test
+    fun `seeded pick is stable per seed and covers the pool`() {
+        val ids = listOf("a", "b", "c", " ")
+        assertEquals("b", RotationPicker.pickSeeded(ids, 1))
+        assertEquals("b", RotationPicker.pickSeeded(ids, 7))
+        assertEquals("c", RotationPicker.pickSeeded(ids, 2))
+        assertEquals("a", RotationPicker.pickSeeded(ids, -3))
+        assertNull(RotationPicker.pickSeeded(emptyList(), 0))
+    }
+
+    @Test
     fun `candidates resolves each source`() {
         assertEquals(
             listOf("f1"),

@@ -156,6 +156,17 @@ object RotationPicker {
         return choice[random.nextInt(choice.size)]
     }
 
+    /**
+     * Elección estable entre [candidates]: la misma semilla devuelve siempre
+     * el mismo id y semillas distintas reparten entre todo el conjunto.
+     */
+    fun pickSeeded(candidates: List<String>, seed: Long): String? {
+        val pool = candidates.filter { it.isNotBlank() }.distinct()
+        if (pool.isEmpty()) return null
+        val index = ((seed % pool.size) + pool.size) % pool.size
+        return pool[index.toInt()]
+    }
+
     /** Resolves candidate ids for [settings] from local state. */
     fun candidates(
         settings: RotationSettings,

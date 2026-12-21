@@ -61,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,6 +132,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 WidgetConfigScreen(
                     initial = initial,
                     isEditing = isEditing,
+                    widgetId = widgetId,
                     previewSizeDp = previewSizeDp,
                     onSave = { settings ->
                         store.saveWidgetSettings(widgetId, settings)
@@ -170,13 +172,14 @@ private sealed interface CollectionsUiState {
 private fun WidgetConfigScreen(
     initial: WidgetSettings,
     isEditing: Boolean,
+    widgetId: Int,
     previewSizeDp: Pair<Int, Int>,
     onSave: (WidgetSettings) -> Unit,
     onCancel: () -> Unit,
 ) {
-    var source by remember { mutableStateOf(initial.source) }
-    var collectionId by remember { mutableStateOf(initial.collectionId) }
-    var shape by remember { mutableStateOf(initial.shape) }
+    var source by rememberSaveable { mutableStateOf(initial.source) }
+    var collectionId by rememberSaveable { mutableStateOf(initial.collectionId) }
+    var shape by rememberSaveable { mutableStateOf(initial.shape) }
     val context = LocalContext.current
     var collectionsState by remember {
         mutableStateOf<CollectionsUiState>(CollectionsUiState.Loading)
@@ -214,6 +217,7 @@ private fun WidgetConfigScreen(
                 loadWidgetWallpaper(
                     context,
                     WidgetSettings(source = source, collectionId = collectionId),
+                    widgetId,
                 )?.let { loadWidgetBitmap(context, it) }
             }.getOrNull()
         }
