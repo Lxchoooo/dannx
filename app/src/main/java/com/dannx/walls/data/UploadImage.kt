@@ -9,6 +9,8 @@ import android.os.Build
 import androidx.core.graphics.scale
 import com.dannx.walls.util.extensionForMime
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
@@ -177,13 +179,34 @@ internal fun prepareUploadImage(
 
     if (declared in ALLOWED_MIME && (knownSize == null || knownSize <= maxBytes)) {
         val file = File(dir, "upload-${System.nanoTime()}.${extensionForMime(declared)}")
-        if (copyToFile(context, uri, file, maxBytes) != null) {
+        if (copyToFile(context, uri, file, maxBytes) != null && stripImageMetadata(file)) {
             val (width, height) = readBounds(context, uri)
             return PreparedImage(file, declared, extensionForMime(declared), width, height)
         }
         file.delete()
     }
     return convertToJpeg(context, uri, dir, maxBytes)
+}
+
+private fun stripImageMetadata(file: File): Boolean {
+    if (!NativeMetadata.loaded) return false
+    val clean = File(file.parentFile, "${file.name}.clean")
+    clean.delete()
+    return try {
+        if (!NativeMetadata.sanitizeFile(file.absolutePath, clean.absolutePath)) {
+            clean.delete()
+            return false
+        }
+        if (!clean.isFile || clean.length() <= 0L) {
+            clean.delete()
+            return false
+        }
+        Files.move(clean.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        true
+    } catch (_: Exception) {
+        clean.delete()
+        false
+    }
 }
 
 /** SHA-256 del archivo preparado, en hexadecimal minúscula. */
