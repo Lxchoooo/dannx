@@ -1,0 +1,62 @@
+name: SQL security checks
+
+# Ejecuta las pruebas de RLS y de las RPC de pHash contra Supabase en cada
+# cambio de esquema. El script corre en una transacción con ROLLBACK, así que no
+# modifica datos. Requiere SUPABASE_ACCESS_TOKEN y SUPABASE_PROJECT_REF.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sql-security.yml"
+      - "docs/migraciones/**"
+      - "scripts/sql/verify_security.sql"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-sql-security
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check configuration
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ -z "$ACCESS_TOKEN" ]; then
+            echo "::error::Faltan SUPABASE_PROJECT_REF (variable) o SUPABASE_ACCESS_TOKEN (secret)."
+            exit 1
+          fi
+
+      - name: Verify RLS and perceptual functions
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          jq -Rs '{query: .}' scripts/sql/verify_security.sql > verify.json
+          status=$(curl -sS -o verify-response.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @verify.json)
+          cat verify-response.json
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Fallaron las comprobaciones de seguridad SQL (HTTP $status)."
+            exit 1
+          fi
+          if ! grep -q "seguridad SQL verificada" verify-response.json; then
+            echo "::error::Las comprobaciones de seguridad SQL no se ejecutaron."
+            exit 1
+          fi
+          echo "Seguridad SQL y RLS verificadas."

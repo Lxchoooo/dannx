@@ -92,7 +92,7 @@ mismo orden. Todos los archivos son idempotentes: repetirlos no rompe nada.
 
 ## 6. Verificar
 
-Cada ejecución del workflow termina con tres comprobaciones:
+Cada ejecución del workflow termina con cuatro comprobaciones:
 
 1. **Estructura**: columnas, RLS, funciones y restricciones esperadas.
 2. **Etiquetas** (`scripts/sql/verify_tags.sql`): guarda un fondo real, comprueba
@@ -100,6 +100,12 @@ Cada ejecución del workflow termina con tres comprobaciones:
 3. **Anónimo** (`scripts/sql/verify_anon.sql`): intenta escribir con el rol
    `anon`; cada intento tiene que fallar. Si alguno pasa, la sentencia levanta un
    error y la transacción se revierte.
+4. **Seguridad SQL** (`scripts/sql/verify_security.sql`): en una transacción con
+   `ROLLBACK` comprueba que `anon` solo lea fondos activos, que
+   `get_similar_wallpapers` no exponga `phash` ni fondos archivados/borrados y
+   que `find_duplicate_wallpapers` quede reservada al admin. El workflow
+   **SQL security checks** la ejecuta automáticamente en `main` cuando cambian
+   migraciones o el script.
 
 Fuera del workflow:
 
@@ -141,3 +147,6 @@ select user_id, created_at from public.admins;
 | `20261121_query_guards.sql` | `statement_timeout` y `pg_stat_statements` |
 | `20261221_admin_tag_rpcs.sql` | RPC de etiquetas en uso y quitar etiqueta de una selección |
 | `20261221_admin_storage_usage.sql` | RPC de peso de cada fondo y espacio usado en Storage |
+| `20261221_wallpaper_phash.sql` | Hash perceptual (`phash`) de los fondos |
+| `20261222_similar_and_placeholder.sql` | Fondos similares públicos, duplicados admin y color dominante |
+| `20261223_public_read_policy.sql` | Cierra la lectura pública de fondos archivados o en papelera |

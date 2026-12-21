@@ -254,3 +254,25 @@ jobs:
             echo "::error::Las comprobaciones de permisos anónimos no se ejecutaron."
             exit 1
           fi
+
+      - name: Verify RLS and perceptual functions
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          jq -Rs '{query: .}' scripts/sql/verify_security.sql > security.json
+          status=$(curl -sS -o security-response.json -w '%{http_code}' \
+            -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @security.json)
+          cat security-response.json
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Fallaron las comprobaciones de seguridad SQL (HTTP $status)."
+            exit 1
+          fi
+          if ! grep -q "seguridad SQL verificada" security-response.json; then
+            echo "::error::Las comprobaciones de seguridad SQL no se ejecutaron."
+            exit 1
+          fi
