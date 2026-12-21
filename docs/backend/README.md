@@ -140,3 +140,4 @@ select user_id, created_at from public.admins;
 | `20261120_storage_bucket.sql` | Bucket `wallpapers` para instalaciones nuevas |
 | `20261121_query_guards.sql` | `statement_timeout` y `pg_stat_statements` |
 | `20261221_admin_tag_rpcs.sql` | RPC de etiquetas en uso y quitar etiqueta de una selección |
+| `20261221_admin_storage_usage.sql` | RPC de peso de cada fondo y espacio usado en Storage |
