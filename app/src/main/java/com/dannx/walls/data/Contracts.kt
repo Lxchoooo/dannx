@@ -55,13 +55,6 @@ const val CollectionNameLimit = 80
 const val CollectionDescriptionLimit = 2000
 
 /**
- * Fallo de una edición con su mensaje listo para la pantalla. Permite
- * repasar errores puntuales (una categoría reservada, un título vacío) sin
- * acoplar la interfaz a los detalles internos.
- */
-class StudioEditException(message: String) : Exception(message)
-
-/**
  * Contrato de los datos remotos. Permite probar el ViewModel con un fake.
  */
 interface WallpapersRepository {

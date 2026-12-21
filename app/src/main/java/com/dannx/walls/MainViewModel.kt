@@ -2,7 +2,6 @@ package com.dannx.walls
 
 import android.app.Application
 import android.net.Uri
-import android.util.Log
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -16,17 +15,12 @@ import com.dannx.walls.data.AppCacheStore
 import com.dannx.walls.data.AppSettings
 import com.dannx.walls.data.AppearancePrefs
 import com.dannx.walls.data.AppearanceStore
-import com.dannx.walls.data.BulkTagLimit
-import com.dannx.walls.data.CategoryAll
-import com.dannx.walls.data.CategoryFeatured
 import com.dannx.walls.data.ColorCachePrefs
 import com.dannx.walls.data.ColorCacheStore
 import com.dannx.walls.data.ColorContrast
 import com.dannx.walls.data.ColorPaletteStyle
 import com.dannx.walls.data.CoilImageCache
 import com.dannx.walls.data.CoilWallpaperColorResolver
-import com.dannx.walls.data.CollectionDescriptionLimit
-import com.dannx.walls.data.CollectionNameLimit
 import com.dannx.walls.data.Connectivity
 import com.dannx.walls.data.DannXError
 import com.dannx.walls.data.EDITOR_CACHE_FOLDER
@@ -36,15 +30,12 @@ import com.dannx.walls.data.FeedCacheStore
 import com.dannx.walls.data.FolderCache
 import com.dannx.walls.data.InMemoryAppearanceStore
 import com.dannx.walls.data.LiveMotion
-import com.dannx.walls.data.LOCAL_COLLECTION_OWNER
 import com.dannx.walls.data.LOCAL_COLLECTION_PREFIX
 import com.dannx.walls.data.LocalStore
 import com.dannx.walls.data.NoColorCacheStore
 import com.dannx.walls.data.Prefs
 import com.dannx.walls.data.SHARED_CACHE_FOLDER
-import com.dannx.walls.data.StudioEditException
 import com.dannx.walls.data.TagCategory
-import com.dannx.walls.data.TagsLimit
 import com.dannx.walls.data.ThemeMode
 import com.dannx.walls.data.UPLOADS_CACHE_FOLDER
 import com.dannx.walls.data.WALLPAPER_TMP_FOLDER
@@ -57,22 +48,17 @@ import com.dannx.walls.data.WallpaperColorResolver
 import com.dannx.walls.data.WallpaperFilter
 import com.dannx.walls.data.WallpapersRepository
 import com.dannx.walls.data.WidgetSource
-import com.dannx.walls.data.WidgetSettings
 import com.dannx.walls.data.InMemoryWidgetConfigStore
 import com.dannx.walls.data.WidgetConfigStore
 import com.dannx.walls.data.WidgetConfigPrefs
 import com.dannx.walls.data.InMemoryRotationStore
 import com.dannx.walls.data.RotationStore
 import com.dannx.walls.data.RotationSource
-import com.dannx.walls.data.RotationSettings
 import com.dannx.walls.data.RotationPrefs
 import com.dannx.walls.data.RotationInterval
 import com.dannx.walls.data.WallsApi
-import com.dannx.walls.data.allTags
-import com.dannx.walls.data.collectTagValues
 import com.dannx.walls.data.isLocal
 import com.dannx.walls.data.mergeDistinctBy
-import com.dannx.walls.data.mergeTagCatalog
 import com.dannx.walls.util.WallpaperFiles
 import com.dannx.walls.util.WallpaperTarget
 import com.dannx.walls.util.StringResolver
@@ -80,7 +66,6 @@ import com.dannx.walls.util.get
 import com.dannx.walls.util.stringResolver
 import java.io.File
 import java.util.Locale
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -89,10 +74,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
@@ -122,8 +104,6 @@ class MainViewModel(
     private var detailJob: Job? = null
     private var detailToken = 0
     private var relatedJob: Job? = null
-    private var studioJob: Job? = null
-    private var uploadJob: Job? = null
     private var favoritesJob: Job? = null
     private var downloadsJob: Job? = null
     /** Inicio de sesión y restauración: se cancelan al cerrar sesión. */
@@ -145,7 +125,6 @@ class MainViewModel(
             tagCatalog = savedState.get<List<String>>(KEY_TAG_CATALOG) ?: emptyList(),
             color = WallpaperColor.fromKey(savedState.get<String>(KEY_COLOR)),
             similarColors = savedState.get<Boolean>(KEY_COLOR_SIMILAR) ?: false,
-            selectedUploadUri = savedState.get<String>(KEY_UPLOAD_URI),
             themeMode = appearance.themeMode(),
             liteMode = appearance.liteMode(),
             liveMotion = appearance.liveMotion(),
@@ -570,7 +549,6 @@ class MainViewModel(
         val state = _state.value
         return buildList {
             addAll(state.wallpapers)
-            addAll(state.adminWallpapers)
             state.dailyWallpaper?.let { add(it) }
         }
     }
@@ -600,13 +578,9 @@ class MainViewModel(
         return collected
     }
     private fun UiState.wallpaperById(id: String): Wallpaper? =
-        (wallpapers + adminWallpapers).firstOrNull { it.id == id }
+        wallpapers.firstOrNull { it.id == id }
             ?: (detailWallpaper as? LoadState.Content<Wallpaper>)?.data?.takeIf { it.id == id }
 
-    fun setSelectedUploadUri(uri: String?) {
-        savedState[KEY_UPLOAD_URI] = uri
-        _state.update { it.copy(selectedUploadUri = uri) }
-    }
 
     /**
      * Completa la pestaña de Favoritos con los fondos guardados que no están en
@@ -710,64 +684,13 @@ class MainViewModel(
         }
     }
 
-    fun signIn(email: String, password: String) {
-        if (email.isBlank() || password.isBlank()) {
-            _state.update { it.copy(message = strings.get(R.string.msg_enter_credentials)) }
-            return
-        }
-        authJob = viewModelScope.launch {
-            _state.update { it.copy(authBusy = true) }
-            try {
-                val session = api.signIn(email, password)
-                val collections = loadCollectionsOrEmpty(_state.value.collectionItems)
-                _state.update {
-                    it.copy(
-                        authBusy = false,
-                        session = session,
-                        sessionValidated = true,
-                        collectionItems = collections,
-                        collections = if (collections.isEmpty()) {
-                            LoadState.Empty
-                        } else {
-                            LoadState.Content(collections)
-                        },
-                        message = strings.get(R.string.msg_signed_in, session.email),
-                        messageAction = null,
-                    )
-                }
-                // StudioScreen observa el cambio de sesión y dispara la carga
-                // del Estudio una sola vez.
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-            }
-        }
-    }
-
-    /**
-     * Señal en la memoria del proceso de que la pantalla señuelo se abrió en
-     * esta corrida de la app. Al girar el teléfono el ViewModel sobrevive y la
-     * marca sigue en pie; si Android recreó el proceso, arranca en false y la
-     * navegación vuelve al Inicio en lugar de restaurar pantallas privadas.
-     */
-    private var decoyOpenedInThisProcess = false
-
-    val decoyVisited: Boolean
-        get() = decoyOpenedInThisProcess
-
-    fun rememberDecoyOpened() {
-        decoyOpenedInThisProcess = true
-    }
-
     fun signOut() {
         authJob?.cancel()
-        studioJob?.cancel()
         feedController.cancelFeedLoads()
         detailJob?.cancel()
         collectionsController.cancelDetailLoad()
-        uploadJob?.cancel()
         favoritesJob?.cancel()
         wallpaperActionsController.cancelAction()
-        decoyOpenedInThisProcess = false
         // Revocar en el servidor antes de borrar el token local: un token
         // copiado no debe seguir vivo tras cerrar sesión. El descifrado del
         // Keystore y el borrado de la sesión corren en IO.
@@ -780,7 +703,6 @@ class MainViewModel(
         prefs.removeFavorites(prefs.favorites())
         prefs.clearRecentSearches()
         prefs.clearDownloads()
-        savedState[KEY_UPLOAD_URI] = null
         val fallback = mergedWithLocal(
             _state.value.collectionItems.filter { it.isLocal || it.isPublic },
         )
@@ -789,8 +711,6 @@ class MainViewModel(
                 session = null,
                 sessionValidated = false,
                 sessionRestoring = false,
-                adminWallpapers = emptyList(),
-                trashWallpapers = emptyList(),
                 favorites = emptySet(),
                 recentSearches = emptyList(),
                 downloadedIds = emptySet(),
@@ -801,11 +721,7 @@ class MainViewModel(
                 } else {
                     LoadState.Content(fallback)
                 },
-                selectedUploadUri = null,
-                uploading = false,
                 refreshing = false,
-                authBusy = false,
-                studioBusy = false,
                 collectionBusy = false,
                 message = strings.get(R.string.msg_signed_out),
                 messageAction = null,
@@ -836,1441 +752,6 @@ class MainViewModel(
         }
     }
 
-    fun uploadWallpaper(
-        uri: Uri,
-        title: String,
-        category: String,
-        categoryId: String?,
-        tags: List<String>,
-        collectionId: String?,
-    ) {
-        uploadJob = viewModelScope.launch {
-            _state.update { it.copy(uploading = true) }
-            try {
-                val outcome = api.uploadWallpaper(
-                    uri = uri,
-                    title = title,
-                    category = category,
-                    categoryId = categoryId,
-                    tags = tags,
-                    collectionId = collectionId,
-                )
-                if (outcome.alreadyExists) {
-                    _state.update {
-                        it.copy(
-                            uploading = false,
-                            message = strings.get(R.string.msg_wallpaper_exists),
-                            messageAction = null,
-                        )
-                    }
-                    return@launch
-                }
-                val created = outcome.wallpaper
-                val collections = loadCollectionsOrEmpty(_state.value.collectionItems)
-                _state.update {
-                    val updatedWallpapers = listOf(created) +
-                        it.wallpapers.filterNot { w -> w.id == created.id }
-                    it.copy(
-                        uploading = false,
-                        feed = LoadState.Content(updatedWallpapers),
-                        wallpapers = updatedWallpapers,
-                        adminWallpapers = listOf(created) +
-                            it.adminWallpapers.filterNot { w -> w.id == created.id },
-                        tagCatalog = mergeTagCatalog(it.tagCatalog, listOf(created)),
-                        collectionItems = collections,
-                        collections = if (collections.isEmpty()) {
-                            LoadState.Empty
-                        } else {
-                            LoadState.Content(collections)
-                        },
-                        uploadSuccessCount = it.uploadSuccessCount + 1,
-                        message = if (outcome.warning != null) {
-                            strings.get(R.string.msg_uploaded_without_collection)
-                        } else {
-                            strings.get(R.string.msg_wallpaper_published)
-                        },
-                        messageAction = null,
-                    )
-                }
-            } catch (error: CancellationException) {
-                _state.update { it.copy(uploading = false) }
-                throw error
-            } catch (error: Exception) {
-                Log.w("DannX", "No se pudo subir el wallpaper", error)
-                _state.update { it.afterError(error, error.uploadMessage()) }
-            }
-        }
-    }
-
-    /**
-     * Carga la lista completa del Estudio, incluyendo fondos archivados.
-     */
-    fun loadStudio() {
-        val current = _state.value
-        if (current.isDemo) {
-            _state.update { it.copy(adminWallpapers = it.wallpapers) }
-            return
-        }
-        if (current.session == null) return
-        studioJob?.cancel()
-        studioJob = viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                val walls = api.loadAdminWallpapers()
-                val categories = loadCategoriesOrEmpty(_state.value.categories)
-                _state.update {
-                    it.copy(
-                        adminWallpapers = walls.filterNot { w -> w.isDeleted },
-                        trashWallpapers = walls.filter { w -> w.isDeleted },
-                        categories = categories,
-                        studioBusy = false,
-                    )
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-            }
-        }
-    }
-
-    fun saveAppSettings(tagline: String, bannerText: String, bannerEnabled: Boolean) {
-        val clean = AppSettings(
-            tagline = tagline,
-            bannerText = bannerText,
-            bannerEnabled = bannerEnabled,
-        ).normalized()
-        if (_state.value.isDemo) {
-            prefs.saveAppSettings(clean)
-            _state.update {
-                it.copy(
-                    appSettings = clean,
-                    message = strings.get(R.string.msg_app_settings_saved),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                val saved = api.saveAppSettings(clean)
-                prefs.saveAppSettings(saved)
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        appSettings = saved,
-                        message = strings.get(R.string.msg_app_settings_saved),
-                    )
-                }
-            } catch (error: Exception) {
-                _state.update { it.afterError(error) }
-            }
-        }
-    }
-
-    fun createCategory(name: String) {
-        val clean = name.trim().take(40)
-        if (clean.isBlank()) {
-            _state.update { it.copy(message = strings.get(R.string.msg_category_name_required)) }
-            return
-        }
-        if (isReservedCategoryName(clean)) {
-            _state.update { it.copy(message = strings.get(R.string.msg_name_reserved)) }
-            return
-        }
-        val position = (_state.value.categories.maxOfOrNull { it.position } ?: -1) + 1
-        if (_state.value.isDemo) {
-            val created = WallpaperCategory(
-                id = "local-category-${UUID.randomUUID()}",
-                name = clean,
-                position = position,
-            )
-            _state.update {
-                it.copy(
-                    categories = it.categories + created,
-                    message = strings.get(R.string.msg_category_created, clean),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                val created = api.createCategory(clean, position)
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        categories = (it.categories + created)
-                            .distinctBy { c -> c.id }
-                            .sortedWith(compareBy({ c -> c.position }, { c -> c.name })),
-                        message = strings.get(R.string.msg_category_created, created.name),
-                    )
-                }
-            } catch (error: Exception) {
-                _state.update {
-                    it.afterError(error)
-                }
-            }
-        }
-    }
-
-    fun updateCategory(categoryId: String, name: String) {
-        val category = _state.value.categories.firstOrNull { it.id == categoryId } ?: return
-        val clean = name.trim().take(40)
-        if (clean.isBlank()) {
-            _state.update { it.copy(message = strings.get(R.string.msg_category_name_required)) }
-            return
-        }
-        if (isReservedCategoryName(clean)) {
-            _state.update { it.copy(message = strings.get(R.string.msg_name_reserved)) }
-            return
-        }
-        if (_state.value.isDemo) {
-            _state.update {
-                it.copy(
-                    categories = it.categories.map { c ->
-                        if (c.id == categoryId) c.copy(name = clean) else c
-                    },
-                    wallpapers = it.wallpapers.map { w ->
-                        if (w.categoryId == categoryId) w.copy(category = clean) else w
-                    },
-                    adminWallpapers = it.adminWallpapers.map { w ->
-                        if (w.categoryId == categoryId) w.copy(category = clean) else w
-                    },
-                    message = strings.get(R.string.msg_category_updated),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                val updated = api.updateCategory(categoryId, clean, category.position)
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        categories = it.categories.map { c ->
-                            if (c.id == categoryId) updated else c
-                        },
-                        wallpapers = it.wallpapers.map { w ->
-                            if (w.categoryId == categoryId) w.copy(category = updated.name) else w
-                        },
-                        adminWallpapers = it.adminWallpapers.map { w ->
-                            if (w.categoryId == categoryId) w.copy(category = updated.name) else w
-                        },
-                        message = strings.get(R.string.msg_category_renamed),
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun moveCategory(categoryId: String, direction: Int) {
-        if (direction == 0) return
-        val ordered = _state.value.categories.sortedBy { it.position }
-        val index = ordered.indexOfFirst { it.id == categoryId }
-        if (index < 0) return
-        val targetIndex = index + direction
-        if (targetIndex !in ordered.indices) return
-
-        val reordered = ordered.toMutableList().apply {
-            val item = removeAt(index)
-            add(targetIndex, item)
-        }.mapIndexed { position, category -> category.copy(position = position) }
-        val oldPositions = ordered.associate { it.id to it.position }
-        val changed = reordered.filter { oldPositions[it.id] != it.position }
-
-        if (_state.value.isDemo) {
-            _state.update {
-                it.copy(
-                    categories = reordered,
-                    message = strings.get(R.string.msg_order_updated),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                changed.forEach { category ->
-                    api.updateCategory(category.id, category.name, category.position)
-                }
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        categories = reordered,
-                        message = strings.get(R.string.msg_order_updated),
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun deleteCategory(categoryId: String, reassignToId: String? = null) {
-        val category = _state.value.categories.firstOrNull { it.id == categoryId } ?: return
-        val affected = _state.value.studioWallpapers.filter { it.categoryId == categoryId }
-        val target = _state.value.categories.firstOrNull { it.id == reassignToId }
-        if (affected.isNotEmpty() && target == null) {
-            _state.update {
-                it.copy(
-                    message = strings.get(
-                        R.string.msg_category_delete_blocked,
-                        category.name,
-                        affected.size,
-                    ),
-                )
-            }
-            return
-        }
-        if (_state.value.isDemo) {
-            _state.update {
-                it.copy(
-                    categories = it.categories.filterNot { c -> c.id == categoryId },
-                    wallpapers = it.wallpapers.map { w ->
-                        if (w.categoryId == categoryId && target != null) {
-                            w.copy(categoryId = target.id, category = target.name)
-                        } else {
-                            w
-                        }
-                    },
-                    adminWallpapers = it.adminWallpapers.map { w ->
-                        if (w.categoryId == categoryId && target != null) {
-                            w.copy(categoryId = target.id, category = target.name)
-                        } else {
-                            w
-                        }
-                    },
-                    tagCategories = it.tagCategories.mapNotNull { rule ->
-                        when {
-                            rule.categoryId != categoryId -> rule
-                            target != null -> rule.copy(
-                                categoryId = target.id,
-                                categoryName = target.name,
-                            )
-                            else -> null
-                        }
-                    },
-                    message = strings.get(R.string.msg_category_deleted, category.name),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.deleteCategory(
-                    id = categoryId,
-                    targetId = target?.id,
-                    targetName = target?.name,
-                )
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        categories = it.categories.filterNot { c -> c.id == categoryId },
-                        wallpapers = it.wallpapers.map { w ->
-                            if (w.categoryId == categoryId && target != null) {
-                                w.copy(categoryId = target.id, category = target.name)
-                            } else {
-                                w
-                            }
-                        },
-                        adminWallpapers = it.adminWallpapers.map { w ->
-                            if (w.categoryId == categoryId && target != null) {
-                                w.copy(categoryId = target.id, category = target.name)
-                            } else {
-                                w
-                            }
-                        },
-                        tagCategories = it.tagCategories.mapNotNull { rule ->
-                            when {
-                                rule.categoryId != categoryId -> rule
-                                target != null -> rule.copy(
-                                    categoryId = target.id,
-                                    categoryName = target.name,
-                                )
-                                else -> null
-                            }
-                        },
-                        message = strings.get(R.string.msg_category_deleted, category.name),
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun updateWallpaper(
-        wallpaperId: String,
-        title: String,
-        category: String,
-        categoryId: String?,
-        author: String,
-        tags: List<String>,
-        featured: Boolean,
-    ) {
-        viewModelScope.launch {
-            try {
-                updateWallpaperNow(
-                    wallpaperId = wallpaperId,
-                    title = title,
-                    categoryInput = category,
-                    categoryId = categoryId,
-                    author = author,
-                    tags = tags,
-                    featured = featured,
-                )
-                _state.update { it.copy(message = strings.get(R.string.msg_wallpaper_updated)) }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                _state.update { it.afterError(error) }
-            }
-        }
-    }
-
-    /**
-     * Guarda una edición de fondo y devuelve el wallpaper actualizado. La usa
-     * la hoja de edición con la pantalla de espera y Reintentar; al confirmar
-     * el servidor, esparce los nuevos datos por todas las pantallas y la caché
-     * para que no quede ningún dato viejo a la vista.
-     */
-    suspend fun updateWallpaperNow(
-        wallpaperId: String,
-        title: String,
-        categoryInput: String,
-        categoryId: String?,
-        author: String,
-        tags: List<String>,
-        featured: Boolean,
-    ): Wallpaper {
-        val cleanTags = tags.map { it.trim() }
-            .filter { it.isNotBlank() }
-            .distinctBy { it.lowercase(Locale.ROOT) }
-        val cleanAuthor = author.trim().ifBlank { "DannX" }.take(60)
-        val cleanTitle = title.trim().take(120)
-        val current = _state.value.studioWallpapers.firstOrNull { it.id == wallpaperId }
-            ?: throw StudioEditException(strings.get(R.string.error_unexpected))
-        val resolved = resolveCategoryForEdit(current, categoryInput, categoryId)
-        val nextFeaturedPosition = when {
-            featured && !current.featured ->
-                (_state.value.studioWallpapers.filter { it.featured }
-                    .maxOfOrNull { it.featuredPosition } ?: -1) + 1
-            else -> current.featuredPosition
-        }
-        if (_state.value.isDemo) {
-            val updated = current.copy(
-                title = cleanTitle,
-                category = resolved.first,
-                categoryId = resolved.second,
-                author = cleanAuthor,
-                tags = cleanTags,
-                featured = featured,
-                featuredPosition = nextFeaturedPosition,
-            )
-            applyWallpaperUpdates(listOf(updated))
-            return updated
-        }
-        val updated = api.updateWallpaper(
-            wallpaperId = wallpaperId,
-            title = cleanTitle,
-            category = resolved.first,
-            categoryId = resolved.second,
-            author = cleanAuthor,
-            tags = cleanTags,
-            featured = featured,
-            featuredPosition = nextFeaturedPosition,
-        )
-        applyWallpaperUpdates(listOf(updated))
-        return updated
-    }
-
-    /**
-     * Cierra la pareja (nombre, id) de la categoría elegida en el editor:
-     * texto que coincide con una de la lista usa su id; texto igual al nombre
-     * actual conserva el id previo; texto nuevo crea la categoría antes de
-     * tocar el fondo. El texto vacío conserva la categoría que ya tenía.
-     */
-    private suspend fun resolveCategoryForEdit(
-        current: Wallpaper,
-        categoryInput: String,
-        categoryId: String?,
-    ): Pair<String, String?> {
-        val typed = categoryInput.trim().take(40)
-        if (typed.isBlank()) {
-            return current.category to current.categoryId
-        }
-        val existing = _state.value.categories.firstOrNull {
-            it.name.equals(typed, ignoreCase = true)
-        }
-        if (existing != null) return existing.name to existing.id
-        if (categoryId != null && current.category.equals(typed, ignoreCase = true)) {
-            return typed to categoryId
-        }
-        val created = createCategoryNow(typed)
-        return created.name to created.id
-    }
-
-    /**
-     * Crea una categoría y la devuelve sin avisar en pantalla: la llama el
-     * editor cuando se guarda con una categoría que todavía no existe. Si
-     * falla, la edición entera queda con su error y sin tocar el fondo.
-     */
-    suspend fun createCategoryNow(name: String): WallpaperCategory {
-        val clean = name.trim().take(40)
-        if (clean.isBlank()) {
-            throw StudioEditException(strings.get(R.string.msg_category_name_required))
-        }
-        if (isReservedCategoryName(clean)) {
-            throw StudioEditException(strings.get(R.string.msg_name_reserved))
-        }
-        _state.value.categories.firstOrNull { it.name.equals(clean, ignoreCase = true) }
-            ?.let { return it }
-        val position = (_state.value.categories.maxOfOrNull { it.position } ?: -1) + 1
-        if (_state.value.isDemo) {
-            val created = WallpaperCategory(
-                id = "local-category-" + UUID.randomUUID().toString(),
-                name = clean,
-                position = position,
-            )
-            _state.update { it.copy(categories = it.categories + created) }
-            return created
-        }
-        try {
-            val created = api.createCategory(clean, position)
-            _state.update {
-                it.copy(
-                    categories = (it.categories + created)
-                        .distinctBy { c -> c.id }
-                        .sortedWith(compareBy({ c -> c.position }, { c -> c.name })),
-                )
-            }
-            return created
-        } catch (error: Exception) {
-            if (error is CancellationException) throw error
-            throw StudioEditException(error.userMessage())
-        }
-    }
-
-    /**
-     * Esparce wallpapers editados por todo el estado: listas del Estudio y del
-     * feed, detalle de fondo, detalle de colección y caché del feed. Es el
-     * punto único para que una edición se vea al instante en cada pantalla.
-     */
-    private suspend fun applyWallpaperUpdates(updates: List<Wallpaper>) {
-        if (updates.isEmpty()) return
-        val byId = updates.associateBy { it.id }
-        _state.update { state ->
-            val detailWallpaper = (state.detailWallpaper as? LoadState.Content<Wallpaper>)
-                ?.takeIf { it.data.id in byId }
-                ?.let { content -> LoadState.Content(byId.getValue(content.data.id)) }
-            val detailCollection = (state.detailCollection as? LoadState.Content<CollectionDetailData>)
-                ?.takeIf { content -> content.data.wallpapers.any { it.id in byId } }
-                ?.let { content ->
-                    LoadState.Content(
-                        content.data.copy(
-                            wallpapers = content.data.wallpapers.map { byId[it.id] ?: it },
-                        ),
-                    )
-                }
-            state.copy(
-                wallpapers = state.wallpapers.map { byId[it.id] ?: it },
-                adminWallpapers = state.adminWallpapers.map { byId[it.id] ?: it },
-                tagCatalog = mergeTagCatalog(state.tagCatalog, updates),
-                detailWallpaper = detailWallpaper ?: state.detailWallpaper,
-                detailCollection = detailCollection ?: state.detailCollection,
-            )
-        }
-        runCatching {
-            val cached = cache.readWallpapers()
-            if (cached.any { it.id in byId }) {
-                cache.writeWallpapers(cached.map { byId[it.id] ?: it })
-            }
-        }
-    }
-
-    /** Cierra el resumen de una corrida de edición de tags en bloque. */
-    fun clearBulkResult() {
-        _state.update { it.copy(bulkResult = null) }
-    }
-
-    /** Reemplaza el tag en las listas del fondo sin repetirlo. */
-    private fun Wallpaper.withBulkTag(tag: String, add: Boolean): Wallpaper {
-        val lowered = tag.lowercase(Locale.ROOT)
-        val without = tags.filterNot { it.lowercase(Locale.ROOT) == lowered }
-        return copy(tags = if (add) without + tag else without)
-    }
-
-    /**
-     * Editar tags de varios fondos a la vez: agrega el tag al final de cada
-     * uno (sin repetir) o lo quita. Hace una petición por fondo con a lo sumo
-     * tres en paralelo y muestra el progreso en pantalla; ante un fallo, ese
-     * fondo queda como está y queda en la lista para reintentarlo.
-     */
-    fun bulkEditTags(ids: List<String>, tag: String, add: Boolean) {
-        // Un índice por id evita comparar cada selección con toda la lista del
-        // Estudio, que hasta ahora era O(seleccionados × fondos).
-        val studioById = _state.value.studioWallpapers.associateBy { it.id }
-        val targets = ids.asSequence()
-            .distinct()
-            .take(BulkTagLimit)
-            .mapNotNull { studioById[it] }
-            .toList()
-        val cleanTag = tag.trim().trimStart('#').trim().take(24)
-        if (targets.isEmpty() || cleanTag.isBlank()) return
-        _state.update { it.copy(bulkResult = null, bulkProgress = null) }
-        viewModelScope.launch {
-            if (_state.value.isDemo) {
-                val updated = targets.map { it.withBulkTag(cleanTag, add) }
-                applyWallpaperUpdates(updated)
-                _state.update {
-                    it.copy(
-                        bulkResult = BulkTagResult(
-                            tag = cleanTag,
-                            add = add,
-                            saved = updated.size,
-                            failed = emptyList(),
-                        ),
-                    )
-                }
-                return@launch
-            }
-            var done = 0
-            _state.update { it.copy(bulkProgress = 0 to targets.size) }
-            val saved = mutableListOf<Wallpaper>()
-            val failed = mutableListOf<String>()
-            val semaphore = Semaphore(3)
-            val jobs = targets.map { wallpaper ->
-                launch {
-                    semaphore.withPermit {
-                        val newTags = when {
-                            add && wallpaper.tags.size >= TagsLimit -> null
-                            else -> wallpaper.withBulkTag(cleanTag, add).tags
-                        }
-                        try {
-                            val updated = when (newTags) {
-                                null -> null
-                                else -> api.updateWallpaper(
-                                    wallpaperId = wallpaper.id,
-                                    title = wallpaper.title,
-                                    category = wallpaper.category,
-                                    categoryId = wallpaper.categoryId,
-                                    author = wallpaper.author,
-                                    tags = newTags,
-                                    featured = wallpaper.featured,
-                                    featuredPosition = wallpaper.featuredPosition,
-                                )
-                            }
-                            if (updated != null) saved += updated
-                        } catch (error: Exception) {
-                            if (error is CancellationException) throw error
-                            failed += wallpaper.id
-                        } finally {
-                            done += 1
-                            _state.update {
-                                it.copy(bulkProgress = done to targets.size)
-                            }
-                        }
-                    }
-                }
-            }
-            jobs.joinAll()
-            applyWallpaperUpdates(saved)
-            _state.update { state ->
-                state.copy(
-                    bulkProgress = null,
-                    bulkResult = BulkTagResult(
-                        tag = cleanTag,
-                        add = add,
-                        saved = saved.size,
-                        failed = failed,
-                    ),
-                )
-            }
-        }
-    }
-
-    fun replaceWallpaperImage(wallpaperId: String, uri: Uri) {
-        val wallpaper = _state.value.studioWallpapers.firstOrNull { it.id == wallpaperId } ?: return
-        if (_state.value.isDemo) {
-            _state.update {
-                val updated = wallpaper.copy(imageUrl = uri.toString(), thumbUrl = "")
-                it.copy(
-                    wallpapers = it.wallpapers.map { w -> if (w.id == wallpaperId) updated else w },
-                    adminWallpapers = it.adminWallpapers.map { w ->
-                        if (w.id == wallpaperId) updated else w
-                    },
-                    message = strings.get(R.string.msg_image_updated),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                val updated = api.replaceWallpaperImage(wallpaper, uri)
-                removeFromWallpaperCache(setOf(wallpaperId))
-                clearDailyIfWithdrawn(setOf(wallpaperId))
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        wallpapers = it.wallpapers.map { w ->
-                            if (w.id == wallpaperId) updated else w
-                        },
-                        adminWallpapers = it.adminWallpapers.map { w ->
-                            if (w.id == wallpaperId) updated else w
-                        },
-                        message = strings.get(R.string.msg_image_replaced),
-                    )
-                }
-            } catch (error: Exception) {
-                _state.update {
-                    it.afterError(error)
-                }
-            }
-        }
-    }
-
-    fun archiveWallpaper(wallpaperId: String, archived: Boolean) {
-        if (_state.value.isDemo) {
-            _state.update {
-                val target = it.studioWallpapers.firstOrNull { w -> w.id == wallpaperId }
-                    ?: return@update it
-                val updated = target.copy(archivedAt = if (archived) "local" else "")
-                val adminUpdated = (it.adminWallpapers.filterNot { w -> w.id == wallpaperId } +
-                    updated).distinctBy { w -> w.id }
-                it.copy(
-                    adminWallpapers = adminUpdated,
-                    wallpapers = if (archived) {
-                        it.wallpapers.filterNot { w -> w.id == wallpaperId }
-                    } else {
-                        (it.wallpapers.filterNot { w -> w.id == wallpaperId } + updated)
-                            .distinctBy { w -> w.id }
-                    },
-                    message = if (archived) {
-                        strings.get(R.string.msg_wallpaper_archived)
-                    } else {
-                        strings.get(R.string.msg_wallpaper_restored)
-                    },
-                )
-            }
-            if (archived) clearDailyIfWithdrawn(setOf(wallpaperId))
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.archiveWallpaper(wallpaperId, archived)
-                if (archived) {
-                    removeFromWallpaperCache(setOf(wallpaperId))
-                    clearDailyIfWithdrawn(setOf(wallpaperId))
-                }
-                _state.update {
-                    val adminUpdated = it.adminWallpapers.map { w ->
-                        if (w.id == wallpaperId) {
-                            w.copy(archivedAt = if (archived) "archivado" else "")
-                        } else {
-                            w
-                        }
-                    }
-                    it.copy(
-                        studioBusy = false,
-                        adminWallpapers = adminUpdated,
-                        wallpapers = if (archived) {
-                            it.wallpapers.filterNot { w -> w.id == wallpaperId }
-                        } else {
-                            it.wallpapers + adminUpdated.filter { w ->
-                                w.id == wallpaperId && !w.isArchived
-                            }
-                        },
-                        message = if (archived) {
-                            strings.get(R.string.msg_wallpaper_archived)
-                        } else {
-                            strings.get(R.string.msg_wallpaper_restored)
-                        },
-                    )
-                }
-            } catch (error: Exception) {
-                _state.update {
-                    it.afterError(error)
-                }
-            }
-        }
-    }
-
-    fun deleteWallpaper(wallpaperId: String) {
-        softDeleteWallpapers(setOf(wallpaperId))
-    }
-
-    fun softDeleteWallpapers(ids: Set<String>) {
-        val targets = _state.value.studioWallpapers.filter { it.id in ids }
-        if (targets.isEmpty()) return
-        val message = if (targets.size == 1) {
-            strings.get(R.string.msg_wallpaper_trashed)
-        } else {
-            strings.get(R.string.msg_wallpapers_trashed)
-        }
-        if (_state.value.isDemo) {
-            _state.update {
-                it.withTrash(targets, message)
-            }
-            viewModelScope.launch {
-                removeFromWallpaperCache(ids)
-                clearDailyIfWithdrawn(ids)
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.softDeleteWallpapers(targets.map { it.id })
-                _state.update {
-                    it.withTrash(targets, message).copy(studioBusy = false)
-                }
-                removeFromWallpaperCache(ids)
-                clearDailyIfWithdrawn(ids)
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun restoreWallpapers(ids: Set<String>) {
-        val targets = _state.value.trashWallpapers.filter { it.id in ids }
-        if (targets.isEmpty()) return
-        val restored = targets.map { it.copy(deletedAt = "") }
-        val message = strings.get(R.string.msg_wallpapers_restored)
-        if (_state.value.isDemo) {
-            _state.update { it.withRestored(restored, message) }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.restoreWallpapers(targets.map { it.id })
-                _state.update {
-                    it.withRestored(restored, message).copy(studioBusy = false)
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun purgeWallpaper(wallpaperId: String) {
-        val wallpaper = _state.value.trashWallpapers.firstOrNull { it.id == wallpaperId } ?: return
-        purgeWallpapers(listOf(wallpaper))
-    }
-
-    fun emptyTrash() {
-        purgeWallpapers(_state.value.trashWallpapers)
-    }
-
-    /**
-     * Borrado definitivo desde la papelera. El registro se borra primero y la
-     * imagen después: si el archivo no se pudo borrar, la lista queda
-     * consistente y se avisa con un mensaje claro.
-     */
-    private fun purgeWallpapers(targets: List<Wallpaper>) {
-        if (targets.isEmpty()) return
-        val ids = targets.map { it.id }.toSet()
-        // El registro se borra siempre; lo único que puede fallar es el
-        // archivo de imagen, y por eso tiene un mensaje aparte.
-        val partialMessage = if (targets.size == 1) {
-            strings.get(R.string.msg_image_delete_failed)
-        } else {
-            strings.get(R.string.msg_image_delete_failed_many)
-        }
-        if (_state.value.isDemo) {
-            viewModelScope.launch {
-                cleanupAfterPurge(ids)
-                _state.update {
-                    it.withPurged(ids, strings.get(R.string.msg_trash_emptied))
-                }
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                var imageFailed = false
-                targets.forEach { wallpaper ->
-                    if (!api.deleteWallpaper(wallpaper)) imageFailed = true
-                }
-                cleanupAfterPurge(ids)
-                _state.update {
-                    it.withPurged(
-                        ids = ids,
-                        message = if (imageFailed) partialMessage else {
-                            strings.get(R.string.msg_trash_emptied)
-                        },
-                    ).copy(studioBusy = false)
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    /**
-     * La caché offline del feed no debe volver a mostrar fondos que ya no
-     * están en el catálogo ni en el Estudio.
-     */
-    private suspend fun removeFromWallpaperCache(ids: Set<String>) {
-        runCatching {
-            cache.writeWallpapers(
-                cache.readWallpapers().filterNot { it.id in ids },
-            )
-        }
-    }
-
-    /**
-     * Quita del teléfono los restos de los fondos borrados: favoritos,
-     * colecciones locales y la caché del feed, para que ningún contador ni
-     * lista queden apuntando a un fondo que ya no existe.
-     */
-    private suspend fun cleanupAfterPurge(ids: Set<String>) {
-        clearDailyIfWithdrawn(ids)
-        prefs.removeFavorites(ids)
-        saveLocalCollections(
-            prefs.localCollections().map { collection ->
-                if (collection.wallpaperIds.none { it in ids }) {
-                    collection
-                } else {
-                    collection.copy(
-                        wallpaperIds = collection.wallpaperIds.filterNot { it in ids },
-                    )
-                }
-            },
-        )
-        removeFromWallpaperCache(ids)
-        runCatching {
-            cache.writeCollections(
-                cache.readCollections().map { collection ->
-                    if (collection.wallpaperIds.none { it in ids }) {
-                        collection
-                    } else {
-                        collection.copy(
-                            wallpaperIds = collection.wallpaperIds.filterNot { it in ids },
-                        )
-                    }
-                },
-            )
-        }
-    }
-
-    /** Si el fondo del día quedó archivado, borrado o purgado, se olvida en memoria y disco. */
-    private fun clearDailyIfWithdrawn(ids: Set<String>) {
-        if (_state.value.dailyWallpaper?.id !in ids) return
-        prefs.clearDailyWallpaper()
-        _state.update { it.copy(dailyWallpaper = null) }
-    }
-
-    private fun UiState.withPurged(ids: Set<String>, message: String): UiState = copy(
-        wallpapers = wallpapers.filterNot { it.id in ids },
-        adminWallpapers = adminWallpapers.filterNot { it.id in ids },
-        trashWallpapers = trashWallpapers.filterNot { it.id in ids },
-        favorites = favorites - ids,
-        favoriteExtras = favoriteExtras.filterNot { it.id in ids },
-        downloadedExtras = downloadedExtras.filterNot { it.id in ids },
-        collectionItems = collectionItems.map { collection ->
-            if (collection.wallpaperIds.none { it in ids }) {
-                collection
-            } else {
-                collection.copy(wallpaperIds = collection.wallpaperIds.filterNot { it in ids })
-            }
-        },
-        detailCollection = (detailCollection as? LoadState.Content<CollectionDetailData>)
-            ?.let { content ->
-                val data = content.data
-                if (
-                    data.collection.wallpaperIds.none { it in ids } &&
-                    data.wallpapers.none { it.id in ids }
-                ) {
-                    content
-                } else {
-                    LoadState.Content(
-                        data.copy(
-                            collection = data.collection.copy(
-                                wallpaperIds = data.collection.wallpaperIds
-                                    .filterNot { it in ids },
-                            ),
-                            wallpapers = data.wallpapers.filterNot { it.id in ids },
-                        ),
-                    )
-                }
-            } ?: detailCollection,
-        dailyWallpaper = if (dailyWallpaper?.id in ids) null else dailyWallpaper,
-        message = message,
-    )
-
-    fun bulkSetFeatured(ids: Set<String>, featured: Boolean) {
-        val targets = _state.value.studioWallpapers.filter { it.id in ids }
-        if (targets.isEmpty()) return
-        var next = (_state.value.studioWallpapers
-            .filter { it.featured && !it.isDeleted }
-            .maxOfOrNull { it.featuredPosition } ?: -1) + 1
-        val updated = targets.associate { wallpaper ->
-            wallpaper.id to wallpaper.copy(
-                featured = featured,
-                featuredPosition = if (featured && !wallpaper.featured) {
-                    next++
-                } else {
-                    wallpaper.featuredPosition
-                },
-            )
-        }
-        val message = strings.get(R.string.msg_wallpapers_updated)
-        if (_state.value.isDemo) {
-            _state.update {
-                it.copy(
-                    wallpapers = it.wallpapers.map { w -> updated[w.id] ?: w },
-                    adminWallpapers = it.adminWallpapers.map { w -> updated[w.id] ?: w },
-                    message = message,
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.bulkSetFeatured(targets.map { it.id }, featured)
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        wallpapers = it.wallpapers.map { w -> updated[w.id] ?: w },
-                        adminWallpapers = it.adminWallpapers.map { w -> updated[w.id] ?: w },
-                        message = message,
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun bulkSetArchived(ids: Set<String>, archived: Boolean) {
-        val targets = _state.value.studioWallpapers.filter { it.id in ids }
-        if (targets.isEmpty()) return
-        if (_state.value.isDemo) {
-            _state.update {
-                it.withBulkArchived(targets, archived).copy(
-                    message = if (archived) {
-                        strings.get(R.string.msg_wallpapers_archived)
-                    } else {
-                        strings.get(R.string.msg_wallpapers_restored)
-                    },
-                )
-            }
-            if (archived) {
-                clearDailyIfWithdrawn(ids)
-                viewModelScope.launch { removeFromWallpaperCache(ids) }
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.bulkSetArchived(targets.map { it.id }, archived)
-                if (archived) {
-                    removeFromWallpaperCache(ids)
-                    clearDailyIfWithdrawn(ids)
-                }
-                _state.update {
-                    it.withBulkArchived(targets, archived).copy(
-                        studioBusy = false,
-                        message = if (archived) {
-                            strings.get(R.string.msg_wallpapers_archived)
-                        } else {
-                            strings.get(R.string.msg_wallpapers_restored)
-                        },
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun bulkDeleteWallpapers(ids: Set<String>) {
-        softDeleteWallpapers(ids)
-    }
-
-    fun bulkSetCategory(ids: Set<String>, categoryId: String) {
-        val category = _state.value.categories.firstOrNull { it.id == categoryId } ?: return
-        val targets = _state.value.studioWallpapers.filter { it.id in ids }
-        if (targets.isEmpty()) return
-        if (_state.value.isDemo) {
-            val updated = targets.associate { wallpaper ->
-                wallpaper.id to wallpaper.copy(
-                    category = category.name,
-                    categoryId = category.id,
-                )
-            }
-            _state.update {
-                it.copy(
-                    wallpapers = it.wallpapers.map { w -> updated[w.id] ?: w },
-                    adminWallpapers = it.adminWallpapers.map { w -> updated[w.id] ?: w },
-                    message = strings.get(
-                        R.string.msg_wallpapers_category_updated,
-                        category.name,
-                    ),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.bulkSetCategory(targets.map { it.id }, category.id)
-                val updated = targets.associate { wallpaper ->
-                    wallpaper.id to wallpaper.copy(
-                        category = category.name,
-                        categoryId = category.id,
-                    )
-                }
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        wallpapers = it.wallpapers.map { w -> updated[w.id] ?: w },
-                        adminWallpapers = it.adminWallpapers.map { w -> updated[w.id] ?: w },
-                        message = strings.get(
-                            R.string.msg_wallpapers_category_updated,
-                            category.name,
-                        ),
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun reorderFeatured(orderedIds: List<String>) {
-        val ids = orderedIds.distinct()
-        if (ids.isEmpty()) return
-        if (_state.value.isDemo) {
-            _state.update {
-                it.withFeaturedOrder(ids).copy(message = strings.get(R.string.msg_order_updated))
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.reorderFeatured(ids)
-                _state.update {
-                    it.withFeaturedOrder(ids).copy(
-                        studioBusy = false,
-                        message = strings.get(R.string.msg_order_updated),
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun moveFeatured(wallpaperId: String, direction: Int) {
-        if (direction == 0) return
-        val ordered = _state.value.studioWallpapers
-            .filter { it.featured && !it.isArchived }
-            .sortedBy { it.featuredPosition }
-        val index = ordered.indexOfFirst { it.id == wallpaperId }
-        if (index < 0) return
-        val targetIndex = index + direction
-        if (targetIndex !in ordered.indices) return
-        val ids = ordered.toMutableList().apply {
-            val item = removeAt(index)
-            add(targetIndex, item)
-        }.map { it.id }
-        reorderFeatured(ids)
-    }
-
-    fun addTag(tag: String, wallpaperIds: List<String>) {
-        val clean = tag.trim().take(40)
-        if (clean.isBlank() || wallpaperIds.isEmpty()) {
-            _state.update {
-                it.copy(message = strings.get(R.string.msg_pick_name_and_wallpaper))
-            }
-            return
-        }
-        val selected = wallpaperIds.toSet()
-        if (_state.value.isDemo) {
-            _state.update {
-                val updated = it.wallpapers.map { w ->
-                    if (w.id in selected) {
-                        w.copy(tags = (w.tags + clean).distinctBy { t -> t.lowercase(Locale.ROOT) })
-                    } else {
-                        w
-                    }
-                }
-                it.copy(
-                    wallpapers = updated,
-                    adminWallpapers = it.adminWallpapers.map { w ->
-                        if (w.id in selected) {
-                            w.copy(tags = (w.tags + clean).distinctBy { t -> t.lowercase(Locale.ROOT) })
-                        } else {
-                            w
-                        }
-                    },
-                    message = strings.get(R.string.msg_tag_applied, clean),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.addTag(clean, wallpaperIds)
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        wallpapers = it.wallpapers.map { w ->
-                            if (w.id in selected) {
-                                w.copy(tags = (w.tags + clean).distinctBy { t -> t.lowercase(Locale.ROOT) })
-                            } else {
-                                w
-                            }
-                        },
-                        adminWallpapers = it.adminWallpapers.map { w ->
-                            if (w.id in selected) {
-                                w.copy(tags = (w.tags + clean).distinctBy { t -> t.lowercase(Locale.ROOT) })
-                            } else {
-                                w
-                            }
-                        },
-                        message = strings.get(R.string.msg_tag_applied, clean),
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    /**
-     * Cambia el nombre de una etiqueta y, si se elige una categoría, la aplica
-     * a todos los fondos que la tienen. Detecta también los tags viejos que
-     * guardan varios hashtags juntos y los separa al guardar.
-     */
-    fun updateTagGroup(oldTag: String, newTag: String, categoryId: String?) {
-        val old = oldTag.trim().trimStart('#').trim()
-        val new = newTag.trim().trimStart('#').trim().take(40)
-        if (old.isBlank() || new.isBlank()) {
-            _state.update { it.copy(message = strings.get(R.string.msg_tag_replace_required)) }
-            return
-        }
-        val category = categoryId
-            ?.takeIf { it.isNotBlank() }
-            ?.let { id -> _state.value.categories.firstOrNull { it.id == id } }
-        val previousRule = _state.value.tagCategories.firstOrNull { rule ->
-            rule.tag.equals(old, ignoreCase = true) ||
-                rule.displayTag.equals(old, ignoreCase = true)
-        }
-        val targets = _state.value.studioWallpapers.filter { wallpaper ->
-            wallpaper.allTagValues.any { it.equals(old, ignoreCase = true) }
-        }
-        // Un cambio solo de mayúsculas también se aplica: así se fusionan dos
-        // etiquetas que se diferenciaban únicamente por cómo estaban escritas.
-        val renamed = new != old
-        if (!renamed && category == null) return
-        if (targets.isEmpty() && category == null) return
-        // La regla se guarda aunque no haya fondos todavía: sirve para los que
-        // se publiquen después.
-        val ruleCategoryId = category?.id ?: previousRule?.categoryId
-        val ruleCategoryName = category?.name ?: previousRule?.categoryName.orEmpty()
-        val nextRules = if (ruleCategoryId.isNullOrBlank()) {
-            _state.value.tagCategories
-        } else {
-            _state.value.tagCategories
-                .filterNot { rule -> rule.tag.equals(new, ignoreCase = true) }
-                .let { rules ->
-                    rules + TagCategory(
-                        tag = new.lowercase(Locale.ROOT),
-                        displayTag = new,
-                        categoryId = ruleCategoryId,
-                        categoryName = ruleCategoryName,
-                    )
-                }
-        }
-        val update: (Wallpaper) -> Wallpaper = { wallpaper ->
-            val tags = wallpaper.allTagValues
-                .map { if (it.equals(old, ignoreCase = true)) new else it }
-                .distinctBy { it.lowercase(Locale.ROOT) }
-                .take(TagsLimit)
-            if (category == null) {
-                wallpaper.copy(tags = tags)
-            } else {
-                wallpaper.copy(tags = tags, category = category.name, categoryId = category.id)
-            }
-        }
-        val updated = targets.map(update)
-        if (_state.value.isDemo) {
-            val byId = updated.associateBy { it.id }
-            _state.update {
-                it.copy(
-                    wallpapers = it.wallpapers.map { w -> byId[w.id] ?: w },
-                    adminWallpapers = it.adminWallpapers.map { w -> byId[w.id] ?: w },
-                    tagCategories = nextRules,
-                ).withTagCatalog().copy(
-                    message = strings.get(
-                        R.string.msg_tag_group_updated,
-                        new,
-                        updated.size,
-                    ),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                if (renamed) api.renameTag(old, new)
-                var applied = updated.size
-                if (!ruleCategoryId.isNullOrBlank()) {
-                    applied = maxOf(applied, api.setTagCategory(listOf(new), ruleCategoryId))
-                    if (renamed && previousRule != null) api.deleteTagCategory(old)
-                }
-                // Los valores guardados como varios hashtags no coinciden con
-                // el renombre exacto del servidor: se normalizan y se guardan.
-                targets.filter { it.allTagValues != it.tags }.forEach { wallpaper ->
-                    val next = update(wallpaper)
-                    api.updateWallpaper(
-                        wallpaperId = wallpaper.id,
-                        title = next.title,
-                        category = next.category,
-                        categoryId = next.categoryId,
-                        author = next.author,
-                        tags = next.tags,
-                        featured = next.featured,
-                        featuredPosition = next.featuredPosition,
-                    )
-                }
-                applyWallpaperUpdates(updated)
-                _state.update {
-                    it.withTagCatalog().copy(
-                        studioBusy = false,
-                        tagCategories = nextRules,
-                        message = strings.get(
-                            R.string.msg_tag_group_updated,
-                            new,
-                            applied,
-                        ),
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun renameTag(oldTag: String, newTag: String) {
-        updateTagGroup(oldTag, newTag, categoryId = null)
-    }
-
-    /**
-     * Quita la regla de una etiqueta sin tocar la categoría que ya tienen sus
-     * fondos: lo aplicado se queda como está.
-     */
-    fun clearTagRule(tag: String) {
-        val clean = tag.trim().trimStart('#').trim()
-        if (clean.isBlank()) return
-        val current = _state.value.tagCategories
-        val rules = current.filterNot { it.tag.equals(clean, ignoreCase = true) }
-        if (rules.size == current.size) return
-        if (_state.value.isDemo) {
-            _state.update {
-                it.copy(
-                    tagCategories = rules,
-                    message = strings.get(R.string.msg_tag_rule_cleared, clean),
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.deleteTagCategory(clean)
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        tagCategories = rules,
-                        message = strings.get(R.string.msg_tag_rule_cleared, clean),
-                    )
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    fun deleteTag(tag: String) {
-        val clean = tag.trim()
-        if (clean.isBlank()) return
-        val remove: (List<String>) -> List<String> = { tags ->
-            allTags(tags).filterNot { it.equals(clean, ignoreCase = true) }
-        }
-        val apply: (Wallpaper) -> Wallpaper = { wallpaper ->
-            val next = remove(wallpaper.tags)
-            if (next == wallpaper.tags) wallpaper else wallpaper.copy(tags = next)
-        }
-        if (_state.value.isDemo) {
-            _state.update {
-                it.copy(
-                    wallpapers = it.wallpapers.map(apply),
-                    adminWallpapers = it.adminWallpapers.map(apply),
-                    tagCategories = it.tagCategories.filterNot { rule ->
-                        rule.tag.equals(clean, ignoreCase = true)
-                    },
-                    message = strings.get(R.string.msg_tag_deleted, clean),
-                ).withTagCatalog()
-            }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(studioBusy = true) }
-            try {
-                api.deleteTag(clean)
-                api.deleteTagCategory(clean)
-                _state.update {
-                    it.copy(
-                        studioBusy = false,
-                        wallpapers = it.wallpapers.map(apply),
-                        adminWallpapers = it.adminWallpapers.map(apply),
-                        tagCategories = it.tagCategories.filterNot { rule ->
-                            rule.tag.equals(clean, ignoreCase = true)
-                        },
-                        message = strings.get(R.string.msg_tag_deleted, clean),
-                    ).withTagCatalog()
-                }
-            } catch (error: Exception) {
-                handleBulkFailure(error)
-            }
-        }
-    }
-
-    /** Recalcula las etiquetas del inicio a partir de los fondos cargados. */
-    private fun UiState.withTagCatalog(): UiState {
-        val items = (wallpapers + adminWallpapers).distinctBy { it.id }
-        val catalog = collectTagValues(items)
-        if (catalog == tagCatalog) return this
-        storeTagCatalog(catalog)
-        return copy(tagCatalog = catalog)
-    }
-
-    /**
-     * Guarda el catálogo de etiquetas para que las chips sigan ahí si Android
-     * cierra el proceso con un filtro activo.
-     */
-    private fun storeTagCatalog(catalog: List<String>) {
-        if (savedState.get<List<String>>(KEY_TAG_CATALOG) != catalog) {
-            savedState[KEY_TAG_CATALOG] = ArrayList(catalog)
-        }
-    }
     /** Mensaje localizado para el usuario, sin texto crudo del servidor. */
     private fun Throwable.userMessage(): String = when (kind()) {
         ErrorKind.OFFLINE -> strings.get(R.string.error_offline)
@@ -2278,12 +759,6 @@ class MainViewModel(
         ErrorKind.SESSION -> strings.get(R.string.error_session)
         ErrorKind.PERMISSION -> strings.get(R.string.error_permission)
         ErrorKind.UNEXPECTED -> strings.get(R.string.error_unexpected)
-    }
-
-    /** Los fallos de carga conservan un mensaje específico para el Estudio. */
-    private fun Throwable.uploadMessage(): String = when (kind()) {
-        ErrorKind.UNEXPECTED -> strings.get(R.string.msg_upload_failed)
-        else -> userMessage()
     }
 
     fun clearMessage() {
@@ -2498,12 +973,9 @@ class MainViewModel(
                             val publicCollections = it.collectionItems.filter {
                                 c -> c.isLocal || c.isPublic
                             }
-                            decoyOpenedInThisProcess = false
                             it.copy(
                                 session = null,
                                 sessionValidated = false,
-                                adminWallpapers = emptyList(),
-                                trashWallpapers = emptyList(),
                                 collectionItems = publicCollections,
                                 collections = if (publicCollections.isEmpty()) {
                                     LoadState.Empty
@@ -2519,18 +991,6 @@ class MainViewModel(
             } finally {
                 _state.update { it.copy(sessionRestoring = false) }
             }
-        }
-    }
-
-    /**
-     * Una operación masiva puede quedar a medias si falla en el servidor. Se
-     * muestra el error y se vuelve a leer el Estudio para no dejar en pantalla
-     * un estado que ya no coincide con la base.
-     */
-    private fun handleBulkFailure(error: Exception) {
-        _state.update { it.afterError(error) }
-        if (_state.value.session != null) {
-            loadStudio()
         }
     }
 
@@ -2632,82 +1092,9 @@ class MainViewModel(
             fallback
         }
 
-    private fun isReservedCategoryName(name: String): Boolean =
-        name.equals("Todos", ignoreCase = true) ||
-            name.equals("Destacados", ignoreCase = true) ||
-            name.equals("All", ignoreCase = true) ||
-            name.equals("Featured", ignoreCase = true) ||
-            name == CategoryAll ||
-            name == CategoryFeatured
-
-    private fun UiState.withBulkArchived(
-        targets: List<Wallpaper>,
-        archived: Boolean,
-    ): UiState {
-        val updated = targets.associate { wallpaper ->
-            wallpaper.id to wallpaper.copy(
-                archivedAt = if (archived) "archivado" else "",
-            )
-        }
-        val admin = (adminWallpapers.map { updated[it.id] ?: it } +
-            updated.values.filter { it.isArchived }).distinctBy { it.id }
-        val feed = if (archived) {
-            wallpapers.filterNot { it.id in updated.keys }
-        } else {
-            (wallpapers.filterNot { it.id in updated.keys } +
-                updated.values.filter { !it.isArchived }).distinctBy { it.id }
-        }
-        return copy(adminWallpapers = admin, wallpapers = feed)
-    }
-
-    private fun UiState.withTrash(
-        targets: List<Wallpaper>,
-        message: String,
-    ): UiState {
-        val ids = targets.map { it.id }.toSet()
-        val trashed = targets.map { it.copy(deletedAt = "local") }
-        return copy(
-            wallpapers = wallpapers.filterNot { it.id in ids },
-            adminWallpapers = adminWallpapers.filterNot { it.id in ids },
-            favoriteExtras = favoriteExtras.filterNot { it.id in ids },
-            downloadedExtras = downloadedExtras.filterNot { it.id in ids },
-            trashWallpapers = (trashWallpapers.filterNot { it.id in ids } + trashed)
-                .distinctBy { it.id },
-            message = message,
-        )
-    }
-
-    private fun UiState.withRestored(
-        restored: List<Wallpaper>,
-        message: String,
-    ): UiState {
-        val ids = restored.map { it.id }.toSet()
-        return copy(
-            adminWallpapers = (adminWallpapers.filterNot { it.id in ids } + restored)
-                .distinctBy { it.id },
-            wallpapers = (wallpapers.filterNot { it.id in ids } +
-                restored.filter { !it.isArchived && !it.isDeleted }).distinctBy { it.id },
-            trashWallpapers = trashWallpapers.filterNot { it.id in ids },
-            message = message,
-        )
-    }
-
-    private fun UiState.withFeaturedOrder(ids: List<String>): UiState {
-        val positions = ids.withIndex().associate { (index, id) -> id to index }
-        val reorder: (List<Wallpaper>) -> List<Wallpaper> = { list ->
-            list.map { wallpaper ->
-                positions[wallpaper.id]?.let { wallpaper.copy(featuredPosition = it) } ?: wallpaper
-            }
-        }
-        return copy(
-            wallpapers = reorder(wallpapers),
-            adminWallpapers = reorder(adminWallpapers),
-        )
-    }
-
     /**
      * Deja la app en un estado coherente después de un error. Si la sesión
-     * venció, se oculta el Estudio y se quitan las colecciones privadas.
+     * venció, se quitan las colecciones privadas.
      */
     private fun UiState.afterError(error: Throwable): UiState =
         afterError(error, error.userMessage())
@@ -2717,7 +1104,6 @@ class MainViewModel(
         message: String,
     ): UiState {
         val expired = error is DannXError.SessionExpired
-        if (expired) decoyOpenedInThisProcess = false
         val publicCollections = if (expired) {
             collectionItems.filter { it.isLocal || it.isPublic }
         } else {
@@ -2728,8 +1114,6 @@ class MainViewModel(
             messageAction = null,
             session = if (expired) null else session,
             sessionValidated = if (expired) false else sessionValidated,
-            adminWallpapers = if (expired) emptyList() else adminWallpapers,
-            trashWallpapers = if (expired) emptyList() else trashWallpapers,
             collectionItems = publicCollections,
             collections = if (expired) {
                 if (publicCollections.isEmpty()) {
@@ -2740,17 +1124,13 @@ class MainViewModel(
             } else {
                 collections
             },
-            uploading = false,
-            authBusy = false,
             collectionBusy = false,
-            studioBusy = false,
         )
     }
 
     companion object {
         private const val KEY_COLOR = "color"
         private const val KEY_COLOR_SIMILAR = "color_similar"
-        private const val KEY_UPLOAD_URI = "upload_uri"
         /** Fondos que muestra la fila de similares en el Detalle. */
         private const val RELATED_LIMIT = 5
 

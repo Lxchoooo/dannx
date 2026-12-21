@@ -590,12 +590,12 @@ class CollectionsController(
 }
 
 private fun UiState.wallpapersFor(collection: WallpaperCollection): List<Wallpaper> {
-    val byId = (wallpapers + adminWallpapers).associateBy { it.id }
+    val byId = wallpapers.associateBy { it.id }
     return collection.wallpaperIds.mapNotNull { byId[it] }
 }
 
 private fun UiState.collectionDetailIsComplete(collection: WallpaperCollection): Boolean {
-    val known = (wallpapers + adminWallpapers).map { it.id }.toSet()
+    val known = wallpapers.map { it.id }.toSet()
     return collection.wallpaperIds.all { it in known }
 }
 

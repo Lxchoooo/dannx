@@ -59,17 +59,6 @@ data class CollectionDetailData(
 )
 
 /**
- * Cierre de una edición de tags en bloque: el tag tocado, si fue alta o baja,
- * cuántos fondos quedaron bien y lista de los que fallaron para reintentos.
- */
-data class BulkTagResult(
-    val tag: String,
-    val add: Boolean,
-    val saved: Int,
-    val failed: List<String>,
-)
-
-/**
  * Estado de una fuente de datos remota: cargando, con contenido, vacía o con
  * error. Reemplaza los booleanos sueltos de carga y error.
  */
@@ -107,8 +96,6 @@ data class UiState(
     val hasMore: Boolean = true,
     val loadMoreError: String? = null,
     val wallpapers: List<Wallpaper> = emptyList(),
-    val adminWallpapers: List<Wallpaper> = emptyList(),
-    val trashWallpapers: List<Wallpaper> = emptyList(),
     val categories: List<WallpaperCategory> = emptyList(),
     val collectionItems: List<WallpaperCollection> = emptyList(),
     val detailWallpaperId: String? = null,
@@ -152,10 +139,8 @@ data class UiState(
     /** La sesión guardada se está leyendo/validando en segundo plano. */
     val sessionRestoring: Boolean = false,
     val isDemo: Boolean = true,
-    val uploading: Boolean = false,
     val onboardingDone: Boolean = false,
     val collectionBusy: Boolean = false,
-    val studioBusy: Boolean = false,
     /** Fondo elegido para hoy en este teléfono; null = tarjeta oculta. */
     val dailyWallpaper: Wallpaper? = null,
     /**
@@ -166,11 +151,6 @@ data class UiState(
     /** Sube cuando la foto del fondo animado está lista para el selector del sistema. */
     val liveReadyTick: Int = 0,
     val collectionCreatedTick: Int = 0,
-    /** Edición en bloque de tags: (fondos editados, total). */
-    val bulkProgress: Pair<Int, Int>? = null,
-    val bulkResult: BulkTagResult? = null,
-    val uploadSuccessCount: Int = 0,
-    val authBusy: Boolean = false,
     val message: String? = null,
     val messageAction: MessageAction? = null,
     val downloadedIds: Set<String> = emptySet(),
@@ -182,7 +162,6 @@ data class UiState(
     val downloadedExtras: List<Wallpaper> = emptyList(),
     val downloadPrompt: DownloadPrompt? = null,
     val offline: Boolean = false,
-    val selectedUploadUri: String? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val liteMode: Boolean = false,
     val liveMotion: LiveMotion = LiveMotion.NORMAL,
@@ -423,20 +402,6 @@ data class UiState(
         } else {
             val id = session?.userId.orEmpty()
             collectionItems.filter { it.isLocal || (id.isNotBlank() && it.ownerId == id) }
-        }
-    }
-
-    // Antes se calculaba en el constructor: cada `copy` del estado (incluidos
-    // los cambios de progreso) recorría el feed completo aunque el Estudio no
-    // estuviera abierto. Ahora se paga solo cuando alguien lo pide.
-    val studioWallpapers: List<Wallpaper> by lazy {
-        if (isDemo) {
-            // El modo demo es el de fábrica: el Estudio se arma con el feed y
-            // los fondos del panel. Fusionar en una pasada evita la lista
-            // concatenada intermedia cada vez que cambia el estado.
-            mergeDistinctBy(wallpapers, adminWallpapers) { it.id }
-        } else {
-            adminWallpapers
         }
     }
 

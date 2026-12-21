@@ -281,9 +281,8 @@ class FeedController(
                     )
                 }
                 val current = state.value
-                val trashedIds = current.trashWallpapers.map { it.id }.toSet()
                 val fresh = loaded.page.items
-                    .filterNot { it.isDeleted || it.id in trashedIds }
+                    .filterNot { it.isDeleted }
                 val collections = mergedWithLocal(
                     loaded.collections ?: current.collectionItems,
                 )
@@ -407,8 +406,6 @@ class FeedController(
                         },
                         session = if (expired) null else it.session,
                         sessionValidated = if (expired) false else it.sessionValidated,
-                        adminWallpapers = if (expired) emptyList() else it.adminWallpapers,
-                        trashWallpapers = if (expired) emptyList() else it.trashWallpapers,
                         message = if (notify) userMessage(error) else it.message,
                         offline = fallbackWallpapers.isNotEmpty() && kind == ErrorKind.OFFLINE,
                         refreshing = false,
@@ -466,8 +463,7 @@ class FeedController(
                     state.update { it.copy(loadingMore = false) }
                     return@launch
                 }
-                val trashedIds = current.trashWallpapers.map { it.id }.toSet()
-                val fresh = page.items.filterNot { it.isDeleted || it.id in trashedIds }
+                val fresh = page.items.filterNot { it.isDeleted }
                 val merged = mergeDistinctBy(current.wallpapers, fresh) { it.id }
                 feedOffset = page.nextOffset
                 state.update {

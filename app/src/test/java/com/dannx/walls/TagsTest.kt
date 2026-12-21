@@ -243,7 +243,7 @@ class TagsTest {
     }
 
     @Test
-    fun `studio tag counts include composite tags`() {
+    fun `tag counts include composite tags`() {
         val wallpapers = listOf(
             Wallpaper("1", "Uno", "Naturaleza", "url", tags = listOf("Cleopatra #queen")),
             Wallpaper("2", "Dos", "Ciudad", "url", tags = listOf("Cleopatra")),
