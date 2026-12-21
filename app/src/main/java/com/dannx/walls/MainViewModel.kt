@@ -1092,6 +1092,12 @@ class MainViewModel(
             fallback
         }
 
+    private fun storeTagCatalog(catalog: List<String>) {
+        if (savedState.get<List<String>>(KEY_TAG_CATALOG) != catalog) {
+            savedState[KEY_TAG_CATALOG] = ArrayList(catalog)
+        }
+    }
+
     /**
      * Deja la app en un estado coherente después de un error. Si la sesión
      * venció, se quitan las colecciones privadas.
