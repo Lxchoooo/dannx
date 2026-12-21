@@ -20,7 +20,7 @@ on:
     - cron: "15 6 * * *"
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 env:
