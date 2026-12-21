@@ -15,6 +15,9 @@ on:
       - "docs/**"
       - "LICENSE"
   workflow_dispatch:
+  # Nightly: solo corre el emulador; lint, tests y build ya corren en cada push.
+  schedule:
+    - cron: "15 6 * * *"
 
 concurrency:
   group: android-${{ github.ref }}
@@ -34,6 +37,7 @@ jobs:
   # instalable: el único artefacto para el teléfono es el release firmado de
   # `build`.
   lint:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -68,6 +72,7 @@ jobs:
           retention-days: 7
 
   tests:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -118,7 +123,8 @@ jobs:
   instrumented:
     if: >-
       github.ref_type == 'tag' ||
-      github.event_name == 'workflow_dispatch'
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -198,9 +204,11 @@ jobs:
   # lintVitalRelease se excluye porque lintDebug ya es la compuerta completa.
   build:
     if: >-
-      github.ref == 'refs/heads/main' ||
-      github.ref_type == 'tag' ||
-      github.event_name == 'workflow_dispatch'
+      github.event_name != 'schedule' && (
+        github.ref == 'refs/heads/main' ||
+        github.ref_type == 'tag' ||
+        github.event_name == 'workflow_dispatch'
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
