@@ -10,6 +10,8 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannx.walls.data.ThemeMode
@@ -36,7 +38,13 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            val windowSizeClass = calculateWindowSizeClass(this)
+            // El tamaño de ventana cambia con la configuración, no con cada
+            // emisión del ViewModel: recalcularlo en cada recomposición de la
+            // raíz sumaba trabajo al abrir la app y al cambiar de pestaña.
+            val configuration = LocalConfiguration.current
+            val windowSizeClass = remember(configuration) {
+                calculateWindowSizeClass(this)
+            }
             DannXTheme(
                 darkTheme = darkTheme,
                 liteMode = state.liteMode,

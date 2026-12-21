@@ -14,10 +14,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +32,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.dannx.walls.R
 import com.dannx.walls.ui.theme.LocalLiteMode
+import kotlinx.coroutines.flow.collect
 
 private val PlaceholderHex = Regex("^#[0-9a-fA-F]{6}$")
 
@@ -90,14 +92,7 @@ fun StatefulImage(
         }
     }
     val painter = rememberAsyncImagePainter(model = request)
-    // En Coil 3 el estado del painter es un StateFlow: sin coleccionarlo, las
-    // comparaciones de tipo nunca se cumplen. Empty es el primer frame, así
-    // que cuenta como cargando igual que Loading.
-    val painterState by painter.state.collectAsState()
     val currentOnError by rememberUpdatedState(onError)
-    LaunchedEffect(painterState) {
-        if (painterState is AsyncImagePainter.State.Error) currentOnError?.invoke()
-    }
     val tint = remember(placeholderColor) { parsePlaceholderColor(placeholderColor) }
     Box(modifier = if (tint != null) modifier.background(tint) else modifier) {
         FoundationImage(
@@ -107,8 +102,13 @@ fun StatefulImage(
             modifier = Modifier.fillMaxSize(),
         )
         if (animateLoading) {
-            // Solo una imagen grande (el hero): sí conviene ver el giro y el
-            // error mientras carga en primer plano.
+            // En Coil 3 el estado del painter es un StateFlow. Solo las
+            // imágenes grandes lo leen en composición para mostrar el giro y
+            // el error mientras cargan en primer plano.
+            val painterState by painter.state.collectAsState()
+            LaunchedEffect(painterState) {
+                if (painterState is AsyncImagePainter.State.Error) currentOnError?.invoke()
+            }
             when (painterState) {
                 is AsyncImagePainter.State.Empty,
                 is AsyncImagePainter.State.Loading -> Box(
@@ -122,12 +122,18 @@ fun StatefulImage(
                 else -> Unit
             }
         } else {
-            // En la grilla no hace falta recomponer la tarjeta cuando la
-            // miniatura pasa de "cargando" a "lista": `Image` ya se redibuja
-            // sola. Con `derivedStateOf` la composición solo se invalida si
-            // aparece un error.
-            val failed by remember(painter) {
-                derivedStateOf { painterState is AsyncImagePainter.State.Error }
+            // En la grilla no se observa el estado en composición: `Image`
+            // ya se redibuja sola al llegar la miniatura. Antes cada tarjeta
+            // se recomponía dos veces (cargando y lista) aunque no hubiera
+            // nada visual que cambiar. El flujo solo toca el estado local si
+            // aparece o desaparece un error.
+            var failed by remember(painter) { mutableStateOf(false) }
+            LaunchedEffect(painter) {
+                painter.state.collect { state ->
+                    val error = state is AsyncImagePainter.State.Error
+                    failed = error
+                    if (error) currentOnError?.invoke()
+                }
             }
             if (failed) ImageError()
         }

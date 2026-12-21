@@ -87,7 +87,7 @@ fun DannXTheme(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // Leer el color del fondo de pantalla es una llamada al sistema: solo se
     // hace cuando de verdad se usa como semilla.
-    val seed = if (useSystemScheme) DefaultSeed else {
+    val seed = if (!dynamicColor || useSystemScheme) DefaultSeed else {
         rememberSeedColor(
             colorSeed = colorSeed,
             darkTheme = darkTheme,
@@ -181,6 +181,10 @@ internal fun rememberSeedColor(
     activeWallpaperColor: String = "",
     activeSystemWallpaperId: Int = -1,
 ): Color {
+    // Un preset explícito no depende del fondo del sistema: devolverlo antes
+    // de registrar el listener y de leer WallpaperManager evita trabajo en el
+    // arranque y en cada cambio de fondo ajeno a la app.
+    parseSeedColor(colorSeed)?.let { return it }
     val context = LocalContext.current
     // Recompute when the system wallpaper changes outside the app, so the
     // palette follows without restarting. Reads stay on the main thread via
@@ -199,20 +203,19 @@ internal fun rememberSeedColor(
     wallpaperTick
     return remember(
         context,
-        colorSeed,
         darkTheme,
         activeWallpaperColor,
         activeSystemWallpaperId,
         wallpaperTick,
     ) {
-        val activeMatches = activeWallpaperColor.isNotBlank() &&
+        val activeMatches = parseSeedColor(activeWallpaperColor) != null &&
             activeSystemWallpaperId >= 0 &&
             currentSystemWallpaperId(context) == activeSystemWallpaperId
         resolveSeedColor(
-            colorSeed = colorSeed,
+            colorSeed = "",
             activeWallpaperColor = activeWallpaperColor,
             activeWallpaperMatches = activeMatches,
-            wallpaperColor = wallpaperSeed(context),
+            wallpaperColor = if (activeMatches) null else wallpaperSeed(context),
         ) ?: systemSeed(context, darkTheme)
     }
 }
