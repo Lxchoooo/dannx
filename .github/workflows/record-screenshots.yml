@@ -39,6 +39,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
 
+      - name: Setup Rust and Android NDK
+        run: bash scripts/setup_rust_android.sh
+
       # El jar de Robolectric se cachea entre corridas: sin caché, cada
       # disparo manual pagaba la descarga de 151 MB (y a veces el reintento
       # por espejo). La clave lleva las coordenadas exactas de abajo; al subir

@@ -18,6 +18,10 @@ By participating, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 - JDK 17.
 - Android SDK 37.1 (API 37 with `compileSdkMinor = 1`, required by Compose
   1.13). The app targets SDK 36 and supports Android 10 (API 29) and newer.
+- Android NDK with Rust and its four Android targets:
+  `aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android`
+  and `i686-linux-android`. `scripts/setup_rust_android.sh` installs the
+  targets and locates or installs the NDK when `sdkmanager` is available.
 - Use the committed Gradle wrapper (`./gradlew`), not a local Gradle install.
 
 The app works with its built-in demo feed. To point it at a Supabase project,
@@ -34,10 +38,11 @@ or in the repository.
 ## Build and test
 
 ```bash
-./gradlew assembleDebug        # debug APK
+./gradlew assembleDebug        # debug APK (builds the Rust JNI core)
 ./gradlew lintDebug            # lint report
 ./gradlew testDebugUnitTest    # JVM unit tests
 ./gradlew assembleRelease      # signed release APK (needs the keystore)
+cargo test --manifest-path rust/Cargo.toml   # native core tests
 ```
 
 `assembleDebug` uses the release keystore when `ANDROID_KEYSTORE_PATH` is set;
@@ -51,6 +56,8 @@ app/src/main/java/com/dannx/walls/
 ├── data/      # API client, cache, preferences, demo feed, retry policy
 ├── ui/        # screens, components, theme, window size classes
 └── util/      # wallpaper files, download/apply helpers, geometry
+rust/          # native JNI core (progressive blur)
+scripts/       # release and native-build helpers
 .github/       # CI workflows and repository automation
 docs/          # screenshots, designs and database migrations
 ```

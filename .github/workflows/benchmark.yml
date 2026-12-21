@@ -45,6 +45,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
 
+      - name: Setup Rust and Android NDK
+        run: bash scripts/setup_rust_android.sh
+
       - name: Assemble the benchmark variants
         run: ./gradlew :benchmark:assembleBenchmark :app:assembleBenchmark
 
@@ -67,6 +70,9 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
+
+      - name: Setup Rust and Android NDK
+        run: bash scripts/setup_rust_android.sh
 
       - name: Enable KVM
         run: |

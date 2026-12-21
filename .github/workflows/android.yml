@@ -50,6 +50,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
 
+      - name: Setup Rust and Android NDK
+        run: bash scripts/setup_rust_android.sh
+
       - name: Lint
         run: ./gradlew lintDebug
 
@@ -80,6 +83,12 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
+
+      - name: Setup Rust and Android NDK
+        run: bash scripts/setup_rust_android.sh
+
+      - name: Rust core tests
+        run: cargo test --manifest-path rust/Cargo.toml --locked
 
       # Robolectric (tests de captura) baja un jar de 151 MB en la primera
       # corrida de cada runner: con caché queda entre corridas. Misma clave
@@ -125,6 +134,9 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
+
+      - name: Setup Rust and Android NDK
+        run: bash scripts/setup_rust_android.sh
 
       - name: Enable KVM
         run: |
@@ -212,6 +224,9 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
+
+      - name: Setup Rust and Android NDK
+        run: bash scripts/setup_rust_android.sh
 
       - name: Restore signing keystore
         env:

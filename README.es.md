@@ -68,6 +68,7 @@ que podés probarla apenas la instalás.
 
 - **Kotlin**
 - **Jetpack Compose** con **Material 3 Expressive**
+- **Rust (JNI)** para el núcleo nativo del desenfoque progresivo
 - **Coil** para cargar imágenes
 - **OkHttp** para la red
 - **MVVM** con un único `UiState`
@@ -96,9 +97,11 @@ Antes de mandar código, leé la
 Al participar aceptás el
 [Código de Conducta](docs/i18n/CODE_OF_CONDUCT.es.md).
 
-¿Querés compilarla? Necesitás JDK 17 y el Android SDK:
+¿Querés compilarla? Necesitás JDK 17, el Android SDK y un Android NDK.
+Instalá una vez los targets de Android de Rust y compilá:
 
 ```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
 ./gradlew assembleDebug
 ```
 

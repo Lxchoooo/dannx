@@ -28,6 +28,24 @@ val releaseStorePassword = configValue("ANDROID_KEYSTORE_PASSWORD")
 val releaseKeyAlias = configValue("ANDROID_KEY_ALIAS")
 val releaseKeyPassword = configValue("ANDROID_KEY_PASSWORD")
 
+val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
+
+val buildRustJniLibs = tasks.register<Exec>("buildRustJniLibs") {
+    group = "build"
+    description = "Compila el núcleo Rust para Android y genera las librerías JNI."
+    workingDir = rootProject.projectDir
+    commandLine(
+        "bash",
+        rootProject.file("scripts/build_rust_android.sh").absolutePath,
+        rustJniLibsDir.get().asFile.absolutePath,
+    )
+    inputs.file(rootProject.file("scripts/build_rust_android.sh"))
+    inputs.file(rootProject.file("rust/Cargo.toml"))
+    inputs.file(rootProject.file("rust/Cargo.lock"))
+    inputs.dir(rootProject.file("rust/src"))
+    outputs.dir(rustJniLibsDir)
+}
+
 android {
     namespace = "com.dannx.walls"
     compileSdk = 37
@@ -146,6 +164,16 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDir(rustJniLibsDir.get().asFile)
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(buildRustJniLibs)
 }
 
 kotlin {

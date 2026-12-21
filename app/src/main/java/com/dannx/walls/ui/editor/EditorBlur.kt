@@ -60,6 +60,23 @@ internal object EditorBlur {
         radius: Int,
         passes: Int = Passes,
     ) {
+        if (NativeBlur.loaded &&
+            runCatching {
+                NativeBlur.boxBlur(pixels, width, height, radius, passes)
+            }.getOrDefault(false)
+        ) {
+            return
+        }
+        kotlinBoxBlur(pixels, width, height, radius, passes)
+    }
+
+    internal fun kotlinBoxBlur(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+        passes: Int = Passes,
+    ) {
         if (radius <= 0 || passes <= 0 || width <= 0 || height <= 0) return
         if (pixels.size < width * height) return
         val temporary = IntArray(width * height)

@@ -32,3 +32,10 @@ licences are reproduced here as required by their terms.
 - **Licence:** Apache License 2.0. See [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt).
 - **Source:** <https://github.com/drewhamilton/Poko>.
 - Runtime annotation dependency of MaterialKolor; not bundled as code.
+
+### jni-rs
+
+- **Licence:** MIT or Apache License 2.0.
+- **Source:** <https://github.com/jni-rs/jni-rs>.
+- Published as `jni`.
+- Used by the native Rust core to expose the progressive blur kernel to Kotlin.

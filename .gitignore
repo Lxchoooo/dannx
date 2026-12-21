@@ -15,4 +15,5 @@ release-keystore/
 *.log
 .cxx/
 .externalNativeBuild/
+rust/target/
 AGENTS.md

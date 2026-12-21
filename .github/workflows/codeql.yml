@@ -42,6 +42,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6.5.0
 
+      - name: Setup Rust and Android NDK
+        run: bash scripts/setup_rust_android.sh
+
       # Kotlin solo se analiza con un build real; "none" no lo cubre.
       - name: Initialize CodeQL
         uses: github/codeql-action/init@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7

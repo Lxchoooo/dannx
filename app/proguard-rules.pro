@@ -19,6 +19,11 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+# El núcleo Rust se enlaza con JNI por nombre de clase y método nativo.
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
+
 # No dejar logs de depuración en el APK de release.
 -assumenosideeffects class android.util.Log {
     public static int v(...);

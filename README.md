@@ -65,6 +65,7 @@ installing.
 
 - **Kotlin**
 - **Jetpack Compose** with **Material 3 Expressive**
+- **Rust (JNI)** for the native progressive blur kernel
 - **Coil** for image loading
 - **OkHttp** for networking
 - **MVVM** with a single `UiState`
@@ -91,9 +92,11 @@ Before sending code, read [CONTRIBUTING.md](CONTRIBUTING.md) or the
 [Spanish guide](docs/i18n/CONTRIBUTING.es.md). By participating you agree to the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Want to build from source? You need JDK 17 and the Android SDK:
+Want to build from source? You need JDK 17, the Android SDK and an Android NDK.
+Install the Rust Android targets once, then build:
 
 ```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
 ./gradlew assembleDebug
 ```
 
