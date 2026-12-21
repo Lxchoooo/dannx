@@ -347,6 +347,10 @@ private fun CollectionCard(
                     contentDescription = collection.name,
                     contentScale = ContentScale.Crop,
                     placeholderColor = cover.placeholderColorWith(),
+                    // La portada es un tile de grilla: el giro y el fundido
+                    // se reservan para imágenes grandes en primer plano.
+                    animateLoading = false,
+                    crossfadeMillis = 0,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
