@@ -225,7 +225,14 @@ private fun WidgetConfigScreen(
 
     val collections = (collectionsState as? CollectionsUiState.Ready)?.items
     val hasUsableCollection = !collections.isNullOrEmpty() && collectionId.isNotBlank()
-    val canSave = source != WidgetSource.COLLECTION || hasUsableCollection
+    // Sin red, una colección ya configurada se conserva: el guardado no debe
+    // quedar bloqueado porque no se pudo releer la lista.
+    val keepsSavedCollection = collections == null &&
+        collectionId.isNotBlank() &&
+        collectionId == initial.collectionId
+    val canSave = source != WidgetSource.COLLECTION ||
+        hasUsableCollection ||
+        keepsSavedCollection
     val previewTitle = if (shape == WidgetShape.ROUNDED) {
         stringResource(widgetTitleRes(source))
     } else {

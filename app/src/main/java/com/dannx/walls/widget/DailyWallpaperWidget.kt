@@ -23,6 +23,7 @@ import com.dannx.walls.MainActivity
 import com.dannx.walls.R
 import com.dannx.walls.data.Prefs
 import com.dannx.walls.data.Wallpaper
+import com.dannx.walls.data.WallpaperFilter
 import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.FeedCache
 import com.dannx.walls.data.RotationPicker
@@ -104,9 +105,10 @@ internal suspend fun loadWidgetWallpaper(
     val cache = FeedCache(context)
     return when (settings.source) {
         WidgetSource.DAILY -> {
-            val today = LocalDate.now().toString()
+            val now = LocalDate.now()
+            val today = now.toString()
             prefs.dailyWallpaper(today) ?: api
-                .loadDailyWallpaper(LocalDate.now().toEpochDay())
+                .loadDailyWallpaper(now.toEpochDay())
                 ?.also { wallpaper ->
                     // Guardar la elección es una optimización para que la app
                     // y el widget coincidan; si fallara, el fondo igual se
@@ -115,7 +117,16 @@ internal suspend fun loadWidgetWallpaper(
                 }
         }
         WidgetSource.RANDOM -> {
-            val feed = cache.readWallpapers()
+            val feed = cache.readWallpapers().ifEmpty {
+                val page = try {
+                    api.loadWallpapersPage(WallpaperFilter(limit = 100))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    null
+                }
+                page?.items.orEmpty()
+            }
             val pickedId = RotationPicker.pick(feed.map { it.id }, "")
                 ?: return null
             feed.firstOrNull { it.id == pickedId }
