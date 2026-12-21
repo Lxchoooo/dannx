@@ -45,6 +45,13 @@ jobs:
       - name: Setup Rust and Android NDK
         run: bash scripts/setup_rust_android.sh
 
+      - name: Usar Kotlin compatible con CodeQL
+        # CodeQL todavía no extrae Kotlin 2.5; el APK sigue compilándose con la
+        # versión del catálogo. Este cambio solo vive en el runner de CodeQL.
+        run: |
+          sed -i -E 's/^kotlin = "[^"]+"$/kotlin = "2.4.21"/' gradle/libs.versions.toml
+          grep -q '^kotlin = "2.4.21"$' gradle/libs.versions.toml
+
       # Kotlin solo se analiza con un build real; "none" no lo cubre.
       - name: Initialize CodeQL
         uses: github/codeql-action/init@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
