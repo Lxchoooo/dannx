@@ -214,6 +214,7 @@
     <string name="settings_open_editor_hint">Ajustez le recadrage et les couleurs avant de définir le fond d\'écran.</string>
     <string name="settings_color">Couleur</string>
     <string name="settings_color_hint">Choisissez une couleur de départ et la façon dont la palette est construite.</string>
+    <string name="settings_color_active_wallpaper_hint">Le thème prend la couleur du fond actif : celui appliqué depuis DannX ou celui du système.</string>
     <string name="settings_color_style">Style de palette</string>
     <string name="settings_color_style_hint">Chaque style construit les couleurs de l\'application différemment à partir de la même couleur.</string>
     <string name="settings_color_contrast">Contraste</string>

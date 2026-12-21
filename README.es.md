@@ -31,6 +31,8 @@ que podés probarla apenas la instalás.
 - Haptics sutiles al actualizar, marcar favoritos y confirmar acciones.
 - Temas claro y oscuro, color dinámico en Android 12+, ícono adaptativo y
   accesos directos en el launcher.
+- La paleta de color puede seguir el fondo activo: al aplicar uno desde DannX,
+  el tema toma automáticamente su color dominante.
 - Accesible: etiquetas para TalkBack, objetivos táctiles de 48 dp y texto que
   escala con el sistema.
 - Bienvenida que se muestra una sola vez, interfaz en inglés, español,

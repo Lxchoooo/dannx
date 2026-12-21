@@ -28,8 +28,10 @@ installing.
 - Smooth, spring-based animations and Material 3 Expressive components.
 - **Lite mode** for older phones or limited data: lighter images and less motion.
 - Subtle haptic feedback on refresh, favourites and confirmations.
-- Light and dark themes, dynamic colour on Android 12+, an adaptive icon and
+- Light and dark themes, dynamic colour on Android 12+, and an adaptive icon and
   home-screen shortcuts.
+- The colour palette can follow the active wallpaper: when you apply one from
+  DannX, the theme picks up its dominant colour automatically.
 - Accessible by default: TalkBack labels, 48 dp touch targets and scalable text.
 - One-time welcome flow, UI in English, Spanish, Portuguese (Brazil), and
   French, and an in-app update check.

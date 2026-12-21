@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.dannx.walls.data.ColorContrast
 import com.dannx.walls.data.ColorPaletteStyle
 import com.dannx.walls.data.WALLPAPER_COLOR_SEED
+import com.dannx.walls.data.currentSystemWallpaperId
 
 internal val DannXShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -65,21 +66,35 @@ fun DannXTheme(
     contrastLevel: ColorContrast = ColorContrast.STANDARD,
     amoled: Boolean = false,
     syncWithWallpaper: Boolean = true,
+    activeWallpaperColor: String = "",
+    activeSystemWallpaperId: Int = -1,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    // Con el color del sistema y el estilo por defecto no hace falta volver a
-    // generar nada: Android ya calculó el esquema que el usuario espera.
+    // Con color del sistema y sin un fondo aplicado desde DannX no hace falta
+    // volver a generar nada: Android ya calculó el esquema que el usuario
+    // espera. Si hay un fondo aplicado desde la app, se usa su color guardado
+    // (validado contra el fondo actual) para que el tema lo siga al instante.
+    val hasActiveWallpaper = activeWallpaperColor.isNotBlank() &&
+        activeSystemWallpaperId >= 0
     val useSystemScheme = dynamicColor &&
         syncWithWallpaper &&
         colorSeed.isBlank() &&
+        !hasActiveWallpaper &&
         paletteStyle == ColorPaletteStyle.TONAL_SPOT &&
         contrastLevel == ColorContrast.STANDARD &&
         !amoled &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // Leer el color del fondo de pantalla es una llamada al sistema: solo se
     // hace cuando de verdad se usa como semilla.
-    val seed = if (useSystemScheme) DefaultSeed else rememberSeedColor(colorSeed, darkTheme)
+    val seed = if (useSystemScheme) DefaultSeed else {
+        rememberSeedColor(
+            colorSeed = colorSeed,
+            darkTheme = darkTheme,
+            activeWallpaperColor = activeWallpaperColor,
+            activeSystemWallpaperId = activeSystemWallpaperId,
+        )
+    }
     val target = remember(
         dynamicColor,
         darkTheme,
@@ -145,11 +160,27 @@ fun DannXTheme(
 }
 
 /**
- * Resuelve de dónde sale el color semilla: un preset guardado, el fondo de
- * pantalla o, como último recurso, el acento del sistema.
+ * Resuelve de dónde sale el color semilla: un preset guardado, el fondo
+ * aplicado desde DannX (el activo) o, como último recurso, el fondo del
+ * sistema y su acento. Devuelve null si no hay ningún color válido.
  */
+internal fun resolveSeedColor(
+    colorSeed: String,
+    activeWallpaperColor: String,
+    activeWallpaperMatches: Boolean,
+    wallpaperColor: Color?,
+): Color? =
+    parseSeedColor(colorSeed)
+        ?: parseSeedColor(activeWallpaperColor).takeIf { activeWallpaperMatches }
+        ?: wallpaperColor
+
 @Composable
-internal fun rememberSeedColor(colorSeed: String, darkTheme: Boolean): Color {
+internal fun rememberSeedColor(
+    colorSeed: String,
+    darkTheme: Boolean,
+    activeWallpaperColor: String = "",
+    activeSystemWallpaperId: Int = -1,
+): Color {
     val context = LocalContext.current
     // Recompute when the system wallpaper changes outside the app, so the
     // palette follows without restarting. Reads stay on the main thread via
@@ -166,8 +197,23 @@ internal fun rememberSeedColor(colorSeed: String, darkTheme: Boolean): Color {
     }
     @Suppress("UNUSED_EXPRESSION")
     wallpaperTick
-    return remember(context, colorSeed, darkTheme, wallpaperTick) {
-        parseSeedColor(colorSeed) ?: wallpaperSeed(context) ?: systemSeed(context, darkTheme)
+    return remember(
+        context,
+        colorSeed,
+        darkTheme,
+        activeWallpaperColor,
+        activeSystemWallpaperId,
+        wallpaperTick,
+    ) {
+        val activeMatches = activeWallpaperColor.isNotBlank() &&
+            activeSystemWallpaperId >= 0 &&
+            currentSystemWallpaperId(context) == activeSystemWallpaperId
+        resolveSeedColor(
+            colorSeed = colorSeed,
+            activeWallpaperColor = activeWallpaperColor,
+            activeWallpaperMatches = activeMatches,
+            wallpaperColor = wallpaperSeed(context),
+        ) ?: systemSeed(context, darkTheme)
     }
 }
 

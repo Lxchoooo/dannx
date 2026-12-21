@@ -214,6 +214,7 @@
     <string name="settings_open_editor_hint">Ajusta el encuadre y los colores antes de poner el fondo.</string>
     <string name="settings_color">Color</string>
     <string name="settings_color_hint">Elige un color de partida y cómo se arma la paleta.</string>
+    <string name="settings_color_active_wallpaper_hint">El tema toma el color del fondo activo: el que aplicaste desde DannX o el del sistema.</string>
     <string name="settings_color_style">Estilo de paleta</string>
     <string name="settings_color_style_hint">Cada estilo arma los colores de la app de forma distinta a partir del mismo color.</string>
     <string name="settings_color_contrast">Contraste</string>

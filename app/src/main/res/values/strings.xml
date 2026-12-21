@@ -214,6 +214,7 @@
     <string name="settings_open_editor_hint">Adjust the crop and colors before setting the wallpaper.</string>
     <string name="settings_color">Color</string>
     <string name="settings_color_hint">Pick a starting color and how the palette is built.</string>
+    <string name="settings_color_active_wallpaper_hint">The theme takes its color from the active wallpaper: the one you applied from DannX or your system wallpaper.</string>
     <string name="settings_color_style">Palette style</string>
     <string name="settings_color_style_hint">Each style builds the app\'s colors differently from the same starting color.</string>
     <string name="settings_color_contrast">Contrast</string>

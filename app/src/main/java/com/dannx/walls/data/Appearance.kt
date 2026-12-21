@@ -1,5 +1,6 @@
 package com.dannx.walls.data
 
+import android.app.WallpaperManager
 import android.content.Context
 import androidx.core.content.edit
 
@@ -23,6 +24,15 @@ interface AppearanceStore {
     fun contrastLevel(): ColorContrast
     fun amoled(): Boolean
     fun syncWithWallpaper(): Boolean
+
+    /** Color dominante del último fondo aplicado desde DannX. */
+    fun activeWallpaperColor(): String
+
+    /**
+     * Id del fondo del sistema que quedó al aplicar el último fondo desde
+     * DannX. Sirve para descartar el color guardado si el fondo cambió afuera.
+     */
+    fun activeSystemWallpaperId(): Int
     fun saveThemeMode(mode: ThemeMode)
     fun saveLiteMode(enabled: Boolean)
     fun saveLiveMotion(motion: LiveMotion)
@@ -32,8 +42,17 @@ interface AppearanceStore {
     fun saveContrastLevel(level: ColorContrast)
     fun saveAmoled(enabled: Boolean)
     fun saveSyncWithWallpaper(enabled: Boolean)
+    fun saveActiveWallpaper(color: String, systemWallpaperId: Int)
+    fun clearActiveWallpaper()
     fun reset()
 }
+
+/** Id del fondo de pantalla principal actual, o -1 si el sistema no lo expone. */
+fun currentSystemWallpaperId(context: Context): Int =
+    runCatching {
+        WallpaperManager.getInstance(context)
+            .getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+    }.getOrDefault(-1)
 
 /** Guarda las preferencias en el teléfono. */
 class AppearancePrefs(context: Context) : AppearanceStore {
@@ -67,6 +86,12 @@ class AppearancePrefs(context: Context) : AppearanceStore {
     override fun amoled(): Boolean = prefs.getBoolean(KEY_AMOLED, false)
 
     override fun syncWithWallpaper(): Boolean = prefs.getBoolean(KEY_SYNC_WALLPAPER, true)
+
+    override fun activeWallpaperColor(): String =
+        prefs.getString(KEY_ACTIVE_WALLPAPER_COLOR, null).orEmpty()
+
+    override fun activeSystemWallpaperId(): Int =
+        prefs.getInt(KEY_ACTIVE_SYSTEM_WALLPAPER_ID, -1)
 
     override fun saveThemeMode(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME, mode.name) }
@@ -104,6 +129,20 @@ class AppearancePrefs(context: Context) : AppearanceStore {
         prefs.edit { putBoolean(KEY_SYNC_WALLPAPER, enabled) }
     }
 
+    override fun saveActiveWallpaper(color: String, systemWallpaperId: Int) {
+        prefs.edit {
+            putString(KEY_ACTIVE_WALLPAPER_COLOR, color)
+            putInt(KEY_ACTIVE_SYSTEM_WALLPAPER_ID, systemWallpaperId)
+        }
+    }
+
+    override fun clearActiveWallpaper() {
+        prefs.edit {
+            remove(KEY_ACTIVE_WALLPAPER_COLOR)
+            remove(KEY_ACTIVE_SYSTEM_WALLPAPER_ID)
+        }
+    }
+
     override fun reset() {
         prefs.edit { clear() }
     }
@@ -121,6 +160,8 @@ class AppearancePrefs(context: Context) : AppearanceStore {
         private const val KEY_CONTRAST = "contrast_level"
         private const val KEY_AMOLED = "amoled"
         private const val KEY_SYNC_WALLPAPER = "sync_with_wallpaper"
+        private const val KEY_ACTIVE_WALLPAPER_COLOR = "active_wallpaper_color"
+        private const val KEY_ACTIVE_SYSTEM_WALLPAPER_ID = "active_system_wallpaper_id"
     }
 }
 
@@ -135,6 +176,8 @@ class InMemoryAppearanceStore(
     private var pureBlack: Boolean = false,
     private var motion: LiveMotion = LiveMotion.NORMAL,
     private var syncWallpaper: Boolean = true,
+    private var activeColor: String = "",
+    private var activeSystemId: Int = -1,
 ) : AppearanceStore {
     override fun themeMode(): ThemeMode = theme
 
@@ -153,6 +196,10 @@ class InMemoryAppearanceStore(
     override fun amoled(): Boolean = pureBlack
 
     override fun syncWithWallpaper(): Boolean = syncWallpaper
+
+    override fun activeWallpaperColor(): String = activeColor
+
+    override fun activeSystemWallpaperId(): Int = activeSystemId
 
     override fun saveThemeMode(mode: ThemeMode) {
         theme = mode
@@ -190,6 +237,16 @@ class InMemoryAppearanceStore(
         syncWallpaper = enabled
     }
 
+    override fun saveActiveWallpaper(color: String, systemWallpaperId: Int) {
+        activeColor = color
+        activeSystemId = systemWallpaperId
+    }
+
+    override fun clearActiveWallpaper() {
+        activeColor = ""
+        activeSystemId = -1
+    }
+
     override fun reset() {
         theme = ThemeMode.SYSTEM
         lite = false
@@ -200,5 +257,7 @@ class InMemoryAppearanceStore(
         pureBlack = false
         motion = LiveMotion.NORMAL
         syncWallpaper = true
+        activeColor = ""
+        activeSystemId = -1
     }
 }

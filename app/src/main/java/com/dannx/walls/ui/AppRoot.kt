@@ -1108,7 +1108,7 @@ private fun MainApp(
                                     wallpaper = detail.data,
                                     onBack = popBack,
                                     onApplied = { target ->
-                                        viewModel.onWallpaperApplied(target)
+                                        viewModel.onWallpaperApplied(detail.data, target)
                                         navController.popBackStack()
                                     },
                                     onAppliedLive = {

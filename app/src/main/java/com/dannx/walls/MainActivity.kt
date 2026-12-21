@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
                 contrastLevel = state.contrastLevel,
                 amoled = state.amoled,
                 syncWithWallpaper = state.syncWithWallpaper,
+                activeWallpaperColor = state.activeWallpaperColor,
+                activeSystemWallpaperId = state.activeSystemWallpaperId,
             ) {
                 CompositionLocalProvider(LocalWindowSizeClass provides windowSizeClass) {
                     AppRoot(

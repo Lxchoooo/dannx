@@ -169,6 +169,10 @@ data class UiState(
     val openEditorOnApply: Boolean = true,
     /** Semilla del color; vacío = color del fondo de pantalla. */
     val colorSeed: String = "",
+    /** Color del último fondo aplicado desde DannX, para el tema por fondo activo. */
+    val activeWallpaperColor: String = "",
+    /** Id del fondo del sistema al aplicar ese color; -1 si no se conoce. */
+    val activeSystemWallpaperId: Int = -1,
     val paletteStyle: ColorPaletteStyle = ColorPaletteStyle.TONAL_SPOT,
     val contrastLevel: ColorContrast = ColorContrast.STANDARD,
     val amoled: Boolean = false,

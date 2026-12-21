@@ -21,6 +21,8 @@ class AppearanceStoreTest {
         assertEquals(ColorPaletteStyle.TONAL_SPOT, store.paletteStyle())
         assertEquals(ColorContrast.STANDARD, store.contrastLevel())
         assertFalse(store.amoled())
+        assertEquals("", store.activeWallpaperColor())
+        assertEquals(-1, store.activeSystemWallpaperId())
     }
 
     @Test
@@ -33,6 +35,7 @@ class AppearanceStoreTest {
         store.savePaletteStyle(ColorPaletteStyle.CMF)
         store.saveContrastLevel(ColorContrast.HIGH)
         store.saveAmoled(true)
+        store.saveActiveWallpaper("#3366CC", 42)
 
         assertEquals(ThemeMode.DARK, store.themeMode())
         assertTrue(store.liteMode())
@@ -41,6 +44,8 @@ class AppearanceStoreTest {
         assertEquals(ColorPaletteStyle.CMF, store.paletteStyle())
         assertEquals(ColorContrast.HIGH, store.contrastLevel())
         assertTrue(store.amoled())
+        assertEquals("#3366CC", store.activeWallpaperColor())
+        assertEquals(42, store.activeSystemWallpaperId())
     }
 
     @Test
@@ -53,6 +58,8 @@ class AppearanceStoreTest {
             style = ColorPaletteStyle.RAINBOW,
             contrast = ColorContrast.MEDIUM,
             pureBlack = true,
+            activeColor = "#3366CC",
+            activeSystemId = 7,
         )
         store.reset()
 
@@ -63,6 +70,8 @@ class AppearanceStoreTest {
         assertEquals(ColorPaletteStyle.TONAL_SPOT, store.paletteStyle())
         assertEquals(ColorContrast.STANDARD, store.contrastLevel())
         assertFalse(store.amoled())
+        assertEquals("", store.activeWallpaperColor())
+        assertEquals(-1, store.activeSystemWallpaperId())
     }
 
     @Test

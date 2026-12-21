@@ -111,6 +111,8 @@ fun ColorSettingsCard(
     contrastLevel: ColorContrast,
     amoled: Boolean,
     darkTheme: Boolean,
+    activeWallpaperColor: String = "",
+    activeSystemWallpaperId: Int = -1,
     onColorSeedChange: (String) -> Unit,
     onPaletteStyleChange: (ColorPaletteStyle) -> Unit,
     onContrastLevelChange: (ColorContrast) -> Unit,
@@ -118,7 +120,12 @@ fun ColorSettingsCard(
 ) {
     // La muestra "Fondo" siempre enseña el color real del fondo, aunque haya
     // un preset elegido: así se puede volver a él viendo lo que se recupera.
-    val wallpaperSeed = rememberSeedColor(WALLPAPER_COLOR_SEED, darkTheme)
+    val wallpaperSeed = rememberSeedColor(
+        colorSeed = WALLPAPER_COLOR_SEED,
+        darkTheme = darkTheme,
+        activeWallpaperColor = activeWallpaperColor,
+        activeSystemWallpaperId = activeSystemWallpaperId,
+    )
     var showStyles by rememberSaveable { mutableStateOf(false) }
     val reduceMotion = LocalReduceMotion.current
     val styleRowInteraction = remember { MutableInteractionSource() }
@@ -151,6 +158,14 @@ fun ColorSettingsCard(
                         onClick = { onColorSeedChange(preset.key) },
                     )
                 }
+            }
+            if (colorSeed == WALLPAPER_COLOR_SEED) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.settings_color_active_wallpaper_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Spacer(Modifier.height(16.dp))
             Surface(

@@ -1,5 +1,6 @@
 package com.dannx.walls
 
+import android.app.Application
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,8 +14,12 @@ import com.dannx.walls.data.ColorPaletteStyle
 import com.dannx.walls.data.LiveMotion
 import com.dannx.walls.data.ThemeMode
 import com.dannx.walls.data.WALLPAPER_COLOR_SEED
+import com.dannx.walls.data.Wallpaper
+import com.dannx.walls.data.currentSystemWallpaperId
+import com.dannx.walls.data.placeholderColorWith
 import com.dannx.walls.R
 import com.dannx.walls.util.StringResolver
+import com.dannx.walls.util.WallpaperTarget
 import com.dannx.walls.util.get
 
 /**
@@ -31,6 +36,7 @@ class AppearanceController(
     private val appearance: AppearanceStore,
     private val appCache: AppCacheStore,
     private val strings: StringResolver,
+    private val appContext: Application? = null,
 ) {
     /** Cambia entre tema del sistema, claro u oscuro. */
     fun setThemeMode(mode: ThemeMode) {
@@ -88,6 +94,25 @@ class AppearanceController(
         state.update { it.copy(syncWithWallpaper = enabled) }
     }
 
+    /**
+     * Guarda el color del fondo recién aplicado desde DannX para que el tema
+     * pueda seguirlo. Solo aplica al fondo de la pantalla de inicio: el de
+     * bloqueo no cambia el fondo activo. El id del fondo del sistema permite
+     * ignorar este color si después se cambió el fondo desde fuera de la app.
+     */
+    fun onWallpaperApplied(wallpaper: Wallpaper, target: WallpaperTarget) {
+        if (target == WallpaperTarget.LOCK) return
+        val color = wallpaper.placeholderColorWith()
+        val systemId = appContext?.let { currentSystemWallpaperId(it) } ?: -1
+        appearance.saveActiveWallpaper(color, systemId)
+        state.update {
+            it.copy(
+                activeWallpaperColor = color,
+                activeSystemWallpaperId = systemId,
+            )
+        }
+    }
+
     /** Vuelve la apariencia a los valores de fábrica. */
     fun resetAppearance() {
         appearance.reset()
@@ -102,6 +127,8 @@ class AppearanceController(
                 contrastLevel = ColorContrast.STANDARD,
                 amoled = false,
                 syncWithWallpaper = true,
+                activeWallpaperColor = "",
+                activeSystemWallpaperId = -1,
                 message = strings.get(R.string.msg_settings_reset),
                 messageAction = null,
             )

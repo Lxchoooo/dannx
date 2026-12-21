@@ -33,6 +33,7 @@ class WallpaperActionsController(
     private val strings: StringResolver,
     private val wallpaperById: (String) -> Wallpaper?,
     private val userMessage: (Throwable) -> String,
+    private val onWallpaperApplied: (Wallpaper, WallpaperTarget) -> Unit = { _, _ -> },
 ) {
     private var actionJob: Job? = null
     private var actionToken = 0
@@ -210,6 +211,7 @@ class WallpaperActionsController(
             try {
                 val applied = actions.setAsWallpaper(wallpaper, target)
                 if (token != actionToken) return@launch
+                onWallpaperApplied(wallpaper, applied)
                 finishAction(token)
                 state.update {
                     it.copy(

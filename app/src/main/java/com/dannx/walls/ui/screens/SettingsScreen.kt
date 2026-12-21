@@ -259,6 +259,8 @@ fun SettingsScreen(
                     contrastLevel = state.contrastLevel,
                     amoled = state.amoled,
                     darkTheme = darkTheme,
+                    activeWallpaperColor = state.activeWallpaperColor,
+                    activeSystemWallpaperId = state.activeSystemWallpaperId,
                     onColorSeedChange = onColorSeedChange,
                     onPaletteStyleChange = onPaletteStyleChange,
                     onContrastLevelChange = onContrastLevelChange,

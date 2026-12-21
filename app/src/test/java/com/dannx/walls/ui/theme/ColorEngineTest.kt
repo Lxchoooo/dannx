@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.dannx.walls.data.ColorContrast
 import com.dannx.walls.data.ColorPaletteStyle
+import com.dannx.walls.data.WALLPAPER_COLOR_SEED
 import com.materialkolor.hct.Hct
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -109,6 +110,62 @@ class ColorEngineTest {
         assertEquals(Color.Black, amoled.background)
         assertEquals(Color.Black, amoled.surface)
         assertEquals(Color.Black, amoled.surfaceContainerLowest)
+    }
+
+    @Test
+    fun `el fondo activo aplicado desde la app gana sobre el del sistema`() {
+        val active = Color(0xFF3366CC)
+        val wallpaper = Color(0xFFAA5500)
+        assertEquals(
+            active,
+            resolveSeedColor(
+                colorSeed = WALLPAPER_COLOR_SEED,
+                activeWallpaperColor = "#3366cc",
+                activeWallpaperMatches = true,
+                wallpaperColor = wallpaper,
+            ),
+        )
+    }
+
+    @Test
+    fun `un fondo activo viejo no pisa el fondo actual del sistema`() {
+        val wallpaper = Color(0xFFAA5500)
+        assertEquals(
+            wallpaper,
+            resolveSeedColor(
+                colorSeed = WALLPAPER_COLOR_SEED,
+                activeWallpaperColor = "#3366cc",
+                activeWallpaperMatches = false,
+                wallpaperColor = wallpaper,
+            ),
+        )
+    }
+
+    @Test
+    fun `un preset explicito manda sobre el fondo activo y el del sistema`() {
+        assertEquals(
+            Color(0xFFFF8A00),
+            resolveSeedColor(
+                colorSeed = "#FF8A00",
+                activeWallpaperColor = "#3366cc",
+                activeWallpaperMatches = true,
+                wallpaperColor = Color(0xFFAA5500),
+            ),
+        )
+    }
+
+    @Test
+    fun `un color activo invalido cae al fondo del sistema`() {
+        val wallpaper = Color(0xFFAA5500)
+        assertEquals(
+            wallpaper,
+            resolveSeedColor(
+                colorSeed = WALLPAPER_COLOR_SEED,
+                activeWallpaperColor = "#GGGGGG",
+                activeWallpaperMatches = true,
+                wallpaperColor = wallpaper,
+            ),
+        )
     }
 
     @Test

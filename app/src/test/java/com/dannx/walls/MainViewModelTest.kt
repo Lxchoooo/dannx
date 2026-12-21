@@ -464,6 +464,32 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `applying the home wallpaper saves its color for the active theme`() = runTest(dispatcher) {
+        val appearance = InMemoryAppearanceStore()
+        val model = viewModel(appearance = appearance)
+        val colored = wallpaper("1").copy(placeholderColor = "#3366CC")
+
+        model.setWallpaper(colored, com.dannx.walls.util.WallpaperTarget.SYSTEM)
+        advanceUntilIdle()
+
+        assertEquals("#3366CC", appearance.activeWallpaperColor())
+        assertEquals("#3366CC", model.state.value.activeWallpaperColor)
+    }
+
+    @Test
+    fun `applying only the lock screen does not change the active theme`() = runTest(dispatcher) {
+        val appearance = InMemoryAppearanceStore()
+        val model = viewModel(appearance = appearance)
+        val colored = wallpaper("1").copy(placeholderColor = "#3366CC")
+
+        model.setWallpaper(colored, com.dannx.walls.util.WallpaperTarget.LOCK)
+        advanceUntilIdle()
+
+        assertEquals("", appearance.activeWallpaperColor())
+        assertEquals("", model.state.value.activeWallpaperColor)
+    }
+
+    @Test
     fun `a finished download clears progress and offers to open the file`() = runTest(dispatcher) {
         val model = viewModel()
 

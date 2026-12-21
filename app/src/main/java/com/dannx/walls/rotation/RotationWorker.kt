@@ -12,6 +12,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.dannx.walls.data.AppearancePrefs
 import com.dannx.walls.data.FeedCache
 import com.dannx.walls.data.LocalStore
 import com.dannx.walls.data.Prefs
@@ -21,7 +22,10 @@ import com.dannx.walls.data.RotationSettings
 import com.dannx.walls.data.RotationSource
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallsApi
+import com.dannx.walls.data.currentSystemWallpaperId
+import com.dannx.walls.data.placeholderColorWith
 import com.dannx.walls.util.WallpaperFiles
+import com.dannx.walls.util.WallpaperTarget
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -93,7 +97,13 @@ class RotationWorker(
                 ?: api.loadWallpapersByIds(listOf(pickedId)).firstOrNull()
         if (wallpaper == null) return
 
-        WallpaperFiles(context).setAsWallpaper(wallpaper, settings.target)
+        val applied = WallpaperFiles(context).setAsWallpaper(wallpaper, settings.target)
+        if (applied != WallpaperTarget.LOCK) {
+            AppearancePrefs(context).saveActiveWallpaper(
+                wallpaper.placeholderColorWith(),
+                currentSystemWallpaperId(context),
+            )
+        }
         store.saveRotationSettings(
             settings.copy(lastWallpaperId = wallpaper.id),
         )

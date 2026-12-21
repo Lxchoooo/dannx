@@ -214,6 +214,7 @@
     <string name="settings_open_editor_hint">Ajuste o recorte e as cores antes de definir o papel de parede.</string>
     <string name="settings_color">Cor</string>
     <string name="settings_color_hint">Escolha uma cor inicial e como a paleta é montada.</string>
+    <string name="settings_color_active_wallpaper_hint">O tema usa a cor do papel de parede ativo: o que você aplicou pelo DannX ou o do sistema.</string>
     <string name="settings_color_style">Estilo de paleta</string>
     <string name="settings_color_style_hint">Cada estilo monta as cores do app de forma diferente a partir da mesma cor.</string>
     <string name="settings_color_contrast">Contraste</string>

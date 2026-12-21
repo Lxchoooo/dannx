@@ -130,6 +130,8 @@ class MainViewModel(
             liveMotion = appearance.liveMotion(),
             openEditorOnApply = appearance.openEditorOnApply(),
             colorSeed = appearance.colorSeed(),
+            activeWallpaperColor = appearance.activeWallpaperColor(),
+            activeSystemWallpaperId = appearance.activeSystemWallpaperId(),
             paletteStyle = appearance.paletteStyle(),
             contrastLevel = appearance.contrastLevel(),
             amoled = appearance.amoled(),
@@ -151,6 +153,7 @@ class MainViewModel(
         appearance = appearance,
         appCache = appCache,
         strings = strings,
+        appContext = appContext,
     )
     private val rotationController = RotationController(
         appContext = appContext,
@@ -195,6 +198,9 @@ class MainViewModel(
         strings = strings,
         wallpaperById = { id -> _state.value.wallpaperById(id) },
         userMessage = { error -> error.userMessage() },
+        onWallpaperApplied = { wallpaper, target ->
+            appearanceController.onWallpaperApplied(wallpaper, target)
+        },
     )
     private val feedController = FeedController(
         scope = viewModelScope,
@@ -913,6 +919,12 @@ class MainViewModel(
     /** El editor aplicó un fondo: muestra el mismo aviso que el flujo directo. */
     fun onWallpaperApplied(target: WallpaperTarget) =
         wallpaperActionsController.onWallpaperApplied(target)
+
+    /** El editor aplicó un fondo: guarda también su color para el tema activo. */
+    fun onWallpaperApplied(wallpaper: Wallpaper, target: WallpaperTarget) {
+        appearanceController.onWallpaperApplied(wallpaper, target)
+        wallpaperActionsController.onWallpaperApplied(target)
+    }
 
     /** El editor dejó activo el fondo animado del sistema. */
     fun onLiveWallpaperApplied() = wallpaperActionsController.onLiveWallpaperApplied()
