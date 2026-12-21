@@ -325,9 +325,6 @@ fun WallpaperCard(
     shareImage: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val placeholderColor = remember(wallpaper.placeholderColor, wallpaper.tags, dominantColor) {
-        wallpaper.placeholderColorWith(dominantColor)
-    }
     val reduceMotion = LocalReduceMotion.current
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale = animateFloatAsState(
@@ -452,6 +449,7 @@ fun WallpaperCard(
             wallpaper,
             isHero = false,
             share = shareImage && !compact,
+            dominantColor = dominantColor,
         )
         Box(
             Modifier
@@ -526,6 +524,7 @@ fun FeaturedCard(
     heroHeight: Dp = HeroHeight,
     /** Ancho real de la página en el carrusel, para pedir la foto a su medida. */
     heroWidth: Dp = heroHeight * HeroWidthRatio,
+    dominantColor: WallpaperColor? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val reduceMotion = LocalReduceMotion.current
@@ -588,6 +587,7 @@ fun FeaturedCard(
                 isHero = true,
                 heroHeight = heroHeight,
                 heroWidth = heroWidth,
+                dominantColor = dominantColor,
             )
         }
         Box(
@@ -667,9 +667,13 @@ private fun WallpaperImage(
     share: Boolean = true,
     heroHeight: Dp = HeroHeight,
     heroWidth: Dp = heroHeight * HeroWidthRatio,
+    dominantColor: WallpaperColor? = null,
 ) {
     val context = LocalContext.current
     val lite = LocalLiteMode.current
+    val placeholderColor = remember(wallpaper.placeholderColor, wallpaper.tags, dominantColor) {
+        wallpaper.placeholderColorWith(dominantColor)
+    }
     // La tarjeta normal comparte su foto con el detalle; el hero y las filas
     // compactas no, porque pueden convivir con otra copia del mismo fondo.
     // `sharedWallpaperImage` es composable (crea el estado compartido), así que

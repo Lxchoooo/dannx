@@ -890,6 +890,7 @@ fun HomeScreen(
                                 },
                                 heroHeight = heroHeight,
                                 heroWidth = heroWidth,
+                                dominantColor = state.wallpaperColors[wallpaper.id],
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .onGloballyPositioned { coords ->
