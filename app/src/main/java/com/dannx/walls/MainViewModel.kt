@@ -493,10 +493,19 @@ class MainViewModel(
             }
             val remote = relatedFromServer(current)
             if (_state.value.detailWallpaperId != current.id) return@launch
-            val ranked = relatedWallpapers(current, base + cached + remote)
+            val ranked = relatedWallpapers(
+                current,
+                base + cached + remote.items,
+                preferredIds = remote.visualIds,
+            )
             _state.update { it.copy(detailRelated = ranked) }
         }
     }
+
+    private data class RelatedRemote(
+        val items: List<Wallpaper>,
+        val visualIds: Set<String>,
+    )
 
     /**
      * Ordena candidatos por parecido: cada etiqueta compartida pesa más que
@@ -506,6 +515,7 @@ class MainViewModel(
         current: Wallpaper,
         candidates: List<Wallpaper>,
         limit: Int = RELATED_LIMIT,
+        preferredIds: Set<String> = emptySet(),
     ): List<Wallpaper> {
         val currentTags = current.lowerTags.toSet()
         val category = current.category.trim()
@@ -521,7 +531,8 @@ class MainViewModel(
                 }
                 val sameCategory = categoryKey.isNotEmpty() &&
                     candidate.lowerCategory == categoryKey
-                val score = shared * 2 + if (sameCategory) 1 else 0
+                val visual = if (candidate.id in preferredIds) 100 else 0
+                val score = visual + shared * 2 + if (sameCategory) 1 else 0
                 // Sin parecido no llega a la lista: se descarta antes de
                 // reservar el triple y de ordenar, igual que el filtro
                 // posterior pero sin crearlo para cada candidato.
@@ -553,8 +564,20 @@ class MainViewModel(
         }
     }
 
-    private suspend fun relatedFromServer(current: Wallpaper): List<Wallpaper> {
-        val collected = mutableListOf<Wallpaper>()
+    private suspend fun relatedFromServer(current: Wallpaper): RelatedRemote {
+        val visual = try {
+            api.loadSimilarWallpapers(current.id, RELATED_LIMIT)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Sección opcional: si falla, quedan las etiquetas y la categoría.
+            emptyList()
+        }
+        val visualIds = visual.map { it.id }.toSet()
+        if (visual.size >= RELATED_LIMIT) {
+            return RelatedRemote(visual, visualIds)
+        }
+        val collected = visual.toMutableList()
         suspend fun fetch(filter: WallpaperFilter) {
             try {
                 collected += api.loadWallpapersPage(filter).items
@@ -569,13 +592,13 @@ class MainViewModel(
         } else if (current.category.isNotBlank()) {
             fetch(WallpaperFilter(category = current.category))
         }
-        if (relatedWallpapers(current, collected).size < RELATED_LIMIT &&
+        if (relatedWallpapers(current, collected, preferredIds = visualIds).size < RELATED_LIMIT &&
             current.tags.isNotEmpty() &&
             current.category.isNotBlank()
         ) {
             fetch(WallpaperFilter(category = current.category))
         }
-        return collected
+        return RelatedRemote(collected, visualIds)
     }
     private fun UiState.wallpaperById(id: String): Wallpaper? =
         wallpapers.firstOrNull { it.id == id }

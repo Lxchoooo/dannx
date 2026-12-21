@@ -1177,6 +1177,7 @@ private fun HomeDailyCard(
                 },
                 contentDescription = wallpaper.title,
                 contentScale = ContentScale.Crop,
+                placeholderColor = wallpaper.placeholderColor,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f),

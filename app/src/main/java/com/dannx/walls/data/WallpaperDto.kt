@@ -21,12 +21,19 @@ data class WallpaperDto(
     @SerialName("updated_at") val updatedAt: String = "",
     @SerialName("archived_at") val archivedAt: String? = null,
     @SerialName("deleted_at") val deletedAt: String? = null,
+    @SerialName("placeholder_color") val placeholderColor: String = "",
     val categories: CategoryRefDto? = null,
 )
 
 @Serializable
 data class CategoryRefDto(
     val name: String = "",
+)
+
+@Serializable
+data class SimilarWallpapersPayload(
+    @SerialName("p_wallpaper_id") val wallpaperId: String,
+    @SerialName("p_limit") val limit: Int,
 )
 
 @Serializable
@@ -315,7 +322,14 @@ fun WallpaperDto.toWallpaper(baseUrl: String): Wallpaper = Wallpaper(
     updatedAt = updatedAt,
     archivedAt = archivedAt.orEmpty(),
     deletedAt = deletedAt.orEmpty(),
+    placeholderColor = placeholderColor
+        .trim()
+        .lowercase()
+        .takeIf { it.matches(PLACEHOLDER_COLOR_REGEX) }
+        .orEmpty(),
 )
+
+private val PLACEHOLDER_COLOR_REGEX = Regex("^#[0-9a-f]{6}$")
 
 /**
  * URL pública de un objeto del bucket. Un storage_path con segmentos vacíos,

@@ -845,6 +845,23 @@ class MainViewModelTest {
         }
 
     @Test
+    fun `related puts visual matches first even without shared tags`() = runTest(dispatcher) {
+        val current = wallpaper("current").copy(tags = listOf("noche"))
+        val visual = wallpaper("visual").copy(category = "Otros", tags = listOf("perro"))
+        val textual = wallpaper("textual").copy(tags = listOf("noche"))
+        repository.wallpapers = listOf(current, textual)
+        repository.similarWallpapers = listOf(visual)
+        val model = viewModel()
+
+        model.loadWallpaperDetail(current.id)
+        advanceUntilIdle()
+        model.loadRelatedWallpapers(current)
+        advanceUntilIdle()
+
+        assertEquals(listOf("visual", "textual"), model.state.value.detailRelated.map { it.id })
+    }
+
+    @Test
     fun `related wallpapers cap at five and stay empty when nothing matches`() =
         runTest(dispatcher) {
             val current = wallpaper("current")

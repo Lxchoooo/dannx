@@ -71,6 +71,7 @@ data class Wallpaper(
     val updatedAt: String = "",
     val archivedAt: String = "",
     val deletedAt: String = "",
+    val placeholderColor: String = "",
 ) {
     /**
      * Miniatura derivada de la variante `thumbs/` que sube la app. Si no hay

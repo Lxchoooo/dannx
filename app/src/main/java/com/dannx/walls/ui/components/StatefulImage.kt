@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,14 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.dannx.walls.R
 import com.dannx.walls.ui.theme.LocalLiteMode
+
+private val PlaceholderHex = Regex("^#[0-9a-fA-F]{6}$")
+
+private fun parsePlaceholderColor(value: String?): Color? {
+    val clean = value?.trim() ?: return null
+    if (!clean.matches(PlaceholderHex)) return null
+    return Color(0xFF000000.toInt() or clean.substring(1).toLong(16).toInt())
+}
 
 /**
  * Imagen remota con estados explícitos: un indicador pequeño mientras carga y
@@ -48,6 +57,8 @@ fun StatefulImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    /** Color dominante (#rrggbb) para cubrir el hueco mientras carga. */
+    placeholderColor: String? = null,
     /**
      * Si el indicador de carga gira. En una grilla que se desplaza puede haber
      * muchas miniaturas cargando a la vez y cada indicador anima sin parar;
@@ -87,7 +98,8 @@ fun StatefulImage(
     LaunchedEffect(painterState) {
         if (painterState is AsyncImagePainter.State.Error) currentOnError?.invoke()
     }
-    Box(modifier = modifier) {
+    val tint = remember(placeholderColor) { parsePlaceholderColor(placeholderColor) }
+    Box(modifier = if (tint != null) modifier.background(tint) else modifier) {
         FoundationImage(
             painter = painter,
             contentDescription = contentDescription,

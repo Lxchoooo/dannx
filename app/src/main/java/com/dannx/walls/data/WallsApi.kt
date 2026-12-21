@@ -99,6 +99,40 @@ class WallsApi(
             .map { it.toCategory() }
     }
 
+    override suspend fun loadSimilarWallpapers(
+        wallpaperId: String,
+        limit: Int,
+    ): List<Wallpaper> = withContext(Dispatchers.IO) {
+        if (!isConfigured || wallpaperId.isBlank()) return@withContext emptyList()
+        val payload = json.encodeToString(
+            SimilarWallpapersPayload(
+                wallpaperId = wallpaperId,
+                limit = limit.coerceIn(1, 12),
+            ),
+        )
+        val request = Request.Builder()
+            .url("$baseUrl/rest/v1/rpc/get_similar_wallpapers")
+            .header("apikey", anonKey)
+            .header("Authorization", "Bearer $anonKey")
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .post(payload.toRequestBody(JSON_MEDIA))
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.readCappedString().orEmpty()
+                if (!response.isSuccessful) {
+                    throw errorFor(response.code, body)
+                }
+                decodeList<WallpaperDto>(body).map { it.toWallpaper(baseUrl) }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            throw error.toDannXError()
+        }
+    }
+
     override suspend fun loadCollections(): List<WallpaperCollection> = withContext(Dispatchers.IO) {
         if (!isConfigured) {
             // En la demo las colecciones de ejemplo se suman a las locales.

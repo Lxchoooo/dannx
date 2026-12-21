@@ -22,6 +22,7 @@ import kotlinx.coroutines.CompletableDeferred
  */
 class FakeRepository : WallpapersRepository {
     var wallpapers: List<Wallpaper> = emptyList()
+    var similarWallpapers: List<Wallpaper> = emptyList()
     var categories: List<WallpaperCategory> = emptyList()
     var collections: List<WallpaperCollection> = emptyList()
     var failWith: Throwable? = null
@@ -86,6 +87,18 @@ class FakeRepository : WallpapersRepository {
         }
         val selected = ids.toSet()
         return wallpapers.filter { it.id in selected }
+    }
+
+    override suspend fun loadSimilarWallpapers(
+        wallpaperId: String,
+        limit: Int,
+    ): List<Wallpaper> {
+        val error = failWith
+        if (error != null && failTimes > 0) {
+            failTimes -= 1
+            throw error
+        }
+        return similarWallpapers.filter { it.id != wallpaperId }.take(limit)
     }
 
     override suspend fun loadCollection(id: String): WallpaperCollection? {

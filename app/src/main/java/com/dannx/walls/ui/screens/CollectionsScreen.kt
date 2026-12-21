@@ -345,6 +345,7 @@ private fun CollectionCard(
                     model = coverRequest,
                     contentDescription = collection.name,
                     contentScale = ContentScale.Crop,
+                    placeholderColor = cover.placeholderColor,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {

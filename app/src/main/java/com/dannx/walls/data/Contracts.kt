@@ -60,6 +60,14 @@ interface WallpapersRepository {
     suspend fun loadWallpaper(id: String): Wallpaper? =
         loadWallpapersByIds(listOf(id)).firstOrNull()
 
+    /**
+     * Fondos visualmente parecidos según el pHash guardado en la base. Es
+     * opcional: si falla o no hay hash, el detalle sigue con etiquetas y
+     * categoría.
+     */
+    suspend fun loadSimilarWallpapers(wallpaperId: String, limit: Int = 5): List<Wallpaper> =
+        emptyList()
+
     suspend fun loadCollection(id: String): WallpaperCollection?
     suspend fun loadAppSettings(): AppSettings
     suspend fun refreshSession(): AdminSession?

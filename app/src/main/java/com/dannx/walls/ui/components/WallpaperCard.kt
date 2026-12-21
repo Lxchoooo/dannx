@@ -719,6 +719,7 @@ private fun WallpaperImage(
                 // El tile ya describe el contenido por el texto superpuesto.
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                placeholderColor = wallpaper.placeholderColor,
                 // En la grilla se muestran muchas tarjetas cargando a la vez: el
                 // giro y el fundido se reservan para el hero, que es una sola
                 // imagen grande.
@@ -741,6 +742,7 @@ private fun WallpaperImage(
                     model = thumbModel,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    placeholderColor = wallpaper.placeholderColor,
                     animateLoading = true,
                     crossfadeMillis = 220,
                     modifier = Modifier.fillMaxSize(),
@@ -751,6 +753,7 @@ private fun WallpaperImage(
                     model = heroModel,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    placeholderColor = wallpaper.placeholderColor,
                     animateLoading = !showThumbPlaceholder,
                     crossfadeMillis = 220,
                     onError = if (heroSource != wallpaper.imageUrl) {
