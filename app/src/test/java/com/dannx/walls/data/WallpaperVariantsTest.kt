@@ -3,7 +3,6 @@ package com.dannx.walls.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.File
 
 class WallpaperVariantsTest {
 
@@ -61,25 +60,6 @@ class WallpaperVariantsTest {
                 WallpaperThumbFolder,
             ),
         )
-    }
-
-    @Test
-    fun `sha256Hex hashes the prepared file content`() {
-        val file = File.createTempFile("dannx-hash", ".bin")
-        try {
-            file.writeText("abc")
-            assertEquals(
-                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-                sha256Hex(file),
-            )
-            file.writeBytes(ByteArray(0))
-            assertEquals(
-                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-                sha256Hex(file),
-            )
-        } finally {
-            file.delete()
-        }
     }
 
     @Test

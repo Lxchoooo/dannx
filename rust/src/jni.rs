@@ -1,9 +1,7 @@
 use crate::blur::{box_blur, BlurError};
-use crate::metadata::sanitize_image;
-use jni::objects::{JClass, JIntArray, JString};
+use jni::objects::{JClass, JIntArray};
 use jni::sys::{jboolean, jint, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
-use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 fn box_blur_vec(
@@ -55,30 +53,6 @@ fn jni_box_blur_impl(
     Ok(true)
 }
 
-fn sanitize_file_impl(source: &str, destination: &str) -> bool {
-    let Ok(input) = fs::read(source) else {
-        return false;
-    };
-    let Ok(output) = sanitize_image(&input) else {
-        return false;
-    };
-    if fs::write(destination, output).is_err() {
-        let _ = fs::remove_file(destination);
-        return false;
-    }
-    true
-}
-
-fn jni_sanitize_file_impl(
-    env: &mut JNIEnv,
-    source: &JString,
-    destination: &JString,
-) -> jni::errors::Result<bool> {
-    let source: String = env.get_string(source)?.into();
-    let destination: String = env.get_string(destination)?.into();
-    Ok(sanitize_file_impl(&source, &destination))
-}
-
 #[no_mangle]
 pub extern "system" fn Java_com_dannx_walls_ui_editor_NativeBlur_boxBlur<'local>(
     mut env: JNIEnv<'local>,
@@ -91,26 +65,6 @@ pub extern "system" fn Java_com_dannx_walls_ui_editor_NativeBlur_boxBlur<'local>
 ) -> jboolean {
     let handled = catch_unwind(AssertUnwindSafe(|| {
         jni_box_blur_impl(&mut env, &pixels, width, height, radius, passes)
-    }))
-    .ok()
-    .and_then(Result::ok)
-    .unwrap_or(false);
-    if handled {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
-}
-
-#[no_mangle]
-pub extern "system" fn Java_com_dannx_walls_data_NativeMetadata_sanitizeFile<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    source: JString<'local>,
-    destination: JString<'local>,
-) -> jboolean {
-    let handled = catch_unwind(AssertUnwindSafe(|| {
-        jni_sanitize_file_impl(&mut env, &source, &destination)
     }))
     .ok()
     .and_then(Result::ok)

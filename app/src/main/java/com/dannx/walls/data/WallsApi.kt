@@ -1,18 +1,13 @@
 package com.dannx.walls.data
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
 import com.dannx.walls.BuildConfig
-import java.time.Instant
-import java.util.Locale
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -21,10 +16,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 class WallsApi(
@@ -97,25 +90,6 @@ class WallsApi(
         }
     }
 
-    override suspend fun loadAdminWallpapers(): List<Wallpaper> = withContext(Dispatchers.IO) {
-        if (!isConfigured) {
-            return@withContext DemoWallpapers.items
-        }
-        retryPolicy.run { attempt ->
-            try {
-                adminWallpaperDtos()
-                    .filter { it.storagePath.isNotBlank() }
-                    .map { it.toWallpaper(baseUrl) }
-            } catch (error: CancellationException) {
-                // adminWallpaperDtos renueva el token y ahí se puede suspender:
-                // sin esta guarda la cancelación se vuelve DannXError y el
-                // studioJob cancelado resetea studioBusy de la carga nueva.
-                throw error
-            } catch (error: Throwable) {
-                throw error.toDannXError()
-            }
-        }
-    }
 
     override suspend fun loadCategories(): List<WallpaperCategory> = withContext(Dispatchers.IO) {
         if (!isConfigured) {
@@ -242,53 +216,7 @@ class WallsApi(
         getList<AppSettingDto>("app_settings?select=key,value").toAppSettings()
     }
 
-    override suspend fun saveAppSettings(settings: AppSettings): AppSettings =
-        withContext(Dispatchers.IO) {
-            ensureConfigured()
-            val clean = settings.normalized()
-            val body = executeAuthorized(
-                build = { token ->
-                    Request.Builder()
-                        .url("$baseUrl/rest/v1/app_settings?on_conflict=key")
-                        .header("apikey", anonKey)
-                        .header("Authorization", "Bearer $token")
-                        .header(
-                            "Prefer",
-                            "resolution=merge-duplicates,return=representation",
-                        )
-                        .post(
-                            json.encodeToString(clean.toAppSettingRows())
-                                .toRequestBody(JSON_MEDIA),
-                        )
-                        .build()
-                },
-            )
-            runCatching {
-                json.decodeFromString<List<AppSettingDto>>(body).toAppSettings()
-            }.getOrDefault(clean).normalized()
-        }
 
-    override suspend fun signIn(email: String, password: String): AdminSession =
-        withContext(Dispatchers.IO) {
-            ensureConfigured()
-            val generation = prefs.sessionGeneration
-            val auth = authenticate(
-                path = "token?grant_type=password",
-                payload = json.encodeToString(LoginRequest(email.trim(), password)),
-            )
-            // Si hubo un cierre de sesión mientras tanto, no resucitarla.
-            if (prefs.sessionGeneration != generation) {
-                throw DannXError.SessionExpired
-            }
-            val resolved = auth.user?.email ?: email.trim()
-            prefs.saveSession(
-                email = resolved,
-                access = auth.accessToken,
-                refresh = auth.refreshToken,
-                id = auth.user?.id,
-            )
-            AdminSession(resolved, auth.accessToken, auth.user?.id.orEmpty())
-        }
 
     override suspend fun refreshSession(): AdminSession? =
         withContext(Dispatchers.IO) {
@@ -386,138 +314,12 @@ class WallsApi(
             }
         }
 
-    /**
-     * Sube una imagen normalizada: si el formato no está permitido (por ejemplo
-     * HEIC) o pesa más de 25 MB, se convierte a JPEG antes de enviarla.
-     */
-    override suspend fun uploadWallpaper(
-        uri: Uri,
-        title: String,
-        category: String,
-        categoryId: String?,
-        tags: List<String>,
-        collectionId: String?,
-    ): UploadOutcome = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        // Falla antes de preparar la imagen si no hay sesión.
-        requireToken()
-        val prepared = prepareUploadImage(context, uri, MAX_BYTES)
-        val fileName = "${sha256Hex(prepared.file)}.${prepared.extension}"
-        try {
-            // El nombre lleva el hash del contenido: si ya existe una ficha
-            // viva con esa ruta, se devuelve sin volver a subir ni duplicar.
-            findWallpaperByStoragePath(fileName)?.let { existing ->
-                return@withContext UploadOutcome(
-                    wallpaper = existing.toWallpaper(baseUrl),
-                    warning = "El fondo ya está publicado.",
-                    alreadyExists = true,
-                )
-            }
-            val variants = runCatching {
-                prepareWallpaperVariants(context, prepared.file)
-            }.getOrNull()
-            try {
-                uploadObject(fileName, prepared)
-                uploadVariants(fileName, variants)
-                val author = prefs.adminEmail?.substringBefore('@') ?: "DannX"
-                val created = try {
-                    insertWallpaper(
-                        wallpaper = NewWallpaper(
-                            title = title.trim().ifBlank { "Sin título" }.take(120),
-                            category = category.trim().take(40).ifBlank { "Abstracto" },
-                            categoryId = categoryId,
-                            storagePath = fileName,
-                            author = author.take(60),
-                            width = prepared.width,
-                            height = prepared.height,
-                            tags = tags.map { it.trim() }
-                                .filter { it.isNotBlank() }
-                                .distinct()
-                                .take(12),
-                        ),
-                    )
-                } catch (error: Throwable) {
-                    // El archivo ya está arriba pero la ficha falló: se borra para
-                    // no dejar basura en el almacenamiento.
-                    runCatching { deleteObject(fileName) }
-                    deleteVariantsQuietly(fileName)
-                    throw if (error.message.orEmpty().contains("Could not find the table")) {
-                        DannXError.Unexpected("Falta crear las tablas del catálogo.")
-                    } else {
-                        error
-                    }
-                }
-                val warning = if (collectionId != null) {
-                    try {
-                        insertCollectionItem(collectionId, created.id)
-                        null
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: DannXError.SessionExpired) {
-                        // La ficha ya está publicada; se propaga para que la app
-                        // vuelva a pedir sesión y no muestre un falso éxito.
-                        throw error
-                    } catch (error: Exception) {
-                        "El fondo se publicó, pero no se pudo agregar a la colección."
-                    }
-                } else {
-                    null
-                }
-                UploadOutcome(
-                    wallpaper = created.toWallpaper(baseUrl),
-                    warning = warning,
-                )
-            } finally {
-                variants?.delete()
-            }
-        } finally {
-            prepared.file.delete()
-        }
-    }
 
-    override suspend fun updateWallpaper(
-        wallpaperId: String,
-        title: String,
-        category: String,
-        categoryId: String?,
-        author: String,
-        tags: List<String>,
-        featured: Boolean,
-        featuredPosition: Int,
-    ): Wallpaper = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val body = executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaperId)}")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .header("Prefer", "return=representation")
-                    .patch(
-                        json.encodeToString(
-                            WallpaperUpdate(
-                                title = title.trim().ifBlank { "Sin título" }.take(120),
-                                category = category.trim().take(40).ifBlank { "Abstracto" },
-                                categoryId = categoryId,
-                                author = author.trim().ifBlank { "DannX" }.take(60),
-                                tags = cleanTags(tags),
-                                featured = featured,
-                                featuredPosition = featuredPosition.coerceAtLeast(0),
-                            ),
-                        ).toRequestBody(JSON_MEDIA),
-                    )
-                    .build()
-            },
-        )
-        json.decodeFromString<List<WallpaperDto>>(body).firstOrNull()
-            ?.toWallpaper(baseUrl)
-            ?: throw DannXError.Parse("El servidor no devolvió el fondo actualizado.")
-    }
 
     /**
      * Fondo del día: conteo exacto de vivos con `Prefer: count=exact` y la
      * posición pedida sobre el listado por id ascendente, filtrando siempre
-     * papelera y archivados aunque haya sesión de administración. Si cambia
+     * papelera y archivados. Si cambia
      * el total entre el conteo y la lectura, se reajusta la posición una sola
      * vez; cualquier problema hace ocultar la tarjeta en silencio.
      */
@@ -579,483 +381,24 @@ class WallsApi(
         }
     }
 
-    override suspend fun reorderFeatured(ids: List<String>) = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val clean = ids.distinct()
-        if (clean.isEmpty()) return@withContext
-        try {
-            callRpc(
-                "reorder_featured",
-                json.encodeToString(ReorderFeaturedPayload(clean)),
-            )
-        } catch (error: DannXError) {
-            if (!error.isMissingRpc()) throw error
-            reorderFeaturedSequential(clean)
-        }
-    }
 
-    override suspend fun bulkSetFeatured(
-        ids: List<String>,
-        featured: Boolean,
-    ) = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val clean = ids.distinct()
-        if (clean.isEmpty()) return@withContext
-        try {
-            callRpc(
-                "bulk_set_featured",
-                json.encodeToString(BulkFeaturedPayload(clean, featured)),
-            )
-        } catch (error: DannXError) {
-            if (!error.isMissingRpc()) throw error
-            bulkSetFeaturedSequential(clean, featured)
-        }
-    }
 
-    override suspend fun bulkSetArchived(
-        ids: List<String>,
-        archived: Boolean,
-    ) = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val clean = ids.distinct()
-        if (clean.isEmpty()) return@withContext
-        try {
-            callRpc(
-                "bulk_set_archived",
-                json.encodeToString(BulkArchivedPayload(clean, archived)),
-            )
-        } catch (error: DannXError) {
-            if (!error.isMissingRpc()) throw error
-            val payload = if (archived) {
-                json.encodeToString(ArchivedPatch(Instant.now().toString()))
-            } else {
-                // explicitNulls = false omite null: el JSON se arma a mano.
-                """{"archived_at":null}"""
-            }
-            patchWallpapers(clean, payload)
-        }
-    }
 
-    override suspend fun bulkSetCategory(
-        ids: List<String>,
-        categoryId: String,
-    ) = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val clean = ids.distinct()
-        if (clean.isEmpty() || categoryId.isBlank()) return@withContext
-        try {
-            callRpc(
-                "bulk_set_category",
-                json.encodeToString(BulkCategoryPayload(clean, categoryId)),
-            )
-        } catch (error: DannXError) {
-            if (!error.isMissingRpc()) throw error
-            patchWallpapers(clean, json.encodeToString(CategoryPatch(categoryId)))
-        }
-    }
 
-    override suspend fun softDeleteWallpapers(ids: List<String>) =
-        withContext(Dispatchers.IO) {
-            ensureConfigured()
-            val clean = ids.distinct()
-            if (clean.isEmpty()) return@withContext
-            try {
-                callRpc(
-                    "soft_delete_wallpapers",
-                    json.encodeToString(BulkIdsPayload(clean)),
-                )
-            } catch (error: DannXError) {
-                if (!error.isMissingRpc()) throw error
-                patchWallpapers(
-                    clean,
-                    json.encodeToString(
-                        DeletedPatch(
-                            deletedAt = Instant.now().toString(),
-                            deletedBy = prefs.session()?.userId?.takeIf { it.isNotBlank() },
-                        ),
-                    ),
-                )
-            }
-        }
 
-    override suspend fun restoreWallpapers(ids: List<String>) =
-        withContext(Dispatchers.IO) {
-            ensureConfigured()
-            val clean = ids.distinct()
-            if (clean.isEmpty()) return@withContext
-            try {
-                callRpc(
-                    "restore_wallpapers",
-                    json.encodeToString(BulkIdsPayload(clean)),
-                )
-            } catch (error: DannXError) {
-                if (!error.isMissingRpc()) throw error
-                // explicitNulls = false omite null: el JSON se arma a mano.
-                patchWallpapers(clean, """{"deleted_at":null,"deleted_by":null}""")
-            }
-        }
 
-    private suspend fun reorderFeaturedSequential(ids: List<String>) {
-        ids.forEachIndexed { index, wallpaperId ->
-            patchWallpapers(
-                listOf(wallpaperId),
-                json.encodeToString(FeaturedPositionUpdate(index)),
-            )
-        }
-    }
 
-    private suspend fun bulkSetFeaturedSequential(
-        ids: List<String>,
-        featured: Boolean,
-    ) {
-        val selected = ids.toSet()
-        val current = adminWallpaperDtos().filter { it.id in selected }
-        var nextPosition = (current.filter { it.featured && it.deletedAt == null }
-            .maxOfOrNull { it.featuredPosition } ?: -1) + 1
-        current.forEach { dto ->
-            val position = if (featured && !dto.featured) {
-                nextPosition++
-            } else {
-                dto.featuredPosition
-            }
-            patchWallpapers(
-                listOf(dto.id),
-                json.encodeToString(FeaturedPatch(featured, position)),
-            )
-        }
-    }
 
-    private suspend fun patchWallpapers(ids: List<String>, payload: String) {
-        val clean = ids.distinct()
-        if (clean.isEmpty()) return
-        executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url(
-                        "$baseUrl/rest/v1/wallpapers?id=in.(" +
-                            "${clean.joinToString(",") { encodeQueryValue(it) }})",
-                    )
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .header("Prefer", "return=minimal")
-                    .patch(payload.toRequestBody(JSON_MEDIA))
-                    .build()
-            },
-        )
-    }
 
-    override suspend fun replaceWallpaperImage(
-        wallpaper: Wallpaper,
-        uri: Uri,
-    ): Wallpaper = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        // Falla antes de preparar la imagen si no hay sesión.
-        requireToken()
-        val prepared = prepareUploadImage(context, uri, MAX_BYTES)
-        val fileName = "${UUID.randomUUID()}.${prepared.extension}"
-        val variants = runCatching { prepareWallpaperVariants(context, prepared.file) }.getOrNull()
-        val oldPath = wallpaper.storagePath.ifBlank {
-            wallpaper.imageUrl.substringAfter("/object/public/wallpapers/", "")
-        }
-        try {
-            uploadObject(fileName, prepared)
-            uploadVariants(fileName, variants)
-            val body = executeAuthorized(
-                build = { token ->
-                    Request.Builder()
-                        .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaper.id)}")
-                        .header("apikey", anonKey)
-                        .header("Authorization", "Bearer $token")
-                        .header("Prefer", "return=representation")
-                        .patch(
-                            json.encodeToString(
-                                WallpaperImageUpdate(
-                                    storagePath = fileName,
-                                    width = prepared.width,
-                                    height = prepared.height,
-                                ),
-                            ).toRequestBody(JSON_MEDIA),
-                        )
-                        .build()
-                },
-            )
-            val updated = json.decodeFromString<List<WallpaperDto>>(body)
-                .firstOrNull()
-                ?.toWallpaper(baseUrl)
-                ?: throw DannXError.Parse("El servidor no confirmó la nueva imagen.")
-            // La imagen anterior solo se borra cuando la ficha ya apunta a la
-            // nueva. Si el PATCH no confirmó, la ficha sigue usando la vieja.
-            if (oldPath.isNotBlank() && oldPath != fileName) {
-                runCatching { deleteObject(oldPath) }
-                deleteVariantsQuietly(oldPath)
-            }
-            updated
-        } catch (error: Throwable) {
-            runCatching { deleteObject(fileName) }
-            deleteVariantsQuietly(fileName)
-            throw error
-        } finally {
-            prepared.file.delete()
-            variants?.delete()
-        }
-    }
 
-    override suspend fun archiveWallpaper(wallpaperId: String, archived: Boolean) {
-        if (!isConfigured) return
-        withContext(Dispatchers.IO) {
-            val payload = if (archived) {
-                """{"archived_at":"${Instant.now()}"}"""
-            } else {
-                """{"archived_at":null}"""
-            }
-            executeAuthorized(
-                build = { token ->
-                    Request.Builder()
-                        .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaperId)}")
-                        .header("apikey", anonKey)
-                        .header("Authorization", "Bearer $token")
-                        .header("Prefer", "return=minimal")
-                        .patch(payload.toRequestBody(JSON_MEDIA))
-                        .build()
-                },
-            )
-        }
-    }
 
-    override suspend fun deleteWallpaper(wallpaper: Wallpaper): Boolean = withContext(Dispatchers.IO) {
-        if (!isConfigured) return@withContext true
-        executeAuthorized(
-            build = { authToken ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaper.id)}")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $authToken")
-                    .delete()
-                    .build()
-            },
-        )
-        val path = wallpaper.storagePath.ifBlank {
-            wallpaper.imageUrl.substringAfter("/object/public/wallpapers/", "")
-        }
-        if (path.isBlank()) return@withContext true
-        // El registro ya no existe: borrar la imagen es limpiar detrás. Hasta
-        // 3 intentos y, si el archivo se resiste, false para poder avisar.
-        // Cada intento pide el token actual por si la sesión se renovó.
-        var deletedImage = false
-        var lastError: Throwable? = null
-        var attempt = 0
-        while (attempt < IMAGE_DELETE_ATTEMPTS && !deletedImage) {
-            try {
-                // Falla temprano si la sesión se perdió entre intentos.
-                requireToken()
-                deleteObject(path)
-                deletedImage = true
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                lastError = error
-                when {
-                    error.isAlreadyGone() -> deletedImage = true
-                    // Un fallo sin vuelta atrás (permiso, sesión vencida) no
-                    // mejora con otra espera igual.
-                    !error.isRetryableForImageDelete() -> break
-                    attempt < IMAGE_DELETE_ATTEMPTS - 1 ->
-                        delay(IMAGE_DELETE_RETRY_DELAY_MS)
-                    else -> Unit
-                }
-            }
-            attempt++
-        }
-        if (!deletedImage) {
-            lastError?.let { error ->
-                Log.w(
-                    "DannX",
-                    "No se pudo borrar la imagen tras $IMAGE_DELETE_ATTEMPTS intentos",
-                    error,
-                )
-            }
-        } else {
-            deleteVariantsQuietly(path)
-        }
-        deletedImage
-    }
 
-    /**
-     * Un archivo que ya no existe cuenta como borrado: el objetivo era que no
-     * quede en Storage, y efecto ya lo tiene.
-     */
-    private fun Throwable.isAlreadyGone(): Boolean =
-        (this as? DannXError.Unexpected)?.message?.contains("404") == true
 
-    /**
-     * Solo los errores del catálogo consultan si valen un reintento; cualquier
-     * otro imprevisto (una IOException puntual, un NPE del SDK) se reintenta:
-     * dejar la imagen a medias es peor que esperar un poco más.
-     */
-    private fun Throwable.isRetryableForImageDelete(): Boolean =
-        when (this) {
-            is DannXError -> this.isRetryable()
-            else -> true
-        }
 
-    override suspend fun createCategory(
-        name: String,
-        position: Int,
-    ): WallpaperCategory = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val body = executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/categories")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .header("Prefer", "return=representation")
-                    .post(
-                        json.encodeToString(
-                            NewCategory(
-                                name = name.trim().take(40),
-                                position = position,
-                            ),
-                        ).toRequestBody(JSON_MEDIA),
-                    )
-                    .build()
-            },
-        )
-        json.decodeFromString<List<CategoryDto>>(body).firstOrNull()
-            ?.toCategory()
-            ?: throw DannXError.Parse("El servidor no devolvió la categoría creada.")
-    }
 
-    override suspend fun updateCategory(
-        id: String,
-        name: String,
-        position: Int,
-    ): WallpaperCategory = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val cleanName = name.trim().take(40)
-        try {
-            callRpc(
-                "update_category",
-                json.encodeToString(
-                    UpdateCategoryPayload(
-                        id = id,
-                        name = cleanName,
-                        position = position,
-                    ),
-                ),
-            )
-            WallpaperCategory(id = id, name = cleanName, position = position)
-        } catch (error: DannXError) {
-            if (!error.isMissingRpc()) throw error
-            updateCategorySequential(id, cleanName, position)
-        }
-    }
 
-    /**
-     * Compatibilidad mientras la migración del Estudio no esté aplicada. La
-     * versión con función actualiza la categoría y deja que el trigger
-     * sincronice el texto de los fondos en la misma transacción.
-     */
-    private suspend fun updateCategorySequential(
-        id: String,
-        name: String,
-        position: Int,
-    ): WallpaperCategory {
-        val body = executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/categories?id=eq.${encodeQueryValue(id)}")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .header("Prefer", "return=representation")
-                    .patch(
-                        json.encodeToString(
-                            CategoryUpdate(name = name, position = position),
-                        ).toRequestBody(JSON_MEDIA),
-                    )
-                    .build()
-            },
-        )
-        executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?category_id=eq.${encodeQueryValue(id)}")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .header("Prefer", "return=minimal")
-                    .patch(
-                        json.encodeToString(CategoryNameUpdate(name))
-                            .toRequestBody(JSON_MEDIA),
-                    )
-                    .build()
-            },
-        )
-        return json.decodeFromString<List<CategoryDto>>(body).firstOrNull()
-            ?.toCategory()
-            ?: throw DannXError.Parse("El servidor no devolvió la categoría actualizada.")
-    }
 
-    override suspend fun deleteCategory(
-        id: String,
-        targetId: String?,
-        targetName: String?,
-    ) {
-        if (!isConfigured) return
-        withContext(Dispatchers.IO) {
-            try {
-                callRpc(
-                    "delete_category",
-                    json.encodeToString(
-                        DeleteCategoryPayload(categoryId = id, targetId = targetId),
-                    ),
-                )
-            } catch (error: DannXError) {
-                if (!error.isMissingRpc()) throw error
-                deleteCategorySequential(id, targetId, targetName)
-            }
-        }
-    }
 
-    /**
-     * Compatibilidad mientras la migración del Estudio no esté aplicada: mueve
-     * los fondos y después borra la categoría, en dos peticiones.
-     */
-    private suspend fun deleteCategorySequential(
-        id: String,
-        targetId: String?,
-        targetName: String?,
-    ) {
-        if (targetId != null) {
-            executeAuthorized(
-                build = { token ->
-                    Request.Builder()
-                        .url("$baseUrl/rest/v1/wallpapers?category_id=eq.${encodeQueryValue(id)}")
-                        .header("apikey", anonKey)
-                        .header("Authorization", "Bearer $token")
-                        .header("Prefer", "return=minimal")
-                        .patch(
-                            json.encodeToString(
-                                CategoryAssignmentUpdate(
-                                    categoryId = targetId,
-                                    category = targetName.orEmpty().trim().take(40),
-                                ),
-                            ).toRequestBody(JSON_MEDIA),
-                        )
-                        .build()
-                },
-            )
-        }
-        executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/categories?id=eq.${encodeQueryValue(id)}")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .delete()
-                    .build()
-            },
-        )
-    }
 
     override suspend fun updateCollection(
         id: String,
@@ -1117,7 +460,7 @@ class WallsApi(
     }
 
     /**
-     * Compatibilidad mientras la migración del Estudio no esté aplicada.
+     * Compatibilidad cuando la RPC de orden todavía no está aplicada.
      */
     private suspend fun reorderCollectionSequential(
         collectionId: String,
@@ -1145,63 +488,8 @@ class WallsApi(
         }
     }
 
-    override suspend fun addTag(tag: String, wallpaperIds: List<String>) {
-        if (!isConfigured) return
-        withContext(Dispatchers.IO) {
-            val clean = tag.trim().take(40)
-            val selected = wallpaperIds
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
-                .distinct()
-            if (clean.isBlank() || selected.isEmpty()) return@withContext
-            try {
-                callRpc(
-                    "add_wallpaper_tag",
-                    json.encodeToString(
-                        AddTagPayload(tag = clean, wallpaperIds = selected),
-                    ),
-                )
-            } catch (error: DannXError) {
-                if (!error.isMissingRpc()) throw error
-                addTagSequential(clean, selected)
-            }
-        }
-    }
 
-    override suspend fun renameTag(oldTag: String, newTag: String) {
-        if (!isConfigured) return
-        withContext(Dispatchers.IO) {
-            val old = oldTag.trim()
-            val new = newTag.trim().take(40)
-            if (old.isBlank() || new.isBlank()) return@withContext
-            try {
-                callRpc(
-                    "rename_wallpaper_tag",
-                    json.encodeToString(RenameTagPayload(oldTag = old, newTag = new)),
-                )
-            } catch (error: DannXError) {
-                if (!error.isMissingRpc()) throw error
-                renameTagSequential(old, new)
-            }
-        }
-    }
 
-    override suspend fun deleteTag(tag: String) {
-        if (!isConfigured) return
-        withContext(Dispatchers.IO) {
-            val clean = tag.trim()
-            if (clean.isBlank()) return@withContext
-            try {
-                callRpc(
-                    "delete_wallpaper_tag",
-                    json.encodeToString(DeleteTagPayload(tag = clean)),
-                )
-            } catch (error: DannXError) {
-                if (!error.isMissingRpc()) throw error
-                deleteTagSequential(clean)
-            }
-        }
-    }
 
     /**
      * Reglas etiqueta→categoría. Es información auxiliar: si la migración
@@ -1223,86 +511,10 @@ class WallsApi(
             }
         }
 
-    override suspend fun setTagCategory(
-        tags: List<String>,
-        categoryId: String,
-    ): Int = withContext(Dispatchers.IO) {
-        if (!isConfigured) return@withContext 0
-        val clean = tags
-            .map { it.trim().trimStart('#').trim().take(40) }
-            .filter { it.isNotBlank() }
-            .distinctBy { it.lowercase(Locale.ROOT) }
-        if (clean.isEmpty() || categoryId.isBlank()) return@withContext 0
-        try {
-            callRpcScalar(
-                "set_tag_category",
-                json.encodeToString(SetTagCategoryPayload(clean, categoryId)),
-            ).trim().trim('"').toIntOrNull() ?: 0
-        } catch (error: DannXError) {
-            if (!error.isMissingRpc()) throw error
-            0
-        }
-    }
 
-    override suspend fun deleteTagCategory(tag: String) {
-        if (!isConfigured) return
-        withContext(Dispatchers.IO) {
-            val clean = tag.trim().trimStart('#').trim()
-            if (clean.isBlank()) return@withContext
-            try {
-                callRpc(
-                    "delete_tag_category",
-                    json.encodeToString(DeleteTagCategoryPayload(clean)),
-                )
-            } catch (error: DannXError) {
-                if (!error.isMissingRpc()) throw error
-            }
-        }
-    }
 
-    /**
-     * Compatibilidad mientras la migración del Estudio no esté aplicada.
-     */
-    private suspend fun addTagSequential(tag: String, wallpaperIds: List<String>) {
-        val token = requireToken()
-        val selected = wallpaperIds.toSet()
-        adminWallpaperDtos()
-            .filter { it.id in selected }
-            .forEach { dto ->
-                val tags = cleanTags(dto.tags + tag)
-                if (tags != dto.tags) updateTags(token, dto.id, tags)
-            }
-    }
 
-    /**
-     * Compatibilidad mientras la migración del Estudio no esté aplicada.
-     */
-    private suspend fun renameTagSequential(oldTag: String, newTag: String) {
-        val token = requireToken()
-        adminWallpaperDtos().forEach { dto ->
-            if (dto.tags.none { it.equals(oldTag, ignoreCase = true) }) {
-                return@forEach
-            }
-            val tags = cleanTags(
-                dto.tags.map { if (it.equals(oldTag, ignoreCase = true)) newTag else it },
-            )
-            updateTags(token, dto.id, tags)
-        }
-    }
 
-    /**
-     * Compatibilidad mientras la migración del Estudio no esté aplicada.
-     */
-    private suspend fun deleteTagSequential(tag: String) {
-        val token = requireToken()
-        adminWallpaperDtos().forEach { dto ->
-            if (dto.tags.none { it.equals(tag, ignoreCase = true) }) {
-                return@forEach
-            }
-            val tags = dto.tags.filterNot { it.equals(tag, ignoreCase = true) }
-            updateTags(token, dto.id, tags)
-        }
-    }
 
     override suspend fun createCollection(
         name: String,
@@ -1438,42 +650,8 @@ class WallsApi(
         }
     }
 
-    private suspend fun adminWallpaperDtos(): List<WallpaperDto> {
-        val body = executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?select=*&order=created_at.desc")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .header("Accept", "application/json")
-                    .get()
-                    .build()
-            },
-        )
-        return json.decodeFromString<List<WallpaperDto>>(body)
-    }
 
-    private suspend fun updateTags(token: String, wallpaperId: String, tags: List<String>) {
-        executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers?id=eq.${encodeQueryValue(wallpaperId)}")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .header("Prefer", "return=minimal")
-                    .patch(
-                        json.encodeToString(TagsUpdate(tags)).toRequestBody(JSON_MEDIA),
-                    )
-                    .build()
-            },
-        )
-    }
 
-    /**
-     * Llama a una función de base de datos. Si la migración todavía no se
-     * aplicó, PostgREST responde PGRST202 y quien llama puede usar el
-     * recorrido de compatibilidad.
-     */
     private suspend fun callRpc(name: String, payload: String): String =
         executeAuthorized(
             build = { token ->
@@ -1487,22 +665,6 @@ class WallsApi(
             },
         )
 
-    /**
-     * RPC que devuelve un escalar (un conteo, por ejemplo). Sin la cabecera
-     * `return=minimal` para que PostgREST incluya el valor en el cuerpo.
-     */
-    private suspend fun callRpcScalar(name: String, payload: String): String =
-        executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/rpc/$name")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .post(payload.toRequestBody(JSON_MEDIA))
-                    .build()
-            },
-        )
-
     private fun DannXError.isMissingRpc(): Boolean = when (this) {
         is DannXError.Unexpected ->
             causeDetail.contains("PGRST202", ignoreCase = true) ||
@@ -1511,11 +673,6 @@ class WallsApi(
                 causeDetail.contains("respondió 404", ignoreCase = true)
         else -> false
     }
-
-    private fun cleanTags(tags: List<String>): List<String> = allTags(tags)
-        .map { it.take(40) }
-        .filter { it.isNotBlank() }
-        .take(12)
 
     private fun defaultCategories(): List<WallpaperCategory> =
         DefaultCategories.mapIndexed { index, name ->
@@ -1617,171 +774,14 @@ class WallsApi(
         return second.readBody(allowConflict)
     }
 
-    /**
-     * Valida que un nombre de objeto no escape el prefijo `wallpapers/`:
-     * segmentos vacíos, `.`/`..` o caracteres de URL (`\`, `?`, `#`, `%`)
-     * quedan fuera. Devuelve el nombre listo para interpolar en la URL.
-     */
-    private fun validatedStorageObjectName(fileName: String): String {
-        val segments = fileName.split('/')
-        if (segments.any { segment ->
-                segment.isEmpty() || segment == "." || segment == ".." ||
-                    segment.any { it == '\\' || it == '?' || it == '#' || it == '%' }
-            }
-        ) {
-            throw DannXError.Unexpected("Ruta de imagen inválida.")
-        }
-        return segments.joinToString("/") { segment ->
-            java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
-        }
-    }
 
-    private suspend fun uploadObject(
-        fileName: String,
-        prepared: PreparedImage,
-        multipartName: String = fileName,
-    ) {
-        val objectName = validatedStorageObjectName(fileName)
-        val body = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart(
-                "file",
-                multipartName,
-                prepared.file.asRequestBody(prepared.mime.toMediaType()),
-            )
-            .build()
-        try {
-            executeAuthorized(
-                build = { token ->
-                    Request.Builder()
-                        .url("$baseUrl/storage/v1/object/wallpapers/$objectName")
-                        .header("apikey", anonKey)
-                        .header("Authorization", "Bearer $token")
-                        .header("x-upsert", "false")
-                        .post(body)
-                        .build()
-                },
-            )
-        } catch (error: Throwable) {
-            throw error.uploadFriendly()
-        }
-    }
 
-    /**
-     * Sube las variantes propias. Si alguna falla, la publicación sigue: el
-     * lector cae al original cuando la miniatura no existe.
-     */
-    private suspend fun uploadVariants(fileName: String, variants: WallpaperVariants?) {
-        if (variants == null) return
-        val thumbName = wallpaperVariantObjectName(fileName, WallpaperThumbFolder) ?: return
-        val displayName = wallpaperVariantObjectName(fileName, WallpaperDisplayFolder) ?: return
-        uploadVariantBestEffort(thumbName, variants.thumb)
-        uploadVariantBestEffort(displayName, variants.display)
-    }
 
-    private suspend fun uploadVariantBestEffort(objectName: String, image: PreparedImage) {
-        try {
-            uploadObject(objectName, image, image.file.name)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Throwable) {
-            // Variante opcional: el original sigue sirviendo de respaldo.
-        }
-    }
 
-    /**
-     * Limpieza best-effort de las variantes de una imagen que se reemplazó o
-     * borró. No debe tapar el resultado de la operación principal.
-     */
-    private suspend fun deleteVariantsQuietly(fileName: String) {
-        for (folder in listOf(WallpaperThumbFolder, WallpaperDisplayFolder)) {
-            val objectName = wallpaperVariantObjectName(fileName, folder) ?: continue
-            try {
-                deleteObject(objectName)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Throwable) {
-                // Si la variante nunca se subió, no hay nada que limpiar.
-            }
-        }
-    }
 
-    private suspend fun deleteObject(fileName: String) {
-        // Un storage_path del servidor no debe escapar el prefijo wallpapers.
-        val encoded = validatedStorageObjectName(fileName)
-        executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/storage/v1/object/wallpapers/$encoded")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .delete()
-                    .build()
-            },
-        )
-    }
 
-    /**
-     * Traduce los errores más comunes del almacenamiento a algo que se entienda.
-     */
-    private fun Throwable.uploadFriendly(): Throwable {
-        val detail = message.orEmpty()
-        return when {
-            this is DannXError.Forbidden -> DannXError.Unexpected(
-                "Tu cuenta no tiene permiso de administrador para subir archivos.",
-            )
 
-            this is DannXError.Unexpected && detail.contains("mime type", ignoreCase = true) ->
-                DannXError.Unexpected(
-                    "El formato de la imagen no está permitido. Probá con JPG, PNG o WebP.",
-                )
 
-            this is DannXError.Unexpected && detail.contains("maximum", ignoreCase = true) ->
-                DannXError.Unexpected("La imagen supera el límite de 25 MB.")
-
-            this is DannXError.Unexpected &&
-                detail.contains("bucket not found", ignoreCase = true) ->
-                DannXError.Unexpected(
-                    "Falta crear el almacenamiento «wallpapers» del catálogo.",
-                )
-
-            else -> this
-        }
-    }
-
-    private suspend fun findWallpaperByStoragePath(storagePath: String): WallpaperDto? {
-        val body = executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url(
-                        "$baseUrl/rest/v1/wallpapers?select=*" +
-                            "&storage_path=eq.${encodeQueryValue(storagePath)}" +
-                            "&deleted_at=is.null&limit=1",
-                    )
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .get()
-                    .build()
-            },
-        )
-        return json.decodeFromString<List<WallpaperDto>>(body).firstOrNull()
-    }
-
-    private suspend fun insertWallpaper(wallpaper: NewWallpaper): WallpaperDto {
-        val body = executeAuthorized(
-            build = { token ->
-                Request.Builder()
-                    .url("$baseUrl/rest/v1/wallpapers")
-                    .header("apikey", anonKey)
-                    .header("Authorization", "Bearer $token")
-                    .header("Prefer", "return=representation")
-                    .post(json.encodeToString(wallpaper).toRequestBody(JSON_MEDIA))
-                    .build()
-            },
-        )
-        return json.decodeFromString<List<WallpaperDto>>(body).firstOrNull()
-            ?: throw DannXError.Parse("El servidor no devolvió el fondo creado.")
-    }
 
     private suspend fun insertCollectionItem(
         collectionId: String,

@@ -19,7 +19,6 @@ import com.dannx.walls.data.collectTags
 import com.dannx.walls.data.filterWallpapers
 import com.dannx.walls.data.isLocal
 import com.dannx.walls.data.matchesColor
-import com.dannx.walls.data.mergeDistinctBy
 import com.dannx.walls.data.normalizeSearch
 import com.dannx.walls.data.primaryTag
 import java.util.Locale

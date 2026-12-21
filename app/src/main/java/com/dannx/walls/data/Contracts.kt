@@ -1,21 +1,7 @@
 package com.dannx.walls.data
 
-import android.net.Uri
-
 import com.dannx.walls.util.SharedImage
 import com.dannx.walls.util.WallpaperTarget
-
-/**
- * Resultado de publicar un fondo. El aviso permite contar cuando la ficha se
- * creó pero una operación secundaria, como sumarlo a una colección, falló.
- * [alreadyExists] indica que el contenido ya estaba publicado: no se subió
- * nada ni se creó otra ficha.
- */
-data class UploadOutcome(
-    val wallpaper: Wallpaper,
-    val warning: String? = null,
-    val alreadyExists: Boolean = false,
-)
 
 /** Filtros y ventana que pide el feed paginado. */
 data class WallpaperFilter(
@@ -61,7 +47,6 @@ interface WallpapersRepository {
     val isConfigured: Boolean
 
     suspend fun loadWallpapersPage(filter: WallpaperFilter): WallpaperPage
-    suspend fun loadAdminWallpapers(): List<Wallpaper>
     suspend fun loadCategories(): List<WallpaperCategory>
     suspend fun loadCollections(): List<WallpaperCollection>
 
@@ -77,8 +62,6 @@ interface WallpapersRepository {
 
     suspend fun loadCollection(id: String): WallpaperCollection?
     suspend fun loadAppSettings(): AppSettings
-    suspend fun saveAppSettings(settings: AppSettings): AppSettings
-    suspend fun signIn(email: String, password: String): AdminSession
     suspend fun refreshSession(): AdminSession?
 
     /**
@@ -86,46 +69,6 @@ interface WallpapersRepository {
      * refresh token copiado no debe seguir siendo válido.
      */
     suspend fun revokeSession(accessToken: String?)
-    suspend fun uploadWallpaper(
-        uri: Uri,
-        title: String,
-        category: String,
-        categoryId: String?,
-        tags: List<String>,
-        collectionId: String?,
-    ): UploadOutcome
-
-    suspend fun updateWallpaper(
-        wallpaperId: String,
-        title: String,
-        category: String,
-        categoryId: String?,
-        author: String,
-        tags: List<String>,
-        featured: Boolean,
-        featuredPosition: Int,
-    ): Wallpaper
-
-    suspend fun reorderFeatured(ids: List<String>)
-    suspend fun bulkSetFeatured(ids: List<String>, featured: Boolean)
-    suspend fun bulkSetArchived(ids: List<String>, archived: Boolean)
-    suspend fun bulkSetCategory(ids: List<String>, categoryId: String)
-    suspend fun softDeleteWallpapers(ids: List<String>)
-    suspend fun restoreWallpapers(ids: List<String>)
-    suspend fun replaceWallpaperImage(wallpaper: Wallpaper, uri: Uri): Wallpaper
-    suspend fun archiveWallpaper(wallpaperId: String, archived: Boolean)
-
-    /**
-     * Borra el registro primero y después la imagen. Devuelve false cuando el
-     * registro ya no existe pero el archivo de imagen quedó en Storage, para
-     * que la interfaz avise en lugar de dar la baja por terminada en silencio.
-     */
-    suspend fun deleteWallpaper(wallpaper: Wallpaper): Boolean
-
-    suspend fun createCategory(name: String, position: Int): WallpaperCategory
-    suspend fun updateCategory(id: String, name: String, position: Int): WallpaperCategory
-    suspend fun deleteCategory(id: String, targetId: String? = null, targetName: String? = null)
-
     suspend fun createCollection(
         name: String,
         description: String,
@@ -145,24 +88,11 @@ interface WallpapersRepository {
     suspend fun reorderCollection(collectionId: String, wallpaperIds: List<String>)
     suspend fun deleteCollection(id: String)
 
-    suspend fun addTag(tag: String, wallpaperIds: List<String>)
-    suspend fun renameTag(oldTag: String, newTag: String)
-    suspend fun deleteTag(tag: String)
-
     /**
      * Reglas guardadas entre etiqueta y categoría. Se cargan junto con el feed
      * para que el panel sepa qué etiquetas ya tienen categoría.
      */
     suspend fun loadTagCategories(): List<TagCategory> = emptyList()
-
-    /**
-     * Guarda la regla y recategoriza todos los fondos con esas etiquetas.
-     * Devuelve cuántos fondos cambiaron.
-     */
-    suspend fun setTagCategory(tags: List<String>, categoryId: String): Int = 0
-
-    /** Quita la regla sin tocar la categoría que ya tienen los fondos. */
-    suspend fun deleteTagCategory(tag: String) = Unit
 
     /**
      * Fondo del día: cuenta los vivos (sin papelera ni archivados, aunque haya
