@@ -567,7 +567,7 @@ fun SettingsScreen(
                             Text(stringResource(R.string.settings_check_updates))
                             Spacer(Modifier.width(6.dp))
                             Icon(
-                                Icons.Rounded.OpenInNew,
+                                Icons.Rounded.Refresh,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )

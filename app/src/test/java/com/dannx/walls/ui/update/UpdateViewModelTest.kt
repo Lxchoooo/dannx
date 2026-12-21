@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -107,12 +108,204 @@ class UpdateViewModelTest {
     }
 
     @Test
-    fun `a failed check exposes a localized error`() = runTest(dispatcher) {
+    fun `a failed check exposes a localized error and can retry`() = runTest(dispatcher) {
         repository.error = IllegalStateException("boom")
         model.check("1.5.0", 1)
         advanceUntilIdle()
 
-        assertEquals("mensaje", (model.state.value as UpdateState.Error).message)
+        val error = model.state.value as UpdateState.Error
+        assertEquals("mensaje", error.message)
+        assertEquals(UpdateRetry.CHECK, error.retry)
+
+        repository.error = null
+        model.retry()
+        advanceUntilIdle()
+
+        assertTrue(model.state.value is UpdateState.Available)
+        assertEquals(2, repository.latestCalls)
+    }
+
+    @Test
+    fun `failed download can retry without reopening settings`() = runTest(dispatcher) {
+        model.check("1.5.0", 1)
+        advanceUntilIdle()
+        repository.downloadError = IllegalStateException("network")
+
+        model.download()
+        advanceUntilIdle()
+
+        val error = model.state.value as UpdateState.Error
+        assertEquals("1.6.0", error.release?.version)
+        assertEquals(UpdateRetry.DOWNLOAD, error.retry)
+
+        repository.downloadError = null
+        model.retry()
+        advanceUntilIdle()
+
+        val ready = model.state.value as UpdateState.Ready
+        assertEquals(2, repository.downloadCalls)
+        ready.file.delete()
+    }
+
+    @Test
+    fun `launch check refreshes GitHub even with a fresh cached release`() = runTest(dispatcher) {
+        val store = FakeUpdateCheckStore()
+        var now = 1_000_000L
+        store.cached = CachedUpdate(
+            release = releaseOf("1.5.0"),
+            checkedAt = now,
+        )
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+            now = { now },
+        )
+
+        model.checkOnLaunch("1.5.0", 1)
+        advanceUntilIdle()
+
+        assertEquals(1, repository.latestCalls)
+        val state = model.state.value as UpdateState.Available
+        assertEquals("1.6.0", state.release.version)
+    }
+
+    @Test
+    fun `launch check runs again on a later resume after the throttle`() = runTest(dispatcher) {
+        var now = 1_000_000L
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            now = { now },
+        )
+
+        model.checkOnLaunch("1.6.0", 1)
+        advanceUntilIdle()
+        assertTrue(model.state.value is UpdateState.Idle)
+        assertEquals(1, repository.latestCalls)
+
+        repository.version = "1.7.0"
+        now += 30_000L
+        model.checkOnLaunch("1.6.0", 1)
+        advanceUntilIdle()
+        assertEquals(1, repository.latestCalls)
+
+        now += 31_000L
+        model.checkOnLaunch("1.6.0", 1)
+        advanceUntilIdle()
+        assertEquals(2, repository.latestCalls)
+        assertEquals(
+            "1.7.0",
+            (model.state.value as UpdateState.Available).release.version,
+        )
+    }
+
+    @Test
+    fun `launch check falls back to the cached release when offline`() = runTest(dispatcher) {
+        val store = FakeUpdateCheckStore()
+        store.cached = CachedUpdate(releaseOf("1.6.0"), checkedAt = 1_000_000L)
+        repository.error = IllegalStateException("offline")
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+            now = { 2_000_000L },
+        )
+
+        model.checkOnLaunch("1.5.0", 1)
+        advanceUntilIdle()
+
+        val state = model.state.value as UpdateState.Available
+        assertEquals("1.6.0", state.release.version)
+    }
+
+    @Test
+    fun `dismissing the launch dialog postpones three days without dismissing the version`() =
+        runTest(dispatcher) {
+            val store = FakeUpdateCheckStore()
+            var now = 1_000_000L
+            model = UpdateViewModel(
+                repository = repository,
+                strings = StringResolver { _, _ -> "mensaje" },
+                checkStore = store,
+                now = { now },
+            )
+
+            model.checkOnLaunch("1.5.0", 1)
+            advanceUntilIdle()
+            assertTrue(model.state.value is UpdateState.Available)
+
+            model.dismiss()
+
+            assertTrue(model.state.value is UpdateState.Idle)
+            assertEquals("1.6.0", store.postponed)
+            assertEquals(now + 3L * 24L * 60L * 60L * 1000L, store.postponedUntil)
+            assertNull(store.dismissed)
+        }
+
+    @Test
+    fun `a postponed release stays silent on launch until the date passes`() = runTest(dispatcher) {
+        val store = FakeUpdateCheckStore()
+        var now = 1_000_000L
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+            now = { now },
+        )
+        model.checkOnLaunch("1.5.0", 1)
+        advanceUntilIdle()
+        model.dismiss()
+
+        now += 24L * 60L * 60L * 1000L
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+            now = { now },
+        )
+        model.checkOnLaunch("1.5.0", 1)
+        advanceUntilIdle()
+        assertTrue(model.state.value is UpdateState.Idle)
+
+        now += 3L * 24L * 60L * 60L * 1000L
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+            now = { now },
+        )
+        model.checkOnLaunch("1.5.0", 1)
+        advanceUntilIdle()
+        assertTrue(model.state.value is UpdateState.Available)
+    }
+
+    @Test
+    fun `background check respects the postpone window`() = runTest(dispatcher) {
+        val store = FakeUpdateCheckStore()
+        store.postponed = "1.6.0"
+        store.postponedUntil = 9_000_000L
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+            now = { 1_000_000L },
+        )
+
+        model.checkInBackground("1.5.0", 1)
+        advanceUntilIdle()
+
+        assertTrue(model.state.value is UpdateState.Idle)
+    }
+
+    @Test
+    fun `launch check stays silent on network errors without cache`() = runTest(dispatcher) {
+        repository.error = IllegalStateException("offline")
+
+        model.checkOnLaunch("1.5.0", 1)
+        advanceUntilIdle()
+
+        assertTrue(model.state.value is UpdateState.Idle)
     }
 
     @Test
@@ -209,10 +402,23 @@ class UpdateViewModelTest {
         assertEquals("1.6.0", store.dismissed)
     }
 
+    private fun releaseOf(version: String): ReleaseInfo = ReleaseInfo(
+        version = version,
+        tagName = "v$version",
+        notes = "Changes",
+        apkUrl = "https://example.com/DannX.apk",
+        checksumUrl = "https://example.com/DannX.apk.sha256",
+        htmlUrl = "https://example.com/release",
+        publishedAt = "",
+    )
+
     private class FakeUpdateCheckStore : UpdateCheckStore {
         var cached: CachedUpdate? = null
         var writes = 0
         var dismissed: String? = null
+        var postponed: String? = null
+        var postponedUntil: Long = 0L
+        var enabled = true
 
         override fun read(): CachedUpdate? = cached
 
@@ -226,12 +432,29 @@ class UpdateViewModelTest {
         override fun markDismissed(version: String) {
             dismissed = version
         }
+
+        override fun postponeLaunchUntil(untilMs: Long, version: String) {
+            postponedUntil = untilMs
+            postponed = version
+        }
+
+        override fun postponedUntilMs(): Long = postponedUntil
+
+        override fun postponedVersion(): String? = postponed
+
+        override fun launchPromptEnabled(): Boolean = enabled
+
+        override fun setLaunchPromptEnabled(enabled: Boolean) {
+            this.enabled = enabled
+        }
     }
 
     private class FakeUpdateRepository : UpdateRepository {
         var error: Throwable? = null
+        var downloadError: Throwable? = null
         var progressCalls = 0
         var latestCalls = 0
+        var downloadCalls = 0
         var version: String = "1.6.0"
         var versionCode: Int? = null
         val release: ReleaseInfo
@@ -256,6 +479,8 @@ class UpdateViewModelTest {
             release: ReleaseInfo,
             onProgress: (downloaded: Long, total: Long) -> Unit,
         ): File {
+            downloadCalls += 1
+            downloadError?.let { throw it }
             progressCalls += 1
             onProgress(50, 100)
             return File.createTempFile("dannx-update", ".apk")

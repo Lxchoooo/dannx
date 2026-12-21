@@ -82,6 +82,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -103,7 +104,6 @@ import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.colorFromTags
-import com.dannx.walls.data.update.ReleaseInfo
 import com.dannx.walls.ui.components.BackdropGlassState
 import com.dannx.walls.ui.components.DebugFpsOverlay
 import com.dannx.walls.ui.components.DockItem
@@ -231,22 +231,12 @@ private fun MainApp(
         factory = UpdateViewModel.factory(application),
     )
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
-    val launchPrompt by updateViewModel.launchPrompt.collectAsStateWithLifecycle()
     val updateAvailable = updateState is UpdateState.Available
-    val downloadUpdate: (ReleaseInfo) -> Unit = remember(updateViewModel) {
-        { release -> updateViewModel.downloadFromPrompt(release) }
-    }
-    val postponeUpdate: () -> Unit = remember(updateViewModel) {
-        updateViewModel::postponeLaunchPrompt
-    }
-    val openUpdateSettings: () -> Unit = remember(updateViewModel, openSettings) {
-        {
-            updateViewModel.hideLaunchPrompt()
-            openSettings()
-        }
-    }
-    LaunchedEffect(Unit) {
+    // Se revalida al abrir la app y cada vez que vuelve a primer plano, con
+    // un margen corto para no repetir la consulta en cada recreación.
+    LifecycleResumeEffect(updateViewModel) {
         updateViewModel.checkOnLaunch(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+        onPauseOrDispose { }
     }
     // El widget del día abre la app directo en ese fondo: el detalle se
     // resuelve por id como cualquier otra ruta, sin cargar nada acá.
@@ -660,10 +650,6 @@ private fun MainApp(
                                     },
                                     onOpenSettings = openSettings,
                                     updateAvailable = updateAvailable,
-                                    launchPrompt = launchPrompt,
-                                    onDownloadUpdate = downloadUpdate,
-                                    onLaterUpdate = postponeUpdate,
-                                    onOpenUpdateSettings = openUpdateSettings,
                                     onSearchSubmit = actions.rememberCurrentSearch,
                                     onClearRecentSearches = actions.clearRecentSearches,
                                     onLoadMore = actions.loadMore,
@@ -1246,14 +1232,14 @@ private fun MainApp(
     }
 
     // El diálogo del actualizador vive acá, por encima de todas las rutas:
-    // desde el cartel del Inicio también hay que ver el progreso, la
-    // verificación y el botón de instalar sin tener que ir a Ajustes.
+    // también es el aviso al abrir la app, esté en la pantalla que esté.
     if (updateState !is UpdateState.Idle) {
         UpdateDialog(
             state = updateState,
             onDismiss = updateViewModel::dismiss,
             onDownload = updateViewModel::download,
             onCancelDownload = updateViewModel::cancelDownload,
+            onRetry = updateViewModel::retry,
             onInstall = { updateViewModel.install(context) },
             onOpenRelease = { release ->
                 openUrl(context, release.htmlUrl.ifBlank { AppLinks.Releases })

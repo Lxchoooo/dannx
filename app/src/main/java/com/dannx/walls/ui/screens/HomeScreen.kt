@@ -145,7 +145,6 @@ import com.dannx.walls.data.CategoryFeatured
 import com.dannx.walls.data.DefaultCategories
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperColor
-import com.dannx.walls.data.update.ReleaseInfo
 import com.dannx.walls.ui.components.BackdropGlass
 import com.dannx.walls.ui.components.ColorFilterTray
 import com.dannx.walls.ui.components.EmptyState
@@ -161,7 +160,6 @@ import com.dannx.walls.ui.components.OfflineBanner
 import com.dannx.walls.ui.components.PullRefreshBox
 import com.dannx.walls.ui.components.StaggeredAppear
 import com.dannx.walls.ui.components.StatefulImage
-import com.dannx.walls.ui.components.UpdateLaunchBanner
 import com.dannx.walls.ui.components.WallpaperCard
 import com.dannx.walls.ui.components.animateItemMotion
 import com.dannx.walls.ui.components.heroPageOffset
@@ -222,10 +220,6 @@ fun HomeScreen(
     onOpenStudio: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     updateAvailable: Boolean = false,
-    launchPrompt: ReleaseInfo? = null,
-    onDownloadUpdate: (ReleaseInfo) -> Unit = {},
-    onLaterUpdate: () -> Unit = {},
-    onOpenUpdateSettings: () -> Unit = {},
     onSearchSubmit: () -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
     onLoadMore: () -> Unit = {},
@@ -496,17 +490,6 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val prompt = launchPrompt
-            if (prompt != null) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    UpdateLaunchBanner(
-                        release = prompt,
-                        onDownload = { onDownloadUpdate(prompt) },
-                        onLater = onLaterUpdate,
-                        onOpenSettings = onOpenUpdateSettings,
-                    )
-                }
-            }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

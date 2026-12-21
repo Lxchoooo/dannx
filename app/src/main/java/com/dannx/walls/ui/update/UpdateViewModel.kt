@@ -45,12 +45,13 @@ class UpdateViewModel(
     private val _launchPromptEnabled = MutableStateFlow(checkStore.launchPromptEnabled())
     val launchPromptEnabled: StateFlow<Boolean> = _launchPromptEnabled.asStateFlow()
 
-    private val _launchPrompt = MutableStateFlow<ReleaseInfo?>(null)
-    val launchPrompt: StateFlow<ReleaseInfo?> = _launchPrompt.asStateFlow()
-
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
     private var downloadingRelease: ReleaseInfo? = null
+    private var launchPromptVersion: String? = null
+    private var lastLaunchCheckAt = 0L
+    private var lastVersion: String? = null
+    private var lastCode: Int = 0
 
     /**
      * Consulta manual. La persona ve el estado de carga y el resultado.
@@ -58,6 +59,9 @@ class UpdateViewModel(
      * consulta guardada.
      */
     fun check(currentVersion: String, currentCode: Int, force: Boolean = false) {
+        lastVersion = currentVersion
+        lastCode = currentCode
+        launchPromptVersion = null
         checkJob?.cancel()
         checkJob = viewModelScope.launch {
             _state.value = UpdateState.Checking
@@ -75,27 +79,35 @@ class UpdateViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                _state.value = UpdateState.Error(error.messageForUser())
+                _state.value = UpdateState.Error(
+                    message = error.messageForUser(),
+                    retry = UpdateRetry.CHECK,
+                )
             }
         }
     }
 
     /**
-     * Consulta silenciosa al abrir Ajustes. Respeta la caché diaria y solo
-     * muestra el diálogo si hay una versión más nueva; los errores de red no
-     * interrumpen a la persona.
+     * Consulta silenciosa al abrir Ajustes. Revalida contra GitHub con una
+     * ventana corta de caché y solo muestra el diálogo si hay una versión más
+     * nueva; los errores de red no interrumpen a la persona.
      */
     fun checkInBackground(currentVersion: String, currentCode: Int) {
-        if (checkJob?.isActive == true) return
+        if (checkJob?.isActive == true || _state.value !is UpdateState.Idle) return
+        lastVersion = currentVersion
+        lastCode = currentCode
         checkJob = viewModelScope.launch {
             try {
-                val release = resolveRelease(force = false)
-                // Descartar no debía valer solo hasta reiniciar: la caché del
-                // día seguía anunciando la misma versión al abrir la app.
-                if (release.version == checkStore.dismissedVersion()) return@launch
+                val release = resolveRelease(
+                    force = false,
+                    maxCacheAgeMs = BACKGROUND_CACHE_MS,
+                    fallbackToCache = true,
+                )
+                if (suppressesAutomaticPrompt(release.version)) return@launch
                 val latest = AppVersion.parse(release.version) ?: return@launch
                 val current = AppVersion.parse(currentVersion) ?: return@launch
                 if (isUpdateAvailable(latest, release.versionCode, current, currentCode)) {
+                    launchPromptVersion = null
                     _state.value = UpdateState.Available(release)
                 }
             } catch (error: CancellationException) {
@@ -107,23 +119,31 @@ class UpdateViewModel(
     }
 
     /**
-     * Aviso al abrir la app. Es silencioso y respeta el interruptor de Ajustes:
-     * solo llena el cartel del Inicio, sin abrir el diálogo de la pantalla de
-     * Ajustes ni interrumpir una consulta manual que ya esté en curso.
+     * Aviso al abrir la app. Revalida contra GitHub sin esperar a que venza
+     * la caché diaria, y muestra el diálogo global de actualización esté la
+     * persona en la pantalla que esté. Respeta el interruptor de Ajustes y el
+     * “más tarde” de tres días.
      */
     fun checkOnLaunch(currentVersion: String, currentCode: Int) {
-        if (!_launchPromptEnabled.value || checkJob?.isActive == true) return
+        if (!_launchPromptEnabled.value || checkJob?.isActive == true || _state.value !is UpdateState.Idle) {
+            return
+        }
+        val checkStartedAt = now()
+        if (lastLaunchCheckAt != 0L && checkStartedAt - lastLaunchCheckAt < LAUNCH_RECHECK_MS) {
+            return
+        }
+        lastLaunchCheckAt = checkStartedAt
+        lastVersion = currentVersion
+        lastCode = currentCode
         checkJob = viewModelScope.launch {
             try {
-                val release = resolveRelease(force = false)
-                if (release.version == checkStore.dismissedVersion()) return@launch
-                val postponedVersion = checkStore.postponedVersion()
-                val postponedUntil = checkStore.postponedUntilMs()
-                if (release.version == postponedVersion && now() < postponedUntil) return@launch
+                val release = resolveRelease(force = true, fallbackToCache = true)
+                if (suppressesAutomaticPrompt(release.version)) return@launch
                 val latest = AppVersion.parse(release.version) ?: return@launch
                 val current = AppVersion.parse(currentVersion) ?: return@launch
                 if (isUpdateAvailable(latest, release.versionCode, current, currentCode)) {
-                    _launchPrompt.value = release
+                    launchPromptVersion = release.version
+                    _state.value = UpdateState.Available(release)
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -133,49 +153,67 @@ class UpdateViewModel(
         }
     }
 
+    private fun suppressesAutomaticPrompt(version: String): Boolean {
+        if (version == checkStore.dismissedVersion()) return true
+        return version == checkStore.postponedVersion() &&
+            now() < checkStore.postponedUntilMs()
+    }
+
     fun setLaunchPromptEnabled(enabled: Boolean) {
         checkStore.setLaunchPromptEnabled(enabled)
         _launchPromptEnabled.value = enabled
-        if (!enabled) _launchPrompt.value = null
-    }
-
-    /** Oculta el cartel hasta dentro de 3 días para esta versión. */
-    fun postponeLaunchPrompt() {
-        val release = _launchPrompt.value
-        if (release != null) {
-            checkStore.postponeLaunchUntil(now() + POSTPONE_MS, release.version)
+        val current = _state.value as? UpdateState.Available
+        if (!enabled && current != null && current.release.version == launchPromptVersion) {
+            launchPromptVersion = null
+            checkJob?.cancel()
+            _state.value = UpdateState.Idle
         }
-        _launchPrompt.value = null
     }
 
-    /** Cierra el cartel sin marcar la versión como descartada. */
-    fun hideLaunchPrompt() {
-        _launchPrompt.value = null
+    /** Reintenta la comprobación o la descarga que falló, según el error. */
+    fun retry() {
+        val error = _state.value as? UpdateState.Error ?: return
+        when (error.retry) {
+            UpdateRetry.CHECK -> {
+                val version = lastVersion ?: return
+                check(version, lastCode, force = true)
+            }
+            UpdateRetry.DOWNLOAD -> {
+                val release = error.release ?: return
+                _state.value = UpdateState.Available(release)
+                download()
+            }
+            null -> Unit
+        }
     }
 
-    /** El cartel usa la misma descarga verificada y el mismo progreso que Ajustes. */
-    fun downloadFromPrompt(release: ReleaseInfo) {
-        _launchPrompt.value = null
-        _state.value = UpdateState.Available(release)
-        download()
-    }
-
-    private suspend fun resolveRelease(force: Boolean): ReleaseInfo {
-        val cached = if (force) null else checkStore.read()
-        if (cached != null && now() - cached.checkedAt < DAY_MS) {
+    private suspend fun resolveRelease(
+        force: Boolean,
+        maxCacheAgeMs: Long = DAY_MS,
+        fallbackToCache: Boolean = false,
+    ): ReleaseInfo {
+        val cached = checkStore.read()
+        if (!force && cached != null && now() - cached.checkedAt < maxCacheAgeMs) {
             return cached.release
         }
-        val release = repository.latestRelease()
-        checkStore.write(release, now())
-        return release
+        return try {
+            repository.latestRelease().also { release ->
+                checkStore.write(release, now())
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (fallbackToCache && cached != null) cached.release else throw error
+        }
     }
 
     fun download() {
         val available = _state.value as? UpdateState.Available ?: return
+        launchPromptVersion = null
         downloadJob?.cancel()
         downloadingRelease = available.release
         downloadJob = viewModelScope.launch {
-            _state.value = UpdateState.Downloading(0)
+            _state.value = UpdateState.Downloading(0, available.release)
             try {
                 val file = repository.downloadVerified(available.release) { downloaded, total ->
                     val progress = if (total > 0) {
@@ -183,7 +221,7 @@ class UpdateViewModel(
                     } else {
                         0
                     }
-                    _state.value = UpdateState.Downloading(progress)
+                    _state.value = UpdateState.Downloading(progress, available.release)
                 }
                 downloadingRelease = null
                 _state.value = UpdateState.Ready(file, available.release)
@@ -194,6 +232,7 @@ class UpdateViewModel(
                 _state.value = UpdateState.Error(
                     message = error.messageForUser(),
                     release = available.release,
+                    retry = UpdateRetry.DOWNLOAD,
                 )
             }
         }
@@ -210,16 +249,23 @@ class UpdateViewModel(
         val current = _state.value
         val version = when (current) {
             is UpdateState.Available -> current.release.version
+            is UpdateState.Downloading -> current.release.version
             is UpdateState.Ready -> current.release.version
             is UpdateState.Permission -> current.release.version
             is UpdateState.Error -> current.release?.version
             else -> null
         }
-        if (version != null) checkStore.markDismissed(version)
+        if (version != null) {
+            if (current is UpdateState.Available && version == launchPromptVersion) {
+                checkStore.postponeLaunchUntil(now() + POSTPONE_MS, version)
+            } else {
+                checkStore.markDismissed(version)
+            }
+        }
+        launchPromptVersion = null
         checkJob?.cancel()
         downloadJob?.cancel()
         downloadingRelease = null
-        _launchPrompt.value = null
         _state.value = UpdateState.Idle
     }
 
@@ -313,6 +359,8 @@ class UpdateViewModel(
     companion object {
         private const val APK_MIME = "application/vnd.android.package-archive"
         private const val DAY_MS = 24L * 60L * 60L * 1000L
+        private const val BACKGROUND_CACHE_MS = 5L * 60L * 1000L
+        private const val LAUNCH_RECHECK_MS = 60L * 1000L
         private const val POSTPONE_MS = 3L * 24L * 60L * 60L * 1000L
 
         fun factory(application: Application): ViewModelProvider.Factory = viewModelFactory {

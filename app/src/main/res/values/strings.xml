@@ -266,8 +266,8 @@
     <string name="settings_made_by">Made by Lxchoooo.</string>
     <string name="settings_license">Open source under the MIT license.</string>
     <string name="settings_check_updates">Check for updates</string>
-    <string name="settings_update_prompt">Show update banner at launch</string>
-    <string name="settings_update_prompt_hint">Announce new versions on the home screen when you open DannX.</string>
+    <string name="settings_update_prompt">Announce updates on open</string>
+    <string name="settings_update_prompt_hint">Shows a notice when you open DannX and a new version is available, whatever screen you are on.</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_crash_title">Last crash report</string>
     <string name="settings_crash_body">Stored only on this device. Nothing is sent automatically: share it by hand if you want to report the failure.</string>
@@ -281,29 +281,34 @@
     <string name="settings_privacy">Privacy</string>
 
     <!-- Updater -->
-    <string name="update_checking">Checking for updates…</string>
-    <string name="update_up_to_date">You have the latest version.</string>
+    <string name="update_checking_title">Checking for updates</string>
+    <string name="update_checking">Looking for a newer version…</string>
+    <string name="update_up_to_date_title">You\'re up to date</string>
+    <string name="update_up_to_date">DannX %1$s is the latest version available.</string>
     <string name="update_available_title">DannX %1$s is available</string>
-    <string name="update_available_body">Download the new version and verify its integrity before installing.</string>
+    <string name="update_available_body">You can install it from the app. The download is verified before the Android installer opens.</string>
     <string name="update_notes">What\'s new</string>
     <string name="update_download">Download</string>
-    <string name="update_downloading_title">Downloading DannX</string>
-    <string name="update_downloading">Downloading… %1$d%%</string>
-    <string name="update_ready">Download verified. You can install the new version.</string>
+    <string name="update_downloading_title">Downloading DannX %1$s</string>
+    <string name="update_downloading">%1$d%% complete</string>
+    <string name="update_ready_title">DannX %1$s is ready to install</string>
+    <string name="update_ready">The download was verified. Tap Install to open the Android installer.</string>
     <string name="update_install">Install</string>
     <string name="update_later">Later</string>
     <string name="update_close">Close</string>
-    <string name="update_open_github">Open on GitHub</string>
+    <string name="update_open_github">View on GitHub</string>
     <string name="update_error_title">Couldn\'t update</string>
     <string name="update_error_network">Check your connection and try again.</string>
-    <string name="update_error_no_release">There is no published version to download.</string>
-    <string name="update_error_asset">The release doesn\'t include the APK or its checksum.</string>
-    <string name="update_error_checksum">The download doesn\'t match the checksum. It won\'t be installed.</string>
-    <string name="update_error_download">Couldn\'t download the APK.</string>
-    <string name="update_error_format">The server returned a version that can\'t be read.</string>
-    <string name="update_error_install">Couldn\'t open the Android installer.</string>
-    <string name="update_permission">Allow installing unknown apps for DannX and try again.</string>
-    <string name="update_permission_action">Open settings</string>
+    <string name="update_error_no_release">There\'s no published version to download yet.</string>
+    <string name="update_error_asset">The published release is incomplete: the APK or its verification file is missing.</string>
+    <string name="update_error_checksum">The downloaded file doesn\'t match the security check. It won\'t be installed.</string>
+    <string name="update_error_download">Couldn\'t download the update. Try again.</string>
+    <string name="update_error_format">Couldn\'t read the latest version. Try again.</string>
+    <string name="update_error_install">Couldn\'t open the Android installer. You can also download the APK from GitHub.</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_permission_title">Installation permission needed</string>
+    <string name="update_permission">Android needs permission to install apps from DannX. Open the permission settings, allow it, and come back here to install.</string>
+    <string name="update_permission_action">Open permission settings</string>
 
     <!-- About -->
     <string name="about_title">About</string>

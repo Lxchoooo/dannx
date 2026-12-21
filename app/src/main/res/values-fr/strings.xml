@@ -266,8 +266,8 @@
     <string name="settings_made_by">Conçu par Lxchoooo.</string>
     <string name="settings_license">Code libre sous licence MIT.</string>
     <string name="settings_check_updates">Rechercher des mises à jour</string>
-    <string name="settings_update_prompt">Annoncer les mises à jour au lancement</string>
-    <string name="settings_update_prompt_hint">Annonce les nouvelles versions sur l\'accueil à l\'ouverture de DannX.</string>
+    <string name="settings_update_prompt">Annoncer les mises à jour à l\'ouverture</string>
+    <string name="settings_update_prompt_hint">Affiche un avis lorsqu\'une nouvelle version est disponible à l\'ouverture de DannX, quel que soit l\'écran.</string>
     <string name="settings_advanced">Avancé</string>
     <string name="settings_crash_title">Rapport du dernier plantage</string>
     <string name="settings_crash_body">Enregistré uniquement sur cet appareil. Rien n’est envoyé automatiquement : partagez-le manuellement pour signaler le problème.</string>
@@ -281,29 +281,34 @@
     <string name="settings_privacy">Confidentialité</string>
 
     <!-- Updater -->
-    <string name="update_checking">Recherche de mises à jour…</string>
-    <string name="update_up_to_date">Vous avez la dernière version.</string>
+    <string name="update_checking_title">Recherche de mises à jour</string>
+    <string name="update_checking">Vérification d\'une nouvelle version…</string>
+    <string name="update_up_to_date_title">Vous êtes à jour</string>
+    <string name="update_up_to_date">DannX %1$s est la dernière version disponible.</string>
     <string name="update_available_title">DannX %1$s est disponible</string>
-    <string name="update_available_body">Téléchargez la nouvelle version et vérifiez son intégrité avant l\'installation.</string>
+    <string name="update_available_body">Vous pouvez l\'installer depuis l\'application. Le téléchargement est vérifié avant l\'ouverture de l\'installateur Android.</string>
     <string name="update_notes">Nouveautés</string>
     <string name="update_download">Télécharger</string>
-    <string name="update_downloading_title">Téléchargement de DannX</string>
-    <string name="update_downloading">Téléchargement… %1$d%%</string>
-    <string name="update_ready">Téléchargement vérifié. Vous pouvez installer la nouvelle version.</string>
+    <string name="update_downloading_title">Téléchargement de DannX %1$s</string>
+    <string name="update_downloading">%1$d%% terminé</string>
+    <string name="update_ready_title">DannX %1$s est prêt à être installé</string>
+    <string name="update_ready">Le téléchargement a été vérifié. Appuyez sur Installer pour ouvrir l\'installateur Android.</string>
     <string name="update_install">Installer</string>
     <string name="update_later">Plus tard</string>
     <string name="update_close">Fermer</string>
-    <string name="update_open_github">Ouvrir sur GitHub</string>
+    <string name="update_open_github">Voir sur GitHub</string>
     <string name="update_error_title">Impossible de mettre à jour</string>
     <string name="update_error_network">Vérifiez votre connexion et réessayez.</string>
-    <string name="update_error_no_release">Aucune version publiée n\'est disponible au téléchargement.</string>
-    <string name="update_error_asset">La release n\'inclut pas l\'APK ni son somme de contrôle.</string>
-    <string name="update_error_checksum">Le téléchargement ne correspond pas à la somme de contrôle. Il ne sera pas installé.</string>
-    <string name="update_error_download">Impossible de télécharger l\'APK.</string>
-    <string name="update_error_format">Le serveur a renvoyé une version illisible.</string>
-    <string name="update_error_install">Impossible d\'ouvrir l\'installateur Android.</string>
-    <string name="update_permission">Autorisez l\'installation d\'applications inconnues pour DannX et réessayez.</string>
-    <string name="update_permission_action">Ouvrir les paramètres</string>
+    <string name="update_error_no_release">Aucune version publiée n\'est disponible pour le moment.</string>
+    <string name="update_error_asset">La version publiée est incomplète : l\'APK ou son fichier de vérification manque.</string>
+    <string name="update_error_checksum">Le fichier téléchargé ne correspond pas à la vérification de sécurité. Il ne sera pas installé.</string>
+    <string name="update_error_download">Impossible de télécharger la mise à jour. Réessayez.</string>
+    <string name="update_error_format">Impossible de lire la dernière version. Réessayez.</string>
+    <string name="update_error_install">Impossible d\'ouvrir l\'installateur Android. Vous pouvez aussi télécharger l\'APK depuis GitHub.</string>
+    <string name="update_retry">Réessayer</string>
+    <string name="update_permission_title">Autorisation d\'installation requise</string>
+    <string name="update_permission">Android a besoin de votre autorisation pour installer des applications depuis DannX. Ouvrez les paramètres d\'autorisation, activez-la, puis revenez ici pour installer.</string>
+    <string name="update_permission_action">Ouvrir les paramètres d\'autorisation</string>
 
     <!-- About -->
     <string name="about_title">À propos</string>
