@@ -102,7 +102,12 @@ internal suspend fun loadWidgetWallpaper(
             val today = LocalDate.now().toString()
             prefs.dailyWallpaper(today) ?: api
                 .loadDailyWallpaper(LocalDate.now().toEpochDay())
-                ?.also { prefs.rememberDailyWallpaper(today, it) }
+                ?.also { wallpaper ->
+                    // Guardar la elección es una optimización para que la app
+                    // y el widget coincidan; si fallara, el fondo igual se
+                    // muestra en vez de dejar el widget vacío.
+                    runCatching { prefs.rememberDailyWallpaper(today, wallpaper) }
+                }
         }
         WidgetSource.RANDOM -> {
             val feed = cache.readWallpapers()

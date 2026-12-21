@@ -204,6 +204,36 @@ class RotationBackupWidgetTest {
     }
 
     @Test
+    fun `daily wallpaper round-trips through prefs`() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = Prefs(
+            context,
+            cipher = FakeSessionCipher(),
+            migrationDispatcher = Dispatchers.Unconfined,
+        )
+        prefs.clearDailyWallpaper()
+        val wallpaper = Wallpaper(
+            id = "diario-1",
+            title = "Fondo del día",
+            category = "Naturaleza",
+            imageUrl = "https://example.test/diario.jpg",
+            tags = listOf("sol", "mar"),
+        )
+        prefs.rememberDailyWallpaper("2026-12-21", wallpaper)
+
+        val fresh = Prefs(
+            context,
+            cipher = FakeSessionCipher(),
+            migrationDispatcher = Dispatchers.Unconfined,
+        )
+        assertEquals("diario-1", fresh.dailyWallpaper("2026-12-21")?.id)
+        assertEquals("Fondo del día", fresh.dailyWallpaper("2026-12-21")?.title)
+        assertEquals(listOf("sol", "mar"), fresh.dailyWallpaper("2026-12-21")?.tags)
+        assertNull(fresh.dailyWallpaper("2026-12-22"))
+        fresh.clearDailyWallpaper()
+    }
+
+    @Test
     fun `backup import rejects oversized files`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)

@@ -152,7 +152,7 @@ class FeedCache internal constructor(private val folder: File) : FeedCacheStore 
 }
 
 @Serializable
-private data class CachedWallpaper(
+internal data class CachedWallpaper(
     val id: String,
     val title: String,
     val category: String,

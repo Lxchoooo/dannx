@@ -317,7 +317,12 @@ class Prefs(
         val stored = prefs.getString(KEY_DAILY_DATE, null)
         val loaded = if (stored == date) {
             prefs.getString(KEY_DAILY_WALLPAPER, null)?.let { raw ->
-                runCatching { json.decodeFromString<Wallpaper>(raw) }.getOrNull()
+                runCatching {
+                    // Se guarda con el mismo formato serializable de la caché
+                    // del feed: Wallpaper tiene propiedades calculadas que no
+                    // deben formar parte del JSON.
+                    json.decodeFromString<CachedWallpaper>(raw).toWallpaper()
+                }.getOrNull()
             }
         } else {
             null
@@ -334,7 +339,7 @@ class Prefs(
         dailyWallpaperLoaded = true
         prefs.edit {
             putString(KEY_DAILY_DATE, date)
-            putString(KEY_DAILY_WALLPAPER, json.encodeToString(wallpaper))
+            putString(KEY_DAILY_WALLPAPER, json.encodeToString(CachedWallpaper.from(wallpaper)))
         }
     }
 
