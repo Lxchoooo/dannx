@@ -124,13 +124,11 @@ import com.dannx.walls.ui.editor.WallpaperEditorScreen
 import com.dannx.walls.ui.screens.AboutScreen
 import com.dannx.walls.ui.screens.CollectionDetailScreen
 import com.dannx.walls.ui.screens.CollectionsScreen
-import com.dannx.walls.ui.screens.DecoyScreen
 import com.dannx.walls.ui.screens.DetailScreen
 import com.dannx.walls.ui.screens.FavoritesScreen
 import com.dannx.walls.ui.screens.HomeScreen
 import com.dannx.walls.ui.screens.OnboardingScreen
 import com.dannx.walls.ui.screens.SettingsScreen
-import com.dannx.walls.ui.screens.StudioScreen
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
@@ -279,8 +277,6 @@ private fun MainApp(
     val wallpaperFiles = remember(context) { WallpaperFiles(context) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    // El Estudio no aparece en la barra: se entra con el gesto secreto de la
-    // pantalla de Explorar (mantener presionado el título).
     val showBar = currentRoute in topTabRoutes
     val startDestination = remember(startTab) {
         if (startTab in topTabRoutes) startTab else "home"
@@ -667,16 +663,6 @@ private fun MainApp(
                                         }
                                     },
                                     onToggleFavorite = actions.toggleFavorite,
-                                    onOpenStudio = {
-                                        if (state.session != null || state.isDemo) {
-                                            navController.navigateTopLevel("studio")
-                                        } else {
-                                            viewModel.rememberDecoyOpened()
-                                            navController.navigate("decoy") {
-                                                launchSingleTop = true
-                                            }
-                                        }
-                                    },
                                     onOpenSettings = openSettings,
                                     updateAvailable = updateAvailable,
                                     onSearchSubmit = actions.rememberCurrentSearch,
@@ -943,95 +929,6 @@ private fun MainApp(
                     }
                     composable("about") {
                         AboutScreen(onBack = popBack)
-                    }
-                    composable("decoy") {
-                        if (viewModel.decoyVisited) {
-                            DecoyScreen(
-                                onBack = popBack,
-                                onOpenStudio = {
-                                    navController.navigate("studio") {
-                                        launchSingleTop = true
-                                    }
-                                },
-                            )
-                        } else {
-                            // Restaurada desde estado guardado de un proceso anterior:
-                            // el señuelo nunca se restaura, siempre vuelve al Inicio.
-                            LaunchedEffect(Unit) {
-                                navController.popBackStack("home", inclusive = false)
-                            }
-                        }
-                    }
-                    composable("studio") {
-                        // Al restaurar la app el Estudio se conserva solo con sesión
-                        // iniciada o si se entró por el señuelo durante esta corrida
-                        // del proceso. Sin eso, se vuelve al Inicio.
-                        val enteredThroughDecoy = viewModel.decoyVisited
-                        if (!state.isDemo && state.session == null &&
-                            !state.sessionRestoring && !enteredThroughDecoy
-                        ) {
-                            LaunchedEffect(Unit) {
-                                navController.popBackStack("home", inclusive = false)
-                            }
-                        } else {
-                            StudioScreen(
-                                state = state,
-                                onSignIn = actions.signIn,
-                                onSignOut = actions.signOut,
-                                onUpload = actions.uploadWallpaper,
-                                onRefresh = actions.refresh,
-                                onSelectUploadUri = { uri -> viewModel.setSelectedUploadUri(uri?.toString()) },
-                                onBack = popBack,
-                                onLoadStudio = actions.loadStudio,
-                                onCreateCategory = actions.createCategory,
-                                onUpdateCategory = actions.updateCategory,
-                                onMoveCategory = actions.moveCategory,
-                                onDeleteCategory = actions.deleteCategory,
-                                onUpdateWallpaper = actions.updateWallpaper,
-                                onUpdateWallpaperNow = { wallpaperId, title, category, categoryId, author, tags, featured ->
-                                    viewModel.updateWallpaperNow(
-                                        wallpaperId = wallpaperId,
-                                        title = title,
-                                        categoryInput = category,
-                                        categoryId = categoryId,
-                                        author = author,
-                                        tags = tags,
-                                        featured = featured,
-                                    )
-                                    Unit
-                                },
-                                onBulkEditTags = actions.bulkEditTags,
-                                onClearBulkResult = actions.clearBulkResult,
-                                onReplaceImage = actions.replaceWallpaperImage,
-                                onArchiveWallpaper = actions.archiveWallpaper,
-                                onDeleteWallpaper = actions.deleteWallpaper,
-                                onRestoreWallpapers = actions.restoreWallpapers,
-                                onPurgeWallpaper = actions.purgeWallpaper,
-                                onEmptyTrash = actions.emptyTrash,
-                                onBulkSetFeatured = actions.bulkSetFeatured,
-                                onBulkSetArchived = actions.bulkSetArchived,
-                                onBulkDeleteWallpapers = actions.bulkDeleteWallpapers,
-                                onBulkSetCategory = actions.bulkSetCategory,
-                                onSaveAppSettings = actions.saveAppSettings,
-                                onMoveFeatured = actions.moveFeatured,
-                                onCreateCollection = { name, description, isPublic ->
-                                    viewModel.createCollection(name, description, isPublic, onDevice = false)
-                                },
-                                onUpdateCollection = actions.updateCollection,
-                                onDeleteCollection = actions.deleteCollection,
-                                onSetCollectionWallpapers = actions.setCollectionWallpapers,
-                                onReorderCollection = actions.reorderCollection,
-                                onAddTag = actions.addTag,
-                                onUpdateTagGroup = actions.updateTagGroup,
-                                onClearTagRule = actions.clearTagRule,
-                                onDeleteTag = actions.deleteTag,
-                                onOpenCollection = { collection ->
-                                    navController.navigate("collection/${collection.id}") {
-                                        launchSingleTop = true
-                                    }
-                                },
-                            )
-                        }
                     }
                     composable(
                         route = "detail/{id}?random={random}",
@@ -1467,11 +1364,9 @@ private fun tabDirection(from: String?, to: String?): Int {
     }
 }
 
-/** Ajustes, colecciones, editor y Estudio: aparecen con fade + escala. */
+/** Ajustes, colecciones y editor: aparecen con fade + escala. */
 private fun isSecondaryRoute(route: String?): Boolean =
     route == "settings" ||
-        route == "decoy" ||
-        route == "studio" ||
         route?.startsWith("editor/") == true ||
         route?.startsWith("collection/") == true
 

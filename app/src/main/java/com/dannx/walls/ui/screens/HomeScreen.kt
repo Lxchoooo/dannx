@@ -16,10 +16,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,10 +175,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-
-/** Tiempo que hay que mantener presionado el título para la puerta secreta. */
-private const val SECRET_HOLD_MS = 3_000L
 
 /**
  * Miniaturas que se piden por adelantado. Ocho alcanzan para la segunda fila
@@ -217,7 +211,6 @@ fun HomeScreen(
         onTagChange(null)
         onColorChange(null)
     },
-    onOpenStudio: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     updateAvailable: Boolean = false,
     onSearchSubmit: () -> Unit = {},
@@ -494,9 +487,6 @@ fun HomeScreen(
                 Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            // El título reacciona a una pulsación sostenida que no
-                            // se mueve del lugar.
-                            val haptics = LocalHapticFeedback.current
                             val refreshLabel = stringResource(R.string.action_refresh)
                             Text(
                                 text = stringResource(R.string.app_name),
@@ -511,46 +501,7 @@ fun HomeScreen(
                                                 true
                                             },
                                         )
-                                    }
-                                    .pointerInput(onOpenStudio) {
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown()
-                                        val slop = viewConfiguration.touchSlop
-                                        val deadline = down.uptimeMillis + SECRET_HOLD_MS
-                                        var lastUptime = down.uptimeMillis
-                                        var triggered = false
-                                        var canceled = false
-                                        while (!canceled && !triggered) {
-                                            val remaining = deadline - lastUptime
-                                            val event =
-                                                withTimeoutOrNull(remaining) { awaitPointerEvent() }
-                                            if (event == null) {
-                                                // Llegó la hora y el dedo sigue quieto.
-                                                triggered = true
-                                                break
-                                            }
-                                            val change = event.changes.firstOrNull() ?: continue
-                                            lastUptime = change.uptimeMillis
-                                            val position = change.position
-                                            val dx = position.x - down.position.x
-                                            val dy = position.y - down.position.y
-                                            if (dx * dx + dy * dy > slop * slop) {
-                                                canceled = true
-                                                break
-                                            }
-                                            if (!change.pressed) {
-                                                canceled = true
-                                                break
-                                            }
-                                        }
-                                        if (triggered) {
-                                            haptics.performHapticFeedback(
-                                                HapticFeedbackType.LongPress,
-                                            )
-                                            onOpenStudio()
-                                        }
-                                    }
-                                },
+                                    },
                             )
                             Text(
                                 text = tagline,
