@@ -1046,6 +1046,44 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `a date change during an active daily load queues the new day`() = runTest(dispatcher) {
+        store.saveSession("admin@test", "token", null, "u1")
+        repository.session = AdminSession("admin@test", "token", "u1")
+        repository.wallpapers = listOf(wallpaper("1"), wallpaper("2"))
+        val firstGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val secondGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        repository.dailyGates.addAll(listOf(firstGate, secondGate))
+        var today = LocalDate.of(2026, 12, 21)
+        val firstDay = today
+        val model = viewModel(today = { today })
+        advanceUntilIdle()
+
+        assertEquals(listOf(firstDay.toEpochDay()), repository.dailyCalls)
+        assertNull(model.state.value.dailyWallpaper)
+
+        today = firstDay.plusDays(1)
+        val secondDay = today
+        model.loadDailyWallpaper()
+        advanceUntilIdle()
+        assertEquals(1, repository.dailyCalls.size)
+
+        firstGate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(
+            listOf(firstDay.toEpochDay(), secondDay.toEpochDay()),
+            repository.dailyCalls,
+        )
+        // Mientras el día nuevo sigue cargando, no se muestra el anterior.
+        assertNull(model.state.value.dailyWallpaper)
+
+        secondGate.complete(Unit)
+        advanceUntilIdle()
+        val expected = repository.wallpapers[(secondDay.toEpochDay() % 2).toInt()]
+        assertEquals(expected.id, model.state.value.dailyWallpaper?.id)
+        assertEquals(expected.id, store.dailyWallpaper(secondDay.toString())?.id)
+    }
+
+    @Test
     fun `the daily card is not asked again after being resolved`() = runTest(dispatcher) {
         store.saveSession("admin@test", "token", null, "u1")
         repository.session = AdminSession("admin@test", "token", "u1")

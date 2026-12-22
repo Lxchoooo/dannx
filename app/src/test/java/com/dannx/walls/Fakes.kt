@@ -31,6 +31,8 @@ class FakeRepository : WallpapersRepository {
     var dailyCountFails: Boolean = false
     /** Fondo del día: lista viva alternativa (simula total cambiado). */
     var dailyWallpapersOverride: List<Wallpaper>? = null
+    val dailyCalls: MutableList<Long> = mutableListOf()
+    val dailyGates: ArrayDeque<CompletableDeferred<Unit>> = ArrayDeque()
     var loadCalls: Int = 0
     val pageFilters: MutableList<WallpaperFilter> = mutableListOf()
     /** Ids que el API entrega y luego descarta (como los fondos sin `storagePath`). */
@@ -113,6 +115,8 @@ class FakeRepository : WallpapersRepository {
     override suspend fun loadAppSettings(): AppSettings = appSettings
 
     override suspend fun loadDailyWallpaper(positionSeed: Long): Wallpaper? {
+        dailyCalls += positionSeed
+        dailyGates.removeFirstOrNull()?.await()
         if (dailyCountFails) return null
         val items = (dailyWallpapersOverride ?: wallpapers)
             .filter { !it.isArchived && !it.isDeleted }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.dannx.walls.data.AppSettings
@@ -80,6 +81,8 @@ class FeedController(
     private var loadMoreJob: Job? = null
     private var dailyJob: Job? = null
     private var dailyWallpaperDate: String? = null
+    private var dailyActiveDate: String? = null
+    private var dailyPending: Pair<LocalDate, String>? = null
     private var filterJob: Job? = null
     private var colorJob: Job? = null
     /** null = se intentó y no se pudo resolver; evita reintentos infinitos. */
@@ -695,29 +698,52 @@ class FeedController(
      * encuentran fondo dejan la tarjeta oculta sin avisos.
      */
     fun loadDailyWallpaper() {
-        if (dailyJob?.isActive == true) return
         val date = today()
         val dateKey = date.toString()
         if (dailyWallpaperDate == dateKey && state.value.dailyWallpaper != null) return
+        if (dailyJob?.isActive == true) {
+            // Un refresh puede llegar justo al cambiar la fecha mientras la
+            // tarjeta anterior sigue cargando: se encola para no perder el día.
+            dailyPending = if (dateKey != dailyActiveDate) date to dateKey else null
+            return
+        }
+        startDailyLoad(date, dateKey)
+    }
+
+    private fun startDailyLoad(date: LocalDate, dateKey: String) {
+        dailyActiveDate = dateKey
         dailyJob = scope.launch {
             try {
                 if (dailyWallpaperDate != dateKey) {
                     state.update { it.copy(dailyWallpaper = null) }
                 }
-                prefs.dailyWallpaper(dateKey)?.let { saved ->
-                    dailyWallpaperDate = dateKey
-                    state.update { it.copy(dailyWallpaper = saved) }
+                val saved = prefs.dailyWallpaper(dateKey)
+                if (saved != null) {
+                    if (dailyPending == null) {
+                        dailyWallpaperDate = dateKey
+                        state.update { it.copy(dailyWallpaper = saved) }
+                    }
                     return@launch
                 }
                 val picked = api.loadDailyWallpaper(date.toEpochDay()) ?: run {
-                    dailyWallpaperDate = dateKey
+                    if (dailyPending == null) dailyWallpaperDate = dateKey
                     return@launch
                 }
-                dailyWallpaperDate = dateKey
-                state.update { it.copy(dailyWallpaper = picked) }
-                prefs.rememberDailyWallpaper(dateKey, picked)
+                if (dailyPending == null) {
+                    dailyWallpaperDate = dateKey
+                    state.update { it.copy(dailyWallpaper = picked) }
+                    prefs.rememberDailyWallpaper(dateKey, picked)
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+            } finally {
+                dailyActiveDate = null
+                dailyJob = null
+                val pending = dailyPending
+                dailyPending = null
+                if (pending != null && scope.isActive) {
+                    startDailyLoad(pending.first, pending.second)
+                }
             }
         }
     }

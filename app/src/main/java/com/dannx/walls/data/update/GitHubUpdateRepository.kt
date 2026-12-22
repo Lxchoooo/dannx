@@ -86,10 +86,15 @@ class GitHubUpdateRepository(
         val folder = File(context.cacheDir, UPDATES_FOLDER).apply { mkdirs() }
         val safeVersion = release.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val target = File(folder, "DannX-$safeVersion.apk")
-        val temporary = File(folder, "${target.name}.part")
-        temporary.delete()
+        val temporary = try {
+            File.createTempFile("${target.name}.", ".part", folder)
+        } catch (error: Exception) {
+            throw UpdateError.Download(error.message.orEmpty())
+        }
+        // Cada descarga tiene su propio temporal: nunca se toca el .part de
+        // otra en curso. Solo se limpian APK finales de versiones viejas.
         folder.listFiles()
-            ?.filterNot { it == target || it == temporary }
+            ?.filter { it != target && it.isFile && !it.name.endsWith(".part") }
             ?.forEach { it.delete() }
 
         try {
@@ -139,7 +144,6 @@ class GitHubUpdateRepository(
                 if (!actual.equals(expected, ignoreCase = true)) {
                     throw UpdateError.Checksum
                 }
-                if (target.exists()) target.delete()
                 if (!temporary.renameTo(target)) {
                     temporary.copyTo(target, overwrite = true)
                     temporary.delete()

@@ -25,16 +25,17 @@ class WallsApi(
     private val prefs: Prefs,
     private val client: OkHttpClient = defaultClient(),
     private val retryPolicy: RetryPolicy = RetryPolicy(),
+    baseUrlOverride: String? = null,
+    anonKeyOverride: String? = null,
 ) : WallpapersRepository {
-    private val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
-    private val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+    private val baseUrl = (baseUrlOverride ?: BuildConfig.SUPABASE_URL).trim().trimEnd('/')
+    private val anonKey = (anonKeyOverride ?: BuildConfig.SUPABASE_ANON_KEY).trim()
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
         encodeDefaults = true
         coerceInputValues = true
     }
-    private val refreshMutex = Mutex()
 
     override val isConfigured: Boolean =
         baseUrl.startsWith("https://") && anonKey.isNotBlank()
@@ -256,7 +257,7 @@ class WallsApi(
 
     override suspend fun refreshSession(): AdminSession? =
         withContext(Dispatchers.IO) {
-            refreshMutex.withLock {
+            sessionRefreshMutex.withLock {
                 (refreshSessionOnce() as? RefreshOutcome.Renewed)?.session
             }
         }
@@ -297,7 +298,7 @@ class WallsApi(
      */
     private suspend fun renewSession(failedToken: String): RefreshOutcome =
         withContext(Dispatchers.IO) {
-            refreshMutex.withLock {
+            sessionRefreshMutex.withLock {
                 val current = prefs.accessToken
                 if (current != null && current != failedToken) {
                     return@withLock RefreshOutcome.Renewed(
@@ -340,7 +341,11 @@ class WallsApi(
                 if (error is DannXError.Offline || error is DannXError.Server) {
                     RefreshOutcome.Transient(error)
                 } else {
-                    prefs.clearSession()
+                    // Otra sesión pudo guardarse mientras esta petición viajaba:
+                    // solo se descarta si sigue siendo exactamente la rechazada.
+                    if (prefs.sessionGeneration == generation && prefs.refreshToken == refresh) {
+                        prefs.clearSession()
+                    }
                     RefreshOutcome.Rejected
                 }
             } catch (error: Exception) {
@@ -795,7 +800,7 @@ class WallsApi(
         val renewedSession = when (renewed) {
             is RefreshOutcome.Renewed -> renewed.session
             RefreshOutcome.Rejected -> {
-                prefs.clearSession()
+                if (prefs.accessToken == currentToken) prefs.clearSession()
                 throw DannXError.SessionExpired
             }
             // Fallo transitorio: la sesión guardada se conserva para el
@@ -804,7 +809,7 @@ class WallsApi(
         }
         val second = client.runRequest(build(renewedSession.token))
         if (second.code == 401) {
-            prefs.clearSession()
+            if (prefs.accessToken == renewedSession.token) prefs.clearSession()
             throw DannXError.SessionExpired
         }
         return second.readBody(allowConflict)
@@ -855,6 +860,11 @@ class WallsApi(
         private const val MAX_DETAIL_IDS = 100
         private const val IMAGE_DELETE_ATTEMPTS = 3
         private const val IMAGE_DELETE_RETRY_DELAY_MS = 800L
+
+        // El refresh token es rotativo y la app comparte sesión entre la UI,
+        // la rotación y los widgets. Esta exclusión debe cubrir todas las
+        // instancias de WallsApi del proceso, no solo la que inició el intento.
+        private val sessionRefreshMutex = Mutex()
         val JSON_MEDIA: MediaType = "application/json".toMediaType()
 
         /**

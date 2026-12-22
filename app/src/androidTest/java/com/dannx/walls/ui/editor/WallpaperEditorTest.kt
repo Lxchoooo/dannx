@@ -70,8 +70,9 @@ class WallpaperEditorTest {
         val server = LoopbackImageServer(pngBytes(width = 64, height = 96))
         val closed = AtomicBoolean(false)
         val applied = AtomicReference<String?>(null)
+        val appliedColor = AtomicReference<String?>(null)
         try {
-            showEditor(server, closed, applied)
+            showEditor(server, closed, applied, appliedColor)
 
             val applyText = context.getString(R.string.action_apply)
             rule.waitUntilExactlyOneExists(hasText(applyText), TIMEOUT_MS)
@@ -94,6 +95,9 @@ class WallpaperEditorTest {
             val appliedTarget = applied.get()
             if (appliedTarget != null) {
                 assertEquals("SYSTEM", appliedTarget)
+                assertTrue(
+                    appliedColor.get().orEmpty().matches(Regex("#[0-9a-fA-F]{6}")),
+                )
             } else {
                 assertTrue(applyErrorShown())
             }
@@ -107,6 +111,7 @@ class WallpaperEditorTest {
         server: LoopbackImageServer,
         closed: AtomicBoolean,
         applied: AtomicReference<String?>,
+        appliedColor: AtomicReference<String?> = AtomicReference(),
     ) {
         rule.setContent {
             DannXTheme(darkTheme = false) {
@@ -118,7 +123,10 @@ class WallpaperEditorTest {
                         imageUrl = server.url(),
                     ),
                     onBack = { closed.set(true) },
-                    onApplied = { target, _ -> applied.set(target.name) },
+                    onApplied = { target, color ->
+                        applied.set(target.name)
+                        appliedColor.set(color)
+                    },
                     onAppliedLive = {},
                 )
             }
