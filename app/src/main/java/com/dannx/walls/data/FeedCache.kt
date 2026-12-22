@@ -171,6 +171,7 @@ internal data class CachedWallpaper(
     val updatedAt: String = "",
     val archivedAt: String = "",
     val deletedAt: String = "",
+    val placeholderColor: String = "",
 ) {
     fun toWallpaper(): Wallpaper = Wallpaper(
         id = id,
@@ -191,6 +192,7 @@ internal data class CachedWallpaper(
         updatedAt = updatedAt,
         archivedAt = archivedAt,
         deletedAt = deletedAt,
+        placeholderColor = placeholderColor,
     )
 
     companion object {
@@ -213,6 +215,7 @@ internal data class CachedWallpaper(
             updatedAt = wallpaper.updatedAt,
             archivedAt = wallpaper.archivedAt,
             deletedAt = wallpaper.deletedAt,
+            placeholderColor = wallpaper.placeholderColor,
         )
     }
 }

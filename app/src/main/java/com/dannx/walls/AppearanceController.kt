@@ -100,9 +100,14 @@ class AppearanceController(
      * bloqueo no cambia el fondo activo. El id del fondo del sistema permite
      * ignorar este color si después se cambió el fondo desde fuera de la app.
      */
-    fun onWallpaperApplied(wallpaper: Wallpaper, target: WallpaperTarget) {
+    fun onWallpaperApplied(
+        wallpaper: Wallpaper,
+        target: WallpaperTarget,
+        placeholderColor: String? = null,
+    ) {
         if (target == WallpaperTarget.LOCK) return
-        val color = wallpaper.placeholderColorWith()
+        val color = placeholderColor?.takeIf { it.isNotBlank() }
+            ?: wallpaper.placeholderColorWith()
         val systemId = appContext?.let { currentSystemWallpaperId(it) } ?: -1
         appearance.saveActiveWallpaper(color, systemId)
         state.update {

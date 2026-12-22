@@ -45,6 +45,7 @@ internal data class EditorUiState(
     val applyProgress: Int = 0,
     val applyError: String? = null,
     val appliedTarget: WallpaperTarget? = null,
+    val appliedPlaceholderColor: String = "",
     val liveReady: Boolean = false,
 )
 
@@ -260,9 +261,14 @@ internal class WallpaperEditorViewModel(
     }
 
     fun apply(target: WallpaperTarget) {
-        launchApply(live = false) { rendered, layout ->
+        launchApply(live = false) { rendered, layout, color ->
             val applied = files.applyEditedWallpaper(rendered, target, layout?.cropHint())
-            _state.update { it.copy(appliedTarget = applied) }
+            _state.update {
+                it.copy(
+                    appliedTarget = applied,
+                    appliedPlaceholderColor = color,
+                )
+            }
         }
     }
 
@@ -272,7 +278,7 @@ internal class WallpaperEditorViewModel(
      * puede lanzar una actividad y comprobar después qué fondo quedó puesto.
      */
     fun applyLive() {
-        launchApply(live = true) { rendered, _ ->
+        launchApply(live = true) { rendered, _, _ ->
             withContext(Dispatchers.IO) {
                 LiveWallpaperStore(appContext).save(rendered)
             }
@@ -292,7 +298,7 @@ internal class WallpaperEditorViewModel(
 
     private fun launchApply(
         live: Boolean,
-        finish: suspend (Bitmap, StaticWallpaperLayout?) -> Unit,
+        finish: suspend (Bitmap, StaticWallpaperLayout?, String) -> Unit,
     ) {
         if (applyJob?.isActive == true) return
         val current = _state.value
@@ -325,8 +331,15 @@ internal class WallpaperEditorViewModel(
                     }
                 }
                 finalBitmap = rendered
+                val color = if (live) {
+                    ""
+                } else {
+                    withContext(Dispatchers.Default) {
+                        EditorImage.dominantColorHex(rendered)
+                    }
+                }
                 _state.update { it.copy(applyProgress = 96) }
-                finish(rendered, layout)
+                finish(rendered, layout, color)
                 rendered.recycle()
                 finalBitmap = null
                 _state.update {

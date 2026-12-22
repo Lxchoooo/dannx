@@ -17,6 +17,8 @@ import androidx.compose.runtime.Immutable
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import androidx.core.graphics.withClip
+import com.dannx.walls.data.dominantColorBucket
+import com.dannx.walls.data.placeholderHex
 import com.dannx.walls.util.CropRect
 import com.dannx.walls.util.calculateInSampleSize
 import com.dannx.walls.util.centerCropRect
@@ -295,6 +297,29 @@ internal object EditorImage {
             cache.filterId = settings.filterId
             cache.filterIntensity = settings.filterIntensity
         }
+    }
+
+    /**
+     * Color dominante del bitmap final ya editado, muestreado en una grilla
+     * chica para no recorrer millones de píxeles al aplicar. Devuelve vacío si
+     * la imagen no tiene píxeles opacos.
+     */
+    fun dominantColorHex(bitmap: Bitmap, sampleSide: Int = 64): String {
+        if (bitmap.width <= 0 || bitmap.height <= 0) return ""
+        val columns = min(bitmap.width, sampleSide).coerceAtLeast(1)
+        val rows = min(bitmap.height, sampleSide).coerceAtLeast(1)
+        val pixels = IntArray(columns * rows)
+        var index = 0
+        for (row in 0 until rows) {
+            val y = ((row + 0.5f) * bitmap.height / rows).toInt()
+                .coerceIn(0, bitmap.height - 1)
+            for (column in 0 until columns) {
+                val x = ((column + 0.5f) * bitmap.width / columns).toInt()
+                    .coerceIn(0, bitmap.width - 1)
+                pixels[index++] = bitmap.getPixel(x, y)
+            }
+        }
+        return dominantColorBucket(pixels)?.placeholderHex().orEmpty()
     }
 
     /**

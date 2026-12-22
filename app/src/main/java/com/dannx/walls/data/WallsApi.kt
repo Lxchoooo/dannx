@@ -171,7 +171,6 @@ class WallsApi(
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .distinct()
-                .take(MAX_DETAIL_IDS)
             if (clean.isEmpty()) return@withContext emptyList()
             if (!isConfigured) {
                 val selected = clean.toSet()
@@ -181,16 +180,19 @@ class WallsApi(
             }
             retryPolicy.run {
                 try {
-                    val idFilter = clean.joinToString(",") { encodeQueryValue(it) }
-                    getList<WallpaperDto>(
-                        "wallpapers?select=*&id=in.($idFilter)&limit=${clean.size}",
-                    )
-                        .filter {
-                            it.storagePath.isNotBlank() &&
-                                it.archivedAt.isNullOrBlank() &&
-                                it.deletedAt.isNullOrBlank()
+                    clean.chunked(MAX_DETAIL_IDS)
+                        .flatMap { chunk ->
+                            val idFilter = chunk.joinToString(",") { encodeQueryValue(it) }
+                            getList<WallpaperDto>(
+                                "wallpapers?select=*&id=in.($idFilter)&limit=${chunk.size}",
+                            )
+                                .filter {
+                                    it.storagePath.isNotBlank() &&
+                                        it.archivedAt.isNullOrBlank() &&
+                                        it.deletedAt.isNullOrBlank()
+                                }
+                                .map { it.toWallpaper(baseUrl) }
                         }
-                        .map { it.toWallpaper(baseUrl) }
                         .distinctBy { it.id }
                 } catch (error: CancellationException) {
                     throw error

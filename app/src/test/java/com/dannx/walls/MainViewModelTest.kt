@@ -60,6 +60,7 @@ class MainViewModelTest {
         now: () -> Long = System::currentTimeMillis,
         appearance: AppearanceStore = InMemoryAppearanceStore(),
         colorResolver: WallpaperColorResolver? = null,
+        today: () -> LocalDate = LocalDate::now,
     ): MainViewModel = MainViewModel(
         savedState = SavedStateHandle(),
         prefs = store,
@@ -70,6 +71,7 @@ class MainViewModelTest {
         appearance = appearance,
         strings = strings,
         now = now,
+        today = today,
         colorResolver = colorResolver,
         ioDispatcher = dispatcher,
     )
@@ -474,6 +476,23 @@ class MainViewModelTest {
 
         assertEquals("#3366CC", appearance.activeWallpaperColor())
         assertEquals("#3366CC", model.state.value.activeWallpaperColor)
+    }
+
+    @Test
+    fun `applying an edited wallpaper saves the color of the final bitmap`() = runTest(dispatcher) {
+        val appearance = InMemoryAppearanceStore()
+        val model = viewModel(appearance = appearance)
+        val original = wallpaper("1").copy(placeholderColor = "#3366CC")
+
+        model.onWallpaperApplied(
+            original,
+            com.dannx.walls.util.WallpaperTarget.SYSTEM,
+            "#8f5a32",
+        )
+        advanceUntilIdle()
+
+        assertEquals("#8f5a32", appearance.activeWallpaperColor())
+        assertEquals("#8f5a32", model.state.value.activeWallpaperColor)
     }
 
     @Test
@@ -990,6 +1009,28 @@ class MainViewModelTest {
         advanceUntilIdle()
 
         assertEquals(expected.id, model.state.value.dailyWallpaper?.id)
+    }
+
+    @Test
+    fun `the daily card reloads when the date changes in a long lived process`() = runTest(dispatcher) {
+        store.saveSession("admin@test", "token", null, "u1")
+        repository.session = AdminSession("admin@test", "token", "u1")
+        repository.wallpapers = listOf(wallpaper("1"), wallpaper("2"))
+        var today = LocalDate.of(2026, 12, 21)
+        val model = viewModel(today = { today })
+        advanceUntilIdle()
+
+        val first = model.state.value.dailyWallpaper
+        assertTrue(first != null)
+
+        today = today.plusDays(1)
+        model.refreshIfOnline()
+        advanceUntilIdle()
+
+        val next = model.state.value.dailyWallpaper
+        assertTrue(next != null)
+        assertTrue(next?.id != first?.id)
+        assertEquals(next?.id, store.dailyWallpaper(today.toString())?.id)
     }
 
     @Test

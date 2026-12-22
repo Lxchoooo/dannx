@@ -65,6 +65,7 @@ import com.dannx.walls.util.StringResolver
 import com.dannx.walls.util.get
 import com.dannx.walls.util.stringResolver
 import java.io.File
+import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -93,6 +94,7 @@ class MainViewModel(
     private val appearance: AppearanceStore = InMemoryAppearanceStore(),
     private val strings: StringResolver = StringResolver { _, _ -> "" },
     private val now: () -> Long = System::currentTimeMillis,
+    private val today: () -> LocalDate = LocalDate::now,
     private val colorResolver: WallpaperColorResolver? = null,
     private val colorCacheStore: ColorCacheStore = NoColorCacheStore,
     /** Pruebas lo reemplazan por su scheduler; en la app es el IO real. */
@@ -212,6 +214,7 @@ class MainViewModel(
         strings = strings,
         isOnline = isOnline,
         now = now,
+        today = today,
         colorResolver = colorResolver,
         colorCacheStore = colorCacheStore,
         ioDispatcher = ioDispatcher,
@@ -921,8 +924,12 @@ class MainViewModel(
         wallpaperActionsController.onWallpaperApplied(target)
 
     /** El editor aplicó un fondo: guarda también su color para el tema activo. */
-    fun onWallpaperApplied(wallpaper: Wallpaper, target: WallpaperTarget) {
-        appearanceController.onWallpaperApplied(wallpaper, target)
+    fun onWallpaperApplied(
+        wallpaper: Wallpaper,
+        target: WallpaperTarget,
+        placeholderColor: String? = null,
+    ) {
+        appearanceController.onWallpaperApplied(wallpaper, target, placeholderColor)
         wallpaperActionsController.onWallpaperApplied(target)
     }
 

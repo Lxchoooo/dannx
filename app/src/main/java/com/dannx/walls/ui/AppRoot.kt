@@ -1107,8 +1107,12 @@ private fun MainApp(
                                 WallpaperEditorScreen(
                                     wallpaper = detail.data,
                                     onBack = popBack,
-                                    onApplied = { target ->
-                                        viewModel.onWallpaperApplied(detail.data, target)
+                                    onApplied = { target, placeholderColor ->
+                                        viewModel.onWallpaperApplied(
+                                            detail.data,
+                                            target,
+                                            placeholderColor,
+                                        )
                                         navController.popBackStack()
                                     },
                                     onAppliedLive = {

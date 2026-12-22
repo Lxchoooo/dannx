@@ -169,7 +169,7 @@ private val EditorToolbarBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.
 fun WallpaperEditorScreen(
     wallpaper: Wallpaper,
     onBack: () -> Unit,
-    onApplied: (WallpaperTarget) -> Unit,
+    onApplied: (WallpaperTarget, String) -> Unit,
     onAppliedLive: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -203,8 +203,10 @@ fun WallpaperEditorScreen(
         }
     }
 
-    LaunchedEffect(state.appliedTarget) {
-        state.appliedTarget?.let(onApplied)
+    LaunchedEffect(state.appliedTarget, state.appliedPlaceholderColor) {
+        state.appliedTarget?.let {
+            onApplied(it, state.appliedPlaceholderColor)
+        }
     }
 
     val liveStore = remember(context) { LiveWallpaperStore(context) }

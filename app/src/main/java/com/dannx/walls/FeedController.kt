@@ -61,6 +61,7 @@ class FeedController(
     private val strings: StringResolver,
     private val isOnline: () -> Boolean,
     private val now: () -> Long,
+    private val today: () -> LocalDate = LocalDate::now,
     private val colorResolver: WallpaperColorResolver?,
     private val colorCacheStore: ColorCacheStore,
     private val ioDispatcher: CoroutineDispatcher,
@@ -78,6 +79,7 @@ class FeedController(
     private var refreshJob: Job? = null
     private var loadMoreJob: Job? = null
     private var dailyJob: Job? = null
+    private var dailyWallpaperDate: String? = null
     private var filterJob: Job? = null
     private var colorJob: Job? = null
     /** null = se intentó y no se pudo resolver; evita reintentos infinitos. */
@@ -516,6 +518,7 @@ class FeedController(
      */
     fun refreshIfOnline() {
         if (!isOnline()) return
+        loadDailyWallpaper()
         if (refreshJob?.isActive == true) return
         val last = lastFeedRefreshAt
         if (last != null && now() - last < REFRESH_WINDOW_MS) return
@@ -693,17 +696,26 @@ class FeedController(
      */
     fun loadDailyWallpaper() {
         if (dailyJob?.isActive == true) return
-        state.value.dailyWallpaper?.let { return }
+        val date = today()
+        val dateKey = date.toString()
+        if (dailyWallpaperDate == dateKey && state.value.dailyWallpaper != null) return
         dailyJob = scope.launch {
             try {
-                val today = LocalDate.now().toString()
-                prefs.dailyWallpaper(today)?.let { saved ->
+                if (dailyWallpaperDate != dateKey) {
+                    state.update { it.copy(dailyWallpaper = null) }
+                }
+                prefs.dailyWallpaper(dateKey)?.let { saved ->
+                    dailyWallpaperDate = dateKey
                     state.update { it.copy(dailyWallpaper = saved) }
                     return@launch
                 }
-                val picked = api.loadDailyWallpaper(LocalDate.now().toEpochDay()) ?: return@launch
+                val picked = api.loadDailyWallpaper(date.toEpochDay()) ?: run {
+                    dailyWallpaperDate = dateKey
+                    return@launch
+                }
+                dailyWallpaperDate = dateKey
                 state.update { it.copy(dailyWallpaper = picked) }
-                prefs.rememberDailyWallpaper(today, picked)
+                prefs.rememberDailyWallpaper(dateKey, picked)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
             }

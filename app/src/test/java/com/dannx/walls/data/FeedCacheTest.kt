@@ -49,6 +49,20 @@ class FeedCacheTest {
     }
 
     @Test
+    fun placeholderColorSurvivesTheCacheRoundTrip() = runTest {
+        val cache = FeedCache(folder)
+        cache.writeWallpapers(
+            listOf(wallpaper("w1").copy(placeholderColor = "#355a7a")),
+        )
+
+        assertEquals("#355a7a", cache.readWallpapers().single().placeholderColor)
+        assertEquals(
+            "#355a7a",
+            FeedCache(folder).readWallpapers().single().placeholderColor,
+        )
+    }
+
+    @Test
     fun corruptCacheFallsBackToEmpty() = runTest {
         folder.resolve(FeedCache.WALLPAPERS_FILE).writeText("{not json")
         folder.resolve(FeedCache.COLLECTIONS_FILE).writeText("{not json")
