@@ -118,7 +118,7 @@ class WallpaperEditorTest {
                         imageUrl = server.url(),
                     ),
                     onBack = { closed.set(true) },
-                    onApplied = { applied.set(it.name) },
+                    onApplied = { target, _ -> applied.set(target.name) },
                     onAppliedLive = {},
                 )
             }
