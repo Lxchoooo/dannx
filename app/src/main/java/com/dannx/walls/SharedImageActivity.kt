@@ -32,10 +32,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,11 +56,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.ui.components.ExpressiveFilterChip
+import com.dannx.walls.ui.editor.WallpaperEditorScreen
 import com.dannx.walls.ui.theme.DannXTheme
 import com.dannx.walls.util.WallpaperFiles
 import com.dannx.walls.util.WallpaperTarget
+import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Recibe una o varias imágenes desde el menú Compartir de Android. */
@@ -94,6 +100,48 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
     // debe pegarle al servidor de un tercero sin un toque explícito.
     var externalConfirmed by remember { mutableStateOf(false) }
     val hasExternal = imageUris.any { it.scheme == "https" }
+    var editorSource by remember { mutableStateOf<File?>(null) }
+    var preparingEdit by remember { mutableStateOf(false) }
+    val sharedTitle = stringResource(R.string.shared_image_title)
+
+    fun closeEditor(file: File) {
+        editorSource = null
+        scope.launch(Dispatchers.IO) { runCatching { file.delete() } }
+    }
+
+    val editingFile = editorSource
+    if (editingFile != null && imageUris.isNotEmpty()) {
+        DisposableEffect(editingFile) {
+            onDispose {
+                scope.launch(Dispatchers.IO) { runCatching { editingFile.delete() } }
+            }
+        }
+        val uri = imageUris.first()
+        val synthetic = remember(uri) {
+            Wallpaper(
+                id = "shared-${uri.hashCode()}",
+                title = sharedTitle,
+                category = "",
+                imageUrl = uri.toString(),
+            )
+        }
+        // El editor aplica por su cuenta (con su selector de destino): al
+        // volver solo queda cerrar esta pantalla.
+        WallpaperEditorScreen(
+            wallpaper = synthetic,
+            preparedSource = editingFile,
+            onBack = { closeEditor(editingFile) },
+            onApplied = { _, _ ->
+                closeEditor(editingFile)
+                onClose()
+            },
+            onAppliedLive = {
+                closeEditor(editingFile)
+                onClose()
+            },
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -163,6 +211,41 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
                             onClick = { target = option },
                             label = { Text(stringResource(targetLabel(option))) },
                         )
+                    }
+                }
+                if (imageUris.size == 1) {
+                    // Editar antes de aplicar, con los ajustes del editor de
+                    // la app. Solo una imagen: el editor trabaja de a una.
+                    OutlinedButton(
+                        onClick = {
+                            preparingEdit = true
+                            scope.launch {
+                                try {
+                                    editorSource = files.copySharedImage(imageUris.first())
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    result = ApplyResult.Failed
+                                }
+                                preparingEdit = false
+                            }
+                        },
+                        enabled = !applying && !preparingEdit &&
+                            (!hasExternal || externalConfirmed),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (preparingEdit) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Text(
+                                text = stringResource(R.string.shared_image_edit_preparing),
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        } else {
+                            Text(stringResource(R.string.shared_image_edit))
+                        }
                     }
                 }
                 Button(

@@ -20,6 +20,7 @@ import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import com.dannx.walls.BuildConfig
 import com.dannx.walls.R
+import com.dannx.walls.data.EDITOR_CACHE_FOLDER
 import com.dannx.walls.data.SHARED_CACHE_FOLDER
 import com.dannx.walls.data.WALLPAPER_TMP_FOLDER
 import com.dannx.walls.data.Wallpaper
@@ -398,6 +399,54 @@ class WallpaperFiles(
                 temp.delete()
             }
         }
+
+    /**
+     * Copia una imagen compartida externa a un archivo propio en la caché
+     * del editor, para editarla antes de aplicar. Acepta content:// (se lee
+     * con el ContentResolver) y https:// (se descarga con el cliente de la
+     * app, con el mismo tope de tamaño que el resto de las descargas). El
+     * archivo lo borra quien lo pidió al cerrar el editor.
+     */
+    suspend fun copySharedImage(source: Uri): File = withContext(Dispatchers.IO) {
+        val folder = File(context.cacheDir, EDITOR_CACHE_FOLDER).apply { mkdirs() }
+        val destination = File(folder, "shared-${System.currentTimeMillis()}.img")
+        try {
+            if (source.scheme == "https") {
+                downloadToFile(
+                    Wallpaper(
+                        id = "shared",
+                        title = "",
+                        category = "",
+                        imageUrl = source.toString(),
+                    ),
+                    destination,
+                )
+            } else {
+                val input = context.contentResolver.openInputStream(source)
+                    ?: throw IOException("No se pudo abrir la imagen compartida.")
+                input.use { stream ->
+                    destination.outputStream().use { output ->
+                        val buffer = ByteArray(defaultBufferSize)
+                        var copied = 0L
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = stream.read(buffer)
+                            if (read < 0) break
+                            copied += read
+                            if (copied > maxImageBytes) {
+                                throw IOException("La imagen supera el tamaño máximo permitido.")
+                            }
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+            }
+            destination
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+    }
 
     /**
      * Aplica varias imágenes compartidas en orden. Devuelve cuántas se

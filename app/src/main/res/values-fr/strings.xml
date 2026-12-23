@@ -498,6 +498,8 @@
     <string name="shared_image_error">Impossible d\'ouvrir ou d\'appliquer cette image.</string>
     <string name="shared_image_external_body">Cette image provient de %1$s. DannX la téléchargera uniquement après votre confirmation.</string>
     <string name="shared_image_external_load">Charger l\'aperçu</string>
+    <string name="shared_image_edit">Modifier l\'image</string>
+    <string name="shared_image_edit_preparing">Préparation de l\'éditeur…</string>
     <string name="widget_daily_label">Fond du jour</string>
     <string name="widget_daily_description">Le fond choisi pour aujourd\'hui, sur votre écran d\'accueil.</string>
     <string name="widget_daily_title">Fond du jour</string>
