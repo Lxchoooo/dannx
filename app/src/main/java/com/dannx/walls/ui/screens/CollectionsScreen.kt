@@ -94,6 +94,14 @@ import com.dannx.walls.ui.components.subtleCardBorder
 import com.dannx.walls.ui.components.wallpaperThumbRequest
 import com.dannx.walls.ui.theme.LocalLiteMode
 
+private val CollectionCardScrim = Brush.verticalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.Black.copy(alpha = 0.2f),
+        Color.Black.copy(alpha = 0.82f),
+    ),
+)
+
 @Composable
 fun CollectionsScreen(
     state: UiState,
@@ -368,19 +376,10 @@ private fun CollectionCard(
                     )
                 }
             }
-            val collectionScrim = remember {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.Black.copy(alpha = 0.2f),
-                        Color.Black.copy(alpha = 0.82f),
-                    ),
-                )
-            }
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(collectionScrim),
+                    .background(CollectionCardScrim),
             )
             Row(
                 modifier = Modifier
