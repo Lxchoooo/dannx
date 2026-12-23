@@ -269,7 +269,7 @@ class RotationBackupWidgetTest {
         // endurecimiento (mismos campos, encodeDefaults=true): las
         // colecciones locales genuinas ya traían id local- y owner local,
         // así que forzar ambos al importar no debe tocarlas.
-        val legacyJson = """{"version":1,"exportedAt":"2026-12-20T12:00:00Z",}""" +
+        val legacyJson = """{"version":1,"exportedAt":"2026-12-20T12:00:00Z",""" +
             """"favorites":["w1","w2"],""" +
             """"localCollections":[{"id":"local-3f8a1c2e-1111-4222-8333-444455556666",""" +
             """"name":"Mías","description":"desc","ownerId":"local","ownerName":"Tú",""" +
