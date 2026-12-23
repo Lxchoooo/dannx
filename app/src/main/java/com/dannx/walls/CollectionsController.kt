@@ -45,10 +45,32 @@ class CollectionsController(
 ) {
     private var detailJob: Job? = null
     private var detailToken = 0
+    private var mutationJob: Job? = null
+    private var mutationToken = 0
 
     /** Cancela la carga del detalle en curso (al cerrar sesión). */
     fun cancelDetailLoad() {
         detailJob?.cancel()
+    }
+
+    /**
+     * Cancela la mutación remota en curso (al cerrar sesión). El token se
+     * sube antes de cancelar para que la respuesta tardía de la mutación
+     * cancelada no publique estado sobre la sesión ya cerrada.
+     */
+    fun cancelCollectionMutations() {
+        mutationToken += 1
+        mutationJob?.cancel()
+        mutationJob = null
+        state.update { it.copy(collectionBusy = false) }
+    }
+
+    /** Arranca una mutación remota: cancela la anterior y devuelve su token. */
+    private fun beginMutation(): Int {
+        mutationToken += 1
+        mutationJob?.cancel()
+        mutationJob = null
+        return mutationToken
     }
 
     /**
@@ -260,7 +282,8 @@ class CollectionsController(
             }
             return
         }
-        scope.launch {
+        val token = beginMutation()
+        mutationJob = scope.launch {
             state.update { it.copy(collectionBusy = true) }
             try {
                 val updated = api.updateCollection(
@@ -269,15 +292,21 @@ class CollectionsController(
                     description = cleanDescription,
                     isPublic = visible,
                 )
+                if (token != mutationToken) return@launch
                 // La copia cacheada debe reflejar el cambio (p. ej. privada):
                 // si no, loadFromCache la sigue sirviendo como pública.
-                runCatching {
+                try {
                     cache.writeCollections(
                         cache.readCollections().map { cached ->
                             if (cached.id == collectionId) updated else cached
                         },
                     )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // La caché es un respaldo: si falla, el estado igual se actualiza.
                 }
+                if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
                         collectionBusy = false,
@@ -300,9 +329,16 @@ class CollectionsController(
                         isPublic = updated.isPublic,
                     )
                 }
+            } catch (error: CancellationException) {
+                if (token == mutationToken) {
+                    state.update { it.copy(collectionBusy = false) }
+                }
+                throw error
             } catch (error: Exception) {
-                state.update { afterError(it, error) }
-                reloadCollectionsQuietly()
+                if (token == mutationToken) {
+                    state.update { afterError(it, error) }
+                    reloadCollectionsQuietly()
+                }
             }
         }
     }
@@ -321,10 +357,12 @@ class CollectionsController(
             }
             return
         }
-        scope.launch {
+        val token = beginMutation()
+        mutationJob = scope.launch {
             state.update { it.copy(collectionBusy = true) }
             try {
                 api.reorderCollection(collectionId, wallpaperIds)
+                if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
                         collectionBusy = false,
@@ -334,9 +372,16 @@ class CollectionsController(
                         message = strings.get(R.string.msg_order_updated),
                     ).collectionDetailWithWallpapers(collectionId, wallpaperIds)
                 }
+            } catch (error: CancellationException) {
+                if (token == mutationToken) {
+                    state.update { it.copy(collectionBusy = false) }
+                }
+                throw error
             } catch (error: Exception) {
-                state.update { afterError(it, error) }
-                reloadCollectionsQuietly()
+                if (token == mutationToken) {
+                    state.update { afterError(it, error) }
+                    reloadCollectionsQuietly()
+                }
             }
         }
     }
@@ -376,10 +421,12 @@ class CollectionsController(
             }
             return
         }
-        scope.launch {
+        val token = beginMutation()
+        mutationJob = scope.launch {
             state.update { it.copy(collectionBusy = true) }
             try {
                 val created = api.createCollection(cleanName, cleanDescription, isPublic)
+                if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
                         collectionBusy = false,
@@ -388,8 +435,15 @@ class CollectionsController(
                         collectionCreatedTick = it.collectionCreatedTick + 1,
                     )
                 }
+            } catch (error: CancellationException) {
+                if (token == mutationToken) {
+                    state.update { it.copy(collectionBusy = false) }
+                }
+                throw error
             } catch (error: Exception) {
-                state.update { afterError(it, error) }
+                if (token == mutationToken) {
+                    state.update { afterError(it, error) }
+                }
             }
         }
     }
@@ -421,10 +475,12 @@ class CollectionsController(
             state.update { it.copy(message = strings.get(R.string.msg_login_to_save)) }
             return
         }
-        scope.launch {
+        val token = beginMutation()
+        mutationJob = scope.launch {
             state.update { it.copy(collectionBusy = true) }
             try {
                 api.addToCollection(collectionId, wallpaper.id)
+                if (token != mutationToken) return@launch
                 val updated = state.value.collectionItems.map { collection ->
                     if (collection.id == collectionId) {
                         collection.copy(wallpaperIds = collection.wallpaperIds + wallpaper.id)
@@ -439,9 +495,16 @@ class CollectionsController(
                         message = strings.get(R.string.msg_saved_in_collection, target.name),
                     )
                 }
+            } catch (error: CancellationException) {
+                if (token == mutationToken) {
+                    state.update { it.copy(collectionBusy = false) }
+                }
+                throw error
             } catch (error: Exception) {
-                state.update { afterError(it, error) }
-                reloadCollectionsQuietly()
+                if (token == mutationToken) {
+                    state.update { afterError(it, error) }
+                    reloadCollectionsQuietly()
+                }
             }
         }
     }
@@ -468,10 +531,12 @@ class CollectionsController(
             state.update { it.copy(message = strings.get(R.string.msg_login_to_edit_collections)) }
             return
         }
-        scope.launch {
+        val token = beginMutation()
+        mutationJob = scope.launch {
             state.update { it.copy(collectionBusy = true) }
             try {
                 api.removeFromCollection(collectionId, wallpaperId)
+                if (token != mutationToken) return@launch
                 val updated = state.value.collectionItems.map { collection ->
                     if (collection.id == collectionId) {
                         collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
@@ -486,9 +551,16 @@ class CollectionsController(
                         message = strings.get(R.string.msg_removed_from_collection),
                     ).collectionDetailWithout(collectionId, wallpaperId)
                 }
+            } catch (error: CancellationException) {
+                if (token == mutationToken) {
+                    state.update { it.copy(collectionBusy = false) }
+                }
+                throw error
             } catch (error: Exception) {
-                state.update { afterError(it, error) }
-                reloadCollectionsQuietly()
+                if (token == mutationToken) {
+                    state.update { afterError(it, error) }
+                    reloadCollectionsQuietly()
+                }
             }
         }
     }
@@ -521,10 +593,12 @@ class CollectionsController(
             state.update { it.copy(message = strings.get(R.string.msg_login_to_edit_collections)) }
             return
         }
-        scope.launch {
+        val token = beginMutation()
+        mutationJob = scope.launch {
             state.update { it.copy(collectionBusy = true) }
             try {
                 api.setCollectionWallpapers(collectionId, selected)
+                if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
                         collectionBusy = false,
@@ -539,11 +613,15 @@ class CollectionsController(
                     ).collectionDetailWithWallpapers(collectionId, selected)
                 }
             } catch (error: CancellationException) {
-                state.update { it.copy(collectionBusy = false) }
+                if (token == mutationToken) {
+                    state.update { it.copy(collectionBusy = false) }
+                }
                 throw error
             } catch (error: Exception) {
-                state.update { afterError(it, error) }
-                reloadCollectionsQuietly()
+                if (token == mutationToken) {
+                    state.update { afterError(it, error) }
+                    reloadCollectionsQuietly()
+                }
             }
         }
     }
@@ -565,15 +643,22 @@ class CollectionsController(
             state.update { it.copy(message = strings.get(R.string.msg_login_to_delete_collections)) }
             return
         }
-        scope.launch {
+        val token = beginMutation()
+        mutationJob = scope.launch {
             state.update { it.copy(collectionBusy = true) }
             try {
                 api.deleteCollection(collectionId)
-                runCatching {
+                if (token != mutationToken) return@launch
+                try {
                     cache.writeCollections(
                         cache.readCollections().filterNot { it.id == collectionId },
                     )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // La caché es un respaldo: si falla, el estado igual se actualiza.
                 }
+                if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
                         collectionBusy = false,
@@ -581,9 +666,16 @@ class CollectionsController(
                         message = strings.get(R.string.msg_collection_deleted, target.name),
                     ).collectionDetailDeleted(collectionId)
                 }
+            } catch (error: CancellationException) {
+                if (token == mutationToken) {
+                    state.update { it.copy(collectionBusy = false) }
+                }
+                throw error
             } catch (error: Exception) {
-                state.update { afterError(it, error) }
-                reloadCollectionsQuietly()
+                if (token == mutationToken) {
+                    state.update { afterError(it, error) }
+                    reloadCollectionsQuietly()
+                }
             }
         }
     }

@@ -744,6 +744,7 @@ class MainViewModel(
         feedController.cancelFeedLoads()
         detailJob?.cancel()
         collectionsController.cancelDetailLoad()
+        collectionsController.cancelCollectionMutations()
         favoritesJob?.cancel()
         wallpaperActionsController.cancelAction()
         // Revocar en el servidor antes de borrar el token local: un token

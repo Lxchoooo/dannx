@@ -28,6 +28,8 @@ class FakeRepository : WallpapersRepository {
     var failWith: Throwable? = null
     var failTimes: Int = 0
     var pageGate: CompletableDeferred<Unit>? = null
+    /** Gate para mutaciones de colecciones: simula una respuesta en vuelo. */
+    var collectionGate: CompletableDeferred<Unit>? = null
     /** Fondo del día: simula que el conteo falló (tarjeta oculta). */
     var dailyCountFails: Boolean = false
     /** Fondo del día: lista viva alternativa (simula total cambiado). */
@@ -142,33 +144,48 @@ class FakeRepository : WallpapersRepository {
         name: String,
         description: String,
         isPublic: Boolean,
-    ): WallpaperCollection = WallpaperCollection(id = "c1", name = name)
+    ): WallpaperCollection {
+        collectionGate?.await()
+        return WallpaperCollection(id = "c1", name = name)
+    }
 
     override suspend fun updateCollection(
         id: String,
         name: String,
         description: String,
         isPublic: Boolean,
-    ): WallpaperCollection = collections.firstOrNull { it.id == id }?.copy(
-        name = name,
-        description = description,
-        isPublic = isPublic,
-    ) ?: WallpaperCollection(id = id, name = name)
+    ): WallpaperCollection {
+        collectionGate?.await()
+        return collections.firstOrNull { it.id == id }?.copy(
+            name = name,
+            description = description,
+            isPublic = isPublic,
+        ) ?: WallpaperCollection(id = id, name = name)
+    }
 
-    override suspend fun addToCollection(collectionId: String, wallpaperId: String) = Unit
+    override suspend fun addToCollection(collectionId: String, wallpaperId: String) {
+        collectionGate?.await()
+    }
 
-    override suspend fun removeFromCollection(collectionId: String, wallpaperId: String) = Unit
+    override suspend fun removeFromCollection(collectionId: String, wallpaperId: String) {
+        collectionGate?.await()
+    }
 
     override suspend fun setCollectionWallpapers(
         collectionId: String,
         wallpaperIds: List<String>,
     ) {
+        collectionGate?.await()
         lastCollectionWallpapers = collectionId to wallpaperIds
     }
 
-    override suspend fun reorderCollection(collectionId: String, wallpaperIds: List<String>) = Unit
+    override suspend fun reorderCollection(collectionId: String, wallpaperIds: List<String>) {
+        collectionGate?.await()
+    }
 
-    override suspend fun deleteCollection(id: String) = Unit
+    override suspend fun deleteCollection(id: String) {
+        collectionGate?.await()
+    }
 }
 
 class FakeStore : LocalStore {

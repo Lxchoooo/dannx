@@ -790,6 +790,49 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `signing out drops an in-flight collection create`() = runTest(dispatcher) {
+        store.saveSession("admin@test", "token", null, "u1")
+        repository.session = AdminSession("admin@test", "token", "u1")
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.collectionGate = kotlinx.coroutines.CompletableDeferred()
+
+        model.createCollection("Nueva", "", isPublic = false)
+        runCurrent()
+        assertTrue(model.state.value.collectionBusy)
+
+        model.signOut()
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertNull(state.session)
+        assertFalse(state.collectionBusy)
+        assertTrue(state.collectionItems.none { it.id == "c1" })
+    }
+
+    @Test
+    fun `a stale collection mutation does not overwrite a newer one`() = runTest(dispatcher) {
+        store.saveSession("admin@test", "token", null, "u1")
+        repository.session = AdminSession("admin@test", "token", "u1")
+        repository.collections = listOf(
+            WallpaperCollection(id = "c1", name = "Vieja", ownerId = "u1"),
+        )
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.collectionGate = kotlinx.coroutines.CompletableDeferred()
+
+        model.updateCollection("c1", "Primera", "", isPublic = false)
+        runCurrent()
+        repository.collectionGate = null
+        model.updateCollection("c1", "Segunda", "", isPublic = false)
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertEquals("Segunda", state.collectionItems.first { it.id == "c1" }.name)
+        assertFalse(state.collectionBusy)
+    }
+
+    @Test
     fun `without a session a collection is created only on the device`() = runTest(dispatcher) {
         val model = viewModel()
         advanceUntilIdle()

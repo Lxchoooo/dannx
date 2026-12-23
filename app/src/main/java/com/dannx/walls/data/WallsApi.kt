@@ -759,6 +759,8 @@ class WallsApi(
     private inline fun <reified T> decodeList(body: String): List<T> =
         try {
             json.decodeFromString<List<T>>(body)
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Throwable) {
             throw DannXError.Parse(error.message.orEmpty())
         }
@@ -776,6 +778,8 @@ class WallsApi(
             }
             try {
                 json.decodeFromString<AuthResponse>(body)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 throw DannXError.Parse(error.message.orEmpty())
             }

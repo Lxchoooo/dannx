@@ -81,6 +81,24 @@ class RetryPolicyTest {
     }
 
     @Test
+    fun `a cancellation is not retried even when every error should retry`() = runTest {
+        val waits = mutableListOf<Long>()
+        val policy = RetryPolicy(maxAttempts = 3, sleeper = { waits += it })
+        var attempts = 0
+
+        val error = runCatching {
+            policy.run(shouldRetry = { true }) { attempt ->
+                attempts += 1
+                throw kotlinx.coroutines.CancellationException("cancelado")
+            }
+        }.exceptionOrNull()
+
+        assertEquals(1, attempts)
+        assertTrue(waits.isEmpty())
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test
     fun `only transient errors are retried`() {
         assertTrue(DannXError.Offline("sin red").isTransient())
         assertTrue(DannXError.Server(503).isTransient())
