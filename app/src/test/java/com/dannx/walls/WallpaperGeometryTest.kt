@@ -2,6 +2,7 @@ package com.dannx.walls
 
 import com.dannx.walls.util.calculateInSampleSize
 import com.dannx.walls.util.centerCropRect
+import com.dannx.walls.util.fullDecodeSampleSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,6 +24,21 @@ class WallpaperGeometryTest {
     fun `sample size never goes below one with invalid input`() {
         assertEquals(1, calculateInSampleSize(0, 0, 1080, 1920))
         assertEquals(1, calculateInSampleSize(1080, 1920, 0, 0))
+    }
+
+    @Test
+    fun `full decode sample keeps large images inside the pixel budget`() {
+        assertEquals(1, fullDecodeSampleSize(2000, 2000))
+        assertEquals(2, fullDecodeSampleSize(4000, 2000))
+        assertEquals(4, fullDecodeSampleSize(8000, 4000))
+        assertEquals(8, fullDecodeSampleSize(12000, 8000))
+    }
+
+    @Test
+    fun `full decode sample falls back to one with invalid input`() {
+        assertEquals(1, fullDecodeSampleSize(0, 2000))
+        assertEquals(1, fullDecodeSampleSize(2000, 0))
+        assertEquals(1, fullDecodeSampleSize(2000, 2000, maxPixels = 0))
     }
 
     @Test

@@ -344,7 +344,9 @@ private fun CollectionCard(
                 }
                 StatefulImage(
                     model = coverRequest,
-                    contentDescription = collection.name,
+                    // La tarjeta ya anuncia el nombre de la colección: la
+                    // portada es decorativa y evita la lectura duplicada.
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     placeholderColor = cover.placeholderColorWith(),
                     // La portada es un tile de grilla: el giro y el fundido

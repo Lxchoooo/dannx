@@ -299,15 +299,12 @@ fun HomeScreen(
     val reduceMotion = LocalReduceMotion.current
     val focusManager = LocalFocusManager.current
     var searchFocused by remember { mutableStateOf(false) }
-    val showColorFilters = searchFocused || state.query.isNotBlank()
+    // El filtro de color puede venir de Detalle sin buscador abierto: la
+    // bandeja sigue visible mientras haya color activo.
+    val showColorFilters = searchFocused || state.query.isNotBlank() || state.color != null
     // La fila de descargas se completa al entrar a Inicio, igual que los
     // favoritos fuera del feed al entrar a su pestaña.
     LaunchedEffect(Unit) { onDownloadsVisible() }
-    LaunchedEffect(showColorFilters, state.color) {
-        if (!showColorFilters && state.color != null) {
-            onColorChange(null)
-        }
-    }
     val gridState = rememberLazyGridState()
     // Espacio de la barra flotante: el contenido pasa por detrás y solo el
     // final de la lista queda libre para no quedar tapado.
@@ -1348,7 +1345,7 @@ private fun HeroPageIndicator(
                 }
             } else {
                 Text(
-                    text = "${current + 1} / $count",
+                    text = stringResource(R.string.home_hero_page, current + 1, count),
                     style = MaterialTheme.typography.labelMediumEmphasized,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),

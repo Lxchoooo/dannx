@@ -171,13 +171,9 @@ class BackupController(
 
     private suspend fun applyBackup(backup: DannXBackup) {
         // Favorites: union so existing favorites are never lost.
-        val mergedFavorites = prefs.favorites() + backup.favorites.toSet()
-        // LocalStore has no bulk-set; toggle diff on IO thread via prefs.
+        val mergedFavorites = prefs.favorites() + backup.favorites
         withContext(ioDispatcher) {
-            val current = prefs.favorites()
-            backup.favorites.filterNot { it in current }.forEach { id ->
-                prefs.toggleFavorite(id)
-            }
+            prefs.saveFavorites(mergedFavorites)
         }
         applyImportedFavorites(mergedFavorites)
 

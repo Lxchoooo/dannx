@@ -464,18 +464,15 @@ class WallpaperFiles(
         File(context.cacheDir, SHARED_CACHE_FOLDER).apply { mkdirs() }
 
     private suspend fun prepareShareFile(wallpaper: Wallpaper, folder: File): SharedImage {
-        val temp = File(
-            folder,
-            "dannx-${safeFileId(wallpaper.id)}-${System.currentTimeMillis()}.part",
-        )
+        val baseName = "dannx-${safeFileId(wallpaper.id)}-${System.currentTimeMillis()}"
+        val temp = File(folder, "$baseName.part")
+        var finalFile: File? = null
         try {
             downloadToFile(wallpaper, temp)
             val format = detectImageFormat(temp.readHeader(prefixSize))
                 ?: ImageFormat("image/jpeg", "jpg")
-            val file = File(
-                folder,
-                "dannx-${safeFileId(wallpaper.id)}-${System.currentTimeMillis()}.${format.extension}",
-            )
+            val file = File(folder, "$baseName.${format.extension}")
+            finalFile = file
             if (!temp.renameTo(file)) {
                 temp.copyTo(file, overwrite = true)
                 temp.delete()
@@ -488,6 +485,7 @@ class WallpaperFiles(
             return SharedImage(uri = uri.toString(), mime = format.mime)
         } catch (error: Exception) {
             temp.delete()
+            finalFile?.delete()
             throw error
         }
     }
@@ -605,7 +603,18 @@ internal fun decodeCroppedBitmap(
             runCatching { decoder.recycle() }
         }
     }.getOrNull()
-    val cropped = region ?: decodeAndCropWholeFile(file, crop, sampleSize, options)
+    val fullSample = maxOf(sampleSize, fullDecodeSampleSize(sourceWidth, sourceHeight))
+    val fullOptions = BitmapFactory.Options().apply {
+        inSampleSize = fullSample
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    val cropped = region ?: decodeAndCropWholeFile(
+        file = file,
+        crop = crop,
+        sourceWidth = sourceWidth,
+        sourceHeight = sourceHeight,
+        options = fullOptions,
+    )
     if (cropped.width == targetWidth && cropped.height == targetHeight) {
         return cropped
     }
@@ -619,16 +628,21 @@ internal fun decodeCroppedBitmap(
 private fun decodeAndCropWholeFile(
     file: File,
     crop: CropRect,
-    sampleSize: Int,
+    sourceWidth: Int,
+    sourceHeight: Int,
     options: BitmapFactory.Options,
 ): Bitmap {
     val full = BitmapFactory.decodeFile(file.absolutePath, options)
         ?: throw IOException("La imagen no se pudo decodificar.")
-    val x = (crop.left / sampleSize).coerceIn(0, (full.width - 1).coerceAtLeast(0))
-    val y = (crop.top / sampleSize).coerceIn(0, (full.height - 1).coerceAtLeast(0))
-    val width = (crop.width / sampleSize).coerceIn(1, full.width - x)
-    val height = (crop.height / sampleSize).coerceIn(1, full.height - y)
-    val cropped = Bitmap.createBitmap(full, x, y, width, height)
+    val x = ((crop.left.toLong() * full.width) / sourceWidth).toInt()
+        .coerceIn(0, (full.width - 1).coerceAtLeast(0))
+    val y = ((crop.top.toLong() * full.height) / sourceHeight).toInt()
+        .coerceIn(0, (full.height - 1).coerceAtLeast(0))
+    val right = ((crop.right.toLong() * full.width) / sourceWidth).toInt()
+        .coerceIn(x + 1, full.width)
+    val bottom = ((crop.bottom.toLong() * full.height) / sourceHeight).toInt()
+        .coerceIn(y + 1, full.height)
+    val cropped = Bitmap.createBitmap(full, x, y, right - x, bottom - y)
     if (cropped != full) {
         full.recycle()
     }

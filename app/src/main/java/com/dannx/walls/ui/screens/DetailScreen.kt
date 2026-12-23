@@ -85,6 +85,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +94,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -311,6 +313,9 @@ fun DetailScreen(
     val activity = LocalActivity.current
     val liteMode = LocalLiteMode.current
     val reduceMotion = LocalReduceMotion.current
+    // El pointerInput(Unit) de abajo captura sus valores: leer el estado
+    // actualizado evita quedarse con el primer reduceMotion de la sesión.
+    val currentReduceMotion by rememberUpdatedState(reduceMotion)
     val density = LocalDensity.current
     BackHandler(enabled = showPreview) { showPreview = false }
     var applyPhase by remember { mutableStateOf(ApplyPhase.Idle) }
@@ -477,7 +482,7 @@ fun DetailScreen(
                                 scaleAnimation.snapTo(start.scale)
                                 scaleAnimation.animateTo(
                                     targetValue = target,
-                                    animationSpec = Motion.spatial(reduceMotion),
+                                    animationSpec = Motion.spatial(currentReduceMotion),
                                 ) {
                                     val current = value
                                     val progress = if (target == start.scale) {
@@ -1464,15 +1469,16 @@ private fun DetailColorPill(
     val description = stringResource(R.string.home_color_filter_description, label)
     Row(
         modifier = Modifier
-            .clickable(onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
             .background(Color.White.copy(alpha = 0.10f), CircleShape)
             .border(
                 width = 1.dp,
                 color = Color.White.copy(alpha = 0.30f),
                 shape = CircleShape,
             )
-            .padding(horizontal = 12.dp, vertical = 5.dp)
-            .semantics { contentDescription = description },
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
@@ -1626,7 +1632,6 @@ private fun LockScreenPreview(
                     onClick = onDismiss,
                     interactionSource = closeInteraction,
                     modifier = Modifier
-                        .size(40.dp)
                         .graphicsLayer {
                             scaleX = closePressScale
                             scaleY = closePressScale

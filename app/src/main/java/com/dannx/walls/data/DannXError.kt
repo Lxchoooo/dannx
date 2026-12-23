@@ -48,7 +48,7 @@ fun Throwable.toDannXError(): DannXError = when (this) {
  */
 fun DannXError.isRetryable(): Boolean = when (this) {
     is DannXError.Offline -> true
-    is DannXError.Server -> code >= 500
+    is DannXError.Server -> code >= 500 || code == 408 || code == 429
     is DannXError.Parse -> false
     is DannXError.SessionExpired -> false
     is DannXError.Forbidden -> false

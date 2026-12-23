@@ -183,9 +183,9 @@ class WallsApi(
                 try {
                     clean.chunked(MAX_DETAIL_IDS)
                         .flatMap { chunk ->
-                            val idFilter = chunk.joinToString(",") { encodeQueryValue(it) }
                             getList<WallpaperDto>(
-                                "wallpapers?select=*&id=in.($idFilter)&limit=${chunk.size}",
+                                "wallpapers?select=*&id=in.${encodeQueryValue(postgrestInList(chunk))}" +
+                                    "&limit=${chunk.size}",
                             )
                                 .filter {
                                     it.storagePath.isNotBlank() &&
@@ -661,8 +661,7 @@ class WallsApi(
                             .url(
                                 "$baseUrl/rest/v1/collection_items" +
                                     "?collection_id=eq.${encodeQueryValue(collectionId)}" +
-                                    "&wallpaper_id=in.(" +
-                                    "${toRemove.joinToString(",") { encodeQueryValue(it) }})",
+                                    "&wallpaper_id=in.${encodeQueryValue(postgrestInList(toRemove))}",
                             )
                             .header("apikey", anonKey)
                             .header("Authorization", "Bearer $token")

@@ -973,8 +973,12 @@ private fun MainApp(
                                     ) {
                                         val index = state.wallpapers
                                             .indexOfFirst { it.id == wallpaper.id }
-                                        state.wallpapers.getOrNull(index - 1) to
-                                            state.wallpapers.getOrNull(index + 1)
+                                        if (index < 0) {
+                                            null to null
+                                        } else {
+                                            state.wallpapers.getOrNull(index - 1) to
+                                                state.wallpapers.getOrNull(index + 1)
+                                        }
                                     }
                                     val detailDestinationId = entry.destination.id
                                     val detailCollections = remember(
@@ -1069,7 +1073,17 @@ private fun MainApp(
                                             ?: colorFromTags(wallpaper.tags),
                                         onOpenColorFilter = { color ->
                                             viewModel.setColor(color)
-                                            navController.popBackStack("home", inclusive = false)
+                                            // El atajo puede arrancar en
+                                            // Favoritos o Colecciones: no hay
+                                            // "home" en el back stack y el pop
+                                            // no haría nada.
+                                            navController.navigate("home") {
+                                                popUpTo(
+                                                    navController.graph
+                                                        .findStartDestination().id,
+                                                ) { inclusive = true }
+                                                launchSingleTop = true
+                                            }
                                         },
                                         onOpenRelated = { target ->
                                             navController.navigate("detail/${target.id}") {

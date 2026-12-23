@@ -79,6 +79,7 @@ class FeedController(
 ) {
     private var refreshJob: Job? = null
     private var loadMoreJob: Job? = null
+    private var loadMoreToken = 0
     private var dailyJob: Job? = null
     private var dailyWallpaperDate: String? = null
     private var dailyActiveDate: String? = null
@@ -98,9 +99,11 @@ class FeedController(
 
     /** Cancela la recarga, la página siguiente y el filtro en curso (al cerrar sesión). */
     fun cancelFeedLoads() {
+        loadMoreToken += 1
         refreshJob?.cancel()
         loadMoreJob?.cancel()
         filterJob?.cancel()
+        state.update { it.copy(loadingMore = false, loadMoreError = null) }
     }
 
     /**
@@ -221,8 +224,10 @@ class FeedController(
         preserveFeed: Boolean,
         silent: Boolean = false,
     ) {
+        loadMoreToken += 1
         refreshJob?.cancel()
         loadMoreJob?.cancel()
+        val previousOffset = feedOffset
         // La primera página vuelve a empezar: cualquier offset anterior deja de
         // valer, aunque el pedido falle y quede el feed viejo en pantalla.
         feedOffset = 0
@@ -386,6 +391,8 @@ class FeedController(
                 // app) y el caso offline ya tienen su propio aviso.
                 val notify = expired ||
                     (!silent && fallbackWallpapers.isNotEmpty() && kind != ErrorKind.OFFLINE)
+                val restoredOffset = if (preserveFeed) previousOffset else 0
+                feedOffset = restoredOffset
                 state.update {
                     it.copy(
                         feed = if (fallbackWallpapers.isEmpty()) {
@@ -415,7 +422,10 @@ class FeedController(
                         offline = fallbackWallpapers.isNotEmpty() && kind == ErrorKind.OFFLINE,
                         refreshing = false,
                         loadingMore = false,
-                        hasMore = fallbackWallpapers.isNotEmpty() && current.hasMore,
+                        hasMore = fallbackWallpapers.isNotEmpty() &&
+                            preserveFeed &&
+                            current.hasMore &&
+                            restoredOffset > 0,
                         loadMoreError = null,
                     )
                 }
@@ -455,10 +465,12 @@ class FeedController(
         val filter = snapshot.feedFilter(offset = feedOffset)
         if (filter.offset <= 0) return
         loadMoreJob?.cancel()
+        val token = ++loadMoreToken
         loadMoreJob = scope.launch {
             state.update { it.copy(loadingMore = true, loadMoreError = null) }
             try {
                 val page = api.loadWallpapersPage(filter)
+                if (token != loadMoreToken) return@launch
                 val current = state.value
                 if (current.query != filter.query ||
                     current.category != filter.category ||
@@ -489,13 +501,18 @@ class FeedController(
                 // los resultados del filtro.
                 if (state.value.color != null) classifyPendingColors()
             } catch (error: CancellationException) {
+                if (token == loadMoreToken) {
+                    state.update { it.copy(loadingMore = false, loadMoreError = null) }
+                }
                 throw error
             } catch (error: Exception) {
-                state.update {
-                    it.copy(
-                        loadingMore = false,
-                        loadMoreError = userMessage(error),
-                    )
+                if (token == loadMoreToken) {
+                    state.update {
+                        it.copy(
+                            loadingMore = false,
+                            loadMoreError = userMessage(error),
+                        )
+                    }
                 }
             }
         }

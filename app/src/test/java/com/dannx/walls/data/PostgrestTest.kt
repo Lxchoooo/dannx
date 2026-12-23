@@ -37,4 +37,21 @@ class PostgrestTest {
     fun `an empty collection is an empty array`() {
         assertEquals("{}", postgrestArray(emptyList()))
     }
+
+    @Test
+    fun `in lists quote every value and escape quotes`() {
+        assertEquals("(\"a\",\"b,c\")", postgrestInList(listOf("a", "b,c")))
+        assertEquals(
+            "(\"dice \\\"hola\\\"\",\"a\\\\b\")",
+            postgrestInList(listOf("dice \"hola\"", "a\\b")),
+        )
+    }
+
+    @Test
+    fun `in list is encoded as a single query value`() {
+        assertEquals(
+            "%28%22a%22%2C%22b%22%29",
+            encodeQueryValue(postgrestInList(listOf("a", "b"))),
+        )
+    }
 }

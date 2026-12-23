@@ -777,6 +777,8 @@ class MainViewModel(
                     LoadState.Content(fallback)
                 },
                 refreshing = false,
+                loadingMore = false,
+                loadMoreError = null,
                 collectionBusy = false,
                 message = strings.get(R.string.msg_signed_out),
                 messageAction = null,

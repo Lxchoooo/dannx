@@ -13,7 +13,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
@@ -105,7 +105,7 @@ fun StatefulImage(
             // En Coil 3 el estado del painter es un StateFlow. Solo las
             // imágenes grandes lo leen en composición para mostrar el giro y
             // el error mientras cargan en primer plano.
-            val painterState by painter.state.collectAsState()
+            val painterState by painter.state.collectAsStateWithLifecycle()
             LaunchedEffect(painterState) {
                 if (painterState is AsyncImagePainter.State.Error) currentOnError?.invoke()
             }

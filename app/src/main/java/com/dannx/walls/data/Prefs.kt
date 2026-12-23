@@ -139,6 +139,10 @@ class Prefs(
         return updated
     }
 
+    override fun saveFavorites(ids: Set<String>) {
+        prefs.edit { putStringSet(KEY_FAVORITES, ids) }
+    }
+
     override fun removeFavorites(ids: Set<String>) {
         if (ids.isEmpty()) return
         prefs.edit { putStringSet(KEY_FAVORITES, favorites() - ids) }

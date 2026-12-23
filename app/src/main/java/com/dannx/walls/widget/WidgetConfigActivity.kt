@@ -2,6 +2,7 @@ package com.dannx.walls.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -121,10 +122,16 @@ class WidgetConfigActivity : ComponentActivity() {
             finish()
             return
         }
+        val manager = AppWidgetManager.getInstance(this)
+        val expectedProvider = ComponentName(this, DailyWallpaperWidget::class.java)
+        if (manager.getAppWidgetInfo(widgetId)?.provider != expectedProvider) {
+            finish()
+            return
+        }
         val store = WidgetConfigPrefs(this)
         val initial = store.widgetSettings(widgetId)
         val isEditing = store.hasWidgetSettings(widgetId)
-        val options = AppWidgetManager.getInstance(this).getAppWidgetOptions(widgetId)
+        val options = manager.getAppWidgetOptions(widgetId)
         val portrait = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
         val previewSizeDp = currentWidgetSizeDp(options, portrait)
         setContent {

@@ -92,10 +92,13 @@ class GitHubUpdateRepository(
             throw UpdateError.Download(error.message.orEmpty())
         }
         // Cada descarga tiene su propio temporal: nunca se toca el .part de
-        // otra en curso. Solo se limpian APK finales de versiones viejas.
-        folder.listFiles()
-            ?.filter { it != target && it.isFile && !it.name.endsWith(".part") }
-            ?.forEach { it.delete() }
+        // otra en curso. Los APK finales viejos se limpian siempre; los .part
+        // solo cuando quedaron abandonados (una descarga cancelada o muerta).
+        staleUpdateFilesToDelete(
+            files = folder.listFiles().orEmpty().toList(),
+            target = target,
+            now = System.currentTimeMillis(),
+        ).forEach { it.delete() }
 
         try {
             val expected = fetchChecksum(release.checksumUrl)
@@ -172,6 +175,8 @@ class GitHubUpdateRepository(
         return try {
             val body = requestText(url, accept = "application/json")
             json.decodeFromString<VersionAssetDto>(body).versionCode
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             null
         }
@@ -246,4 +251,26 @@ class GitHubUpdateRepository(
         /** Tope de la descarga de actualización (el APK real pesa ~5 MB). */
         const val MAX_APK_BYTES = 128L * 1024 * 1024
     }
+}
+
+/** Un .part más viejo que esto se considera una descarga abandonada. */
+internal const val STALE_UPDATE_PART_MS = 60L * 60 * 1000
+
+/**
+ * Archivos de la carpeta de actualizaciones que se pueden borrar antes de
+ * descargar: APK finales de otras versiones y temporales `.part` abandonados.
+ * Un `.part` reciente puede ser otra descarga en curso y se conserva.
+ */
+internal fun staleUpdateFilesToDelete(
+    files: List<File>,
+    target: File,
+    now: Long,
+    stalePartMs: Long = STALE_UPDATE_PART_MS,
+): List<File> = files.filter { file ->
+    file != target &&
+        file.isFile &&
+        (
+            !file.name.endsWith(".part") ||
+                file.lastModified() < now - stalePartMs
+            )
 }

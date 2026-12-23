@@ -84,7 +84,10 @@ class RetryPolicyTest {
     fun `only transient errors are retried`() {
         assertTrue(DannXError.Offline("sin red").isTransient())
         assertTrue(DannXError.Server(503).isTransient())
+        assertTrue(DannXError.Server(408).isTransient())
+        assertTrue(DannXError.Server(429).isTransient())
         assertFalse(DannXError.Server(404).isTransient())
+        assertFalse(DannXError.Server(400).isTransient())
         assertFalse(DannXError.SessionExpired.isTransient())
         assertFalse(DannXError.Unexpected("raro").isTransient())
     }

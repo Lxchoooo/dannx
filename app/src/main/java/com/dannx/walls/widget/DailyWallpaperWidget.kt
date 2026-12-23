@@ -3,6 +3,7 @@ package com.dannx.walls.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -135,9 +136,21 @@ internal suspend fun loadWidgetWallpaper(
         WidgetSource.COLLECTION -> {
             val collectionId = settings.collectionId
             if (collectionId.isBlank()) return null
-            val ids = prefs.localCollections()
-                .firstOrNull { it.id == collectionId }?.wallpaperIds
-                ?: api.loadCollection(collectionId)?.wallpaperIds
+            val local = prefs.localCollections()
+                .firstOrNull { it.id == collectionId }
+            val remote = if (local == null) {
+                try {
+                    api.loadCollection(collectionId)?.wallpaperIds
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+            } else {
+                null
+            }
+            val ids = local?.wallpaperIds
+                ?: remote
                 ?: cache.readCollections()
                     .firstOrNull { it.id == collectionId }?.wallpaperIds
                 ?: emptyList()
@@ -173,9 +186,12 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        if (appWidgetIds.isEmpty()) return
+        val ownedIds = appWidgetIds.filter { id ->
+            isOwnWidget(context, appWidgetManager, id)
+        }
+        if (ownedIds.isEmpty()) return
         val pending = goAsync()
-        val pendingJobs = appWidgetIds.map { widgetId ->
+        val pendingJobs = ownedIds.map { widgetId ->
             // Si llega otra actualización para este widget, la anterior se
             // cancela y no puede pisar el resultado con una fuente vieja.
             updateJobs.remove(widgetId)?.cancel()
@@ -207,6 +223,7 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
+        if (!isOwnWidget(context, appWidgetManager, appWidgetId)) return
         // Al cambiar el tamaño o la orientación se recalcula la silueta y el
         // título para el nuevo rectángulo.
         onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
@@ -304,10 +321,18 @@ class DailyWallpaperWidget : AppWidgetProvider() {
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val manager = AppWidgetManager.getInstance(context)
         val store = WidgetConfigPrefs(context)
-        appWidgetIds.forEach {
-            updateJobs.remove(it)?.cancel()
-            store.removeWidgetSettings(it)
+        val ownProvider = ComponentName(context, DailyWallpaperWidget::class.java)
+        appWidgetIds.forEach { id ->
+            // Tras el borrado el id ya no está asociado a ningún proveedor.
+            // Si sigue apuntando a un widget de otra app, el broadcast no es
+            // nuestro: no se toca una configuración ajena.
+            val provider = manager.getAppWidgetInfo(id)?.provider
+            if (provider == null || provider == ownProvider) {
+                updateJobs.remove(id)?.cancel()
+                store.removeWidgetSettings(id)
+            }
         }
         super.onDeleted(context, appWidgetIds)
     }
@@ -319,13 +344,23 @@ class DailyWallpaperWidget : AppWidgetProvider() {
     }
 }
 
+internal fun isOwnWidget(
+    context: Context,
+    manager: AppWidgetManager,
+    widgetId: Int,
+): Boolean {
+    val provider = manager.getAppWidgetInfo(widgetId)?.provider ?: return false
+    return provider.packageName == context.packageName &&
+        provider.className == DailyWallpaperWidget::class.java.name
+}
+
 /**
  * Descarga la miniatura del fondo con el ImageLoader de la app y la devuelve
  * como bitmap de software ya acotado para un RemoteViews. También la usa la
  * pantalla de configuración para previsualizar el widget real.
  */
 internal suspend fun loadWidgetBitmap(context: Context, wallpaper: Wallpaper): Bitmap? {
-    val url = wallpaper.thumbUrl.ifBlank { wallpaper.imageUrl }
+    val url = wallpaper.thumbnailUrl
     if (url.isBlank()) return null
     val result = SingletonImageLoader.get(context).execute(
         ImageRequest.Builder(context)

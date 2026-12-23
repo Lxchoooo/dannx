@@ -96,7 +96,7 @@ class RotationBackupWidgetTest {
 
     @Test
     fun `backup codec round-trips and sanitizes`() {
-        val backup = DannXBackup(
+        val backup = validBackup(
             favorites = listOf("a", "a", " ", "b"),
             localCollections = listOf(
                 WallpaperCollection(
@@ -116,7 +116,7 @@ class RotationBackupWidgetTest {
 
     @Test
     fun `backup codec rejects newer version`() {
-        val future = BackupCodec.encode(DannXBackup(version = BACKUP_VERSION + 1))
+        val future = BackupCodec.encode(validBackup(version = BACKUP_VERSION + 1))
         assertTrue(BackupCodec.decode(future).isFailure)
     }
 
@@ -127,12 +127,14 @@ class RotationBackupWidgetTest {
     }
 
     @Test
-    fun `empty object decodes to defaults`() {
-        // {} is valid: all fields have defaults. Only malformed/non-object
-        // payloads fail.
-        val decoded = BackupCodec.decode("{}").getOrThrow()
-        assertEquals(BACKUP_VERSION, decoded.version)
-        assertTrue(decoded.favorites.isEmpty())
+    fun `backup codec rejects incomplete payloads`() {
+        // Un objeto vacío o sin todas las secciones no puede pasar por un
+        // backup válido: importarlo borraría colecciones y ajustes locales.
+        assertTrue(BackupCodec.decode("{}").isFailure)
+        assertTrue(BackupCodec.decode("""{"version":1}""").isFailure)
+        val missingWidget = BackupCodec.encode(validBackup())
+            .replace(Regex(""","widget":\{[^}]*\}"""), "")
+        assertTrue(BackupCodec.decode(missingWidget).isFailure)
     }
 
     @Test
@@ -183,7 +185,7 @@ class RotationBackupWidgetTest {
 
     @Test
     fun `backup keeps widget shape`() {
-        val backup = DannXBackup(
+        val backup = validBackup(
             widget = BackupWidget(
                 source = WidgetSource.RANDOM.name,
                 collectionId = "c1",
@@ -260,4 +262,22 @@ class RotationBackupWidgetTest {
         val huge = ByteArrayInputStream(ByteArray(MAX_BACKUP_IMPORT_BYTES + 1))
         assertFalse(controller.importFrom(huge))
     }
+
+    private fun validBackup(
+        version: Int = BACKUP_VERSION,
+        favorites: List<String> = emptyList(),
+        localCollections: List<WallpaperCollection> = emptyList(),
+        recentSearches: List<String> = emptyList(),
+        widget: BackupWidget = BackupWidget(),
+    ): DannXBackup = DannXBackup(
+        version = version,
+        exportedAt = "2026-12-21T12:00:00Z",
+        favorites = favorites,
+        localCollections = localCollections,
+        appearance = BackupAppearance(),
+        rotation = BackupRotation(),
+        widget = widget,
+        recentSearches = recentSearches,
+        appSettings = BackupAppSettings(),
+    )
 }

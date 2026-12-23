@@ -6,15 +6,18 @@ import kotlinx.serialization.json.Json
 /** Portable backup file (version 1). Never contains session tokens. */
 @Serializable
 data class DannXBackup(
-    val version: Int = BACKUP_VERSION,
-    val exportedAt: String = "",
-    val favorites: List<String> = emptyList(),
-    val localCollections: List<WallpaperCollection> = emptyList(),
-    val appearance: BackupAppearance = BackupAppearance(),
-    val rotation: BackupRotation = BackupRotation(),
-    val widget: BackupWidget = BackupWidget(),
-    val recentSearches: List<String> = emptyList(),
-    val appSettings: BackupAppSettings = BackupAppSettings(),
+    // Sin valores por defecto: un objeto vacío o incompleto debe fallar en
+    // decode en vez de importarse como un backup con todo vacío y borrar los
+    // datos locales.
+    val version: Int,
+    val exportedAt: String,
+    val favorites: List<String>,
+    val localCollections: List<WallpaperCollection>,
+    val appearance: BackupAppearance,
+    val rotation: BackupRotation,
+    val widget: BackupWidget,
+    val recentSearches: List<String>,
+    val appSettings: BackupAppSettings,
 )
 
 @Serializable

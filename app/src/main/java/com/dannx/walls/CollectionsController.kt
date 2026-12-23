@@ -235,19 +235,19 @@ class CollectionsController(
             state.value.collectionItems.firstOrNull { it.id == collectionId }?.isLocal == true
         val visible = if (localOnly) false else isPublic
         if (state.value.isDemo || localOnly) {
-            state.update {
-                val updated = it.collectionItems.map { c ->
-                    if (c.id == collectionId) {
-                        c.copy(
-                            name = clean,
-                            description = cleanDescription,
-                            isPublic = if (c.isLocal) false else visible,
-                        )
-                    } else {
-                        c
-                    }
+            val updated = state.value.collectionItems.map { c ->
+                if (c.id == collectionId) {
+                    c.copy(
+                        name = clean,
+                        description = cleanDescription,
+                        isPublic = if (c.isLocal) false else visible,
+                    )
+                } else {
+                    c
                 }
-                saveLocalCollections(updated)
+            }
+            saveLocalCollections(updated)
+            state.update {
                 it.copy(
                     collectionItems = updated,
                     message = strings.get(R.string.msg_collection_updated),
@@ -309,11 +309,11 @@ class CollectionsController(
 
     fun reorderCollection(collectionId: String, wallpaperIds: List<String>) {
         if (state.value.isDemo || isLocalCollection(collectionId)) {
+            val updated = state.value.collectionItems.map { c ->
+                if (c.id == collectionId) c.copy(wallpaperIds = wallpaperIds) else c
+            }
+            saveLocalCollections(updated)
             state.update {
-                val updated = it.collectionItems.map { c ->
-                    if (c.id == collectionId) c.copy(wallpaperIds = wallpaperIds) else c
-                }
-                saveLocalCollections(updated)
                 it.copy(
                     collectionItems = updated,
                     message = strings.get(R.string.msg_order_updated),

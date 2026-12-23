@@ -80,6 +80,8 @@ están probados y cuando hay tiempo para mantenerlos.
         `app/src/main/baseline-prof.txt` escrito a mano: el arranque en frío
         bajó de 973 ms a 729 ms en el mismo emulador
         ([`benchmarking.md`](../designs/benchmarking.md)).
+- [x] **Auditoría interna**: correcciones de navegación, estado, accesibilidad
+      y seguridad en feed, rotación, widget, backups y compartir.
 
 ## Producto
 
@@ -88,7 +90,7 @@ están probados y cuando hay tiempo para mantenerlos.
 - [ ] **Release firmado distribuido fuera de GitHub**, con verificación de
       checksum y atestación.
 - [x] **Widget del fondo del día** en la pantalla de inicio.
-- [ ] **Rotación automática**: cambiar el fondo cada pocas horas por sí solo.
+- [x] **Rotación automática**: cambiar el fondo cada pocas horas por sí solo.
 - [x] **Más idiomas**, empezando por portugués y francés.
 
 ## Calidad y CI

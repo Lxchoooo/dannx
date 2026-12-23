@@ -14,6 +14,14 @@ class ApiHttpTest {
     }
 
     @Test
+    fun `timeouts and rate limits map to retryable server errors`() {
+        assertEquals(DannXError.Server(408), errorFor(408, ""))
+        assertEquals(DannXError.Server(429), errorFor(429, ""))
+        assertTrue(errorFor(408, "").isRetryable())
+        assertTrue(errorFor(429, "").isRetryable())
+    }
+
+    @Test
     fun `unexpected codes keep the server detail`() {
         val error = errorFor(418, "sin café")
 
