@@ -305,6 +305,52 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `a failed refresh keeps pagination at the loaded page`() = runTest(dispatcher) {
+        repository.wallpapers = (1..75).map { wallpaper("$it") }
+        val model = viewModel()
+        advanceUntilIdle()
+        model.loadMore()
+        advanceUntilIdle()
+        assertEquals(60, model.state.value.wallpapers.size)
+        assertTrue(model.state.value.hasMore)
+
+        repository.failWith = DannXError.Offline("sin red")
+        repository.failTimes = 10
+        model.refresh()
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertEquals(60, state.wallpapers.size)
+        assertTrue(state.hasMore)
+
+        repository.failWith = null
+        model.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(60, repository.pageFilters.last().offset)
+        assertEquals(75, model.state.value.wallpapers.size)
+    }
+
+    @Test
+    fun `signing out clears an in flight load more`() = runTest(dispatcher) {
+        repository.wallpapers = (1..45).map { wallpaper("$it") }
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.pageGate = kotlinx.coroutines.CompletableDeferred()
+        model.loadMore()
+        runCurrent()
+        assertTrue(model.state.value.loadingMore)
+
+        model.signOut()
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertFalse(state.loadingMore)
+        assertNull(state.loadMoreError)
+        assertNull(state.session)
+    }
+
+    @Test
     fun `changing a category resets the page and sends the filter to the api`() =
         runTest(dispatcher) {
             repository.wallpapers = listOf(
@@ -744,6 +790,49 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `signing out drops an in-flight collection create`() = runTest(dispatcher) {
+        store.saveSession("admin@test", "token", null, "u1")
+        repository.session = AdminSession("admin@test", "token", "u1")
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.collectionGate = kotlinx.coroutines.CompletableDeferred()
+
+        model.createCollection("Nueva", "", isPublic = false)
+        runCurrent()
+        assertTrue(model.state.value.collectionBusy)
+
+        model.signOut()
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertNull(state.session)
+        assertFalse(state.collectionBusy)
+        assertTrue(state.collectionItems.none { it.id == "c1" })
+    }
+
+    @Test
+    fun `a stale collection mutation does not overwrite a newer one`() = runTest(dispatcher) {
+        store.saveSession("admin@test", "token", null, "u1")
+        repository.session = AdminSession("admin@test", "token", "u1")
+        repository.collections = listOf(
+            WallpaperCollection(id = "c1", name = "Vieja", ownerId = "u1"),
+        )
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.collectionGate = kotlinx.coroutines.CompletableDeferred()
+
+        model.updateCollection("c1", "Primera", "", isPublic = false)
+        runCurrent()
+        repository.collectionGate = null
+        model.updateCollection("c1", "Segunda", "", isPublic = false)
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertEquals("Segunda", state.collectionItems.first { it.id == "c1" }.name)
+        assertFalse(state.collectionBusy)
+    }
+
+    @Test
     fun `without a session a collection is created only on the device`() = runTest(dispatcher) {
         val model = viewModel()
         advanceUntilIdle()
@@ -1129,6 +1218,29 @@ class MainViewModelTest {
             assertEquals(listOf("1"), actions.savedIds)
             assertEquals(setOf("1"), model.state.value.downloadedIds)
             assertTrue(model.state.value.message != null)
+            assertNull(model.actionState.value.active)
+        }
+
+    @Test
+    fun `downloadMany publishes each saved wallpaper before the batch ends`() =
+        runTest(dispatcher) {
+            val first = wallpaper("1")
+            val second = wallpaper("2")
+            actions.downloadGatesById["2"] = kotlinx.coroutines.CompletableDeferred()
+            val model = viewModel()
+
+            model.downloadMany(listOf(first, second))
+            runCurrent()
+
+            assertEquals(setOf("1"), model.state.value.downloadedIds)
+            assertEquals(listOf("1"), model.state.value.downloadedExtras.map { it.id })
+            assertEquals(setOf("1"), store.downloadedIds())
+
+            model.cancelAction()
+            advanceUntilIdle()
+
+            assertEquals(setOf("1"), store.downloadedIds())
+            assertEquals(setOf("1"), model.state.value.downloadedIds)
             assertNull(model.actionState.value.active)
         }
 

@@ -496,6 +496,10 @@
     <string name="shared_image_applied">Papel de parede aplicado.</string>
     <string name="shared_image_applied_many">%1$d de %2$d aplicados.</string>
     <string name="shared_image_error">Não foi possível abrir ou aplicar esta imagem.</string>
+    <string name="shared_image_external_body">Esta imagem vem de %1$s. O DannX a baixará somente após a sua confirmação.</string>
+    <string name="shared_image_external_load">Carregar pré-visualização</string>
+    <string name="shared_image_edit">Editar imagem</string>
+    <string name="shared_image_edit_preparing">Preparando o editor…</string>
     <string name="widget_daily_label">Papel de parede do dia</string>
     <string name="widget_daily_description">O papel de parede escolhido para hoje, na sua tela inicial.</string>
     <string name="widget_daily_title">Papel de parede do dia</string>

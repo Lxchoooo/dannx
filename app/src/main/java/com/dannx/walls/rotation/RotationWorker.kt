@@ -78,12 +78,22 @@ class RotationWorker(
                 else {
                     val local = prefs.localCollections()
                         .firstOrNull { it.id == collectionId }
-                    val ids = local?.wallpaperIds
-                        ?: api.loadCollection(collectionId)?.wallpaperIds
+                    val remote = if (local == null) {
+                        try {
+                            api.loadCollection(collectionId)?.wallpaperIds
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                    local?.wallpaperIds
+                        ?: remote
                         ?: cache.readCollections()
                             .firstOrNull { it.id == collectionId }?.wallpaperIds
                         ?: emptyList()
-                    ids
                 }
             }
             RotationSource.FEED -> cache.readWallpapers().map { it.id }
@@ -104,8 +114,9 @@ class RotationWorker(
                 currentSystemWallpaperId(context),
             )
         }
+        val latest = store.rotationSettings()
         store.saveRotationSettings(
-            settings.copy(lastWallpaperId = wallpaper.id),
+            latest.copy(lastWallpaperId = wallpaper.id),
         )
         store.recordRotation(wallpaper.id)
     }

@@ -96,7 +96,7 @@ class RotationBackupWidgetTest {
 
     @Test
     fun `backup codec round-trips and sanitizes`() {
-        val backup = DannXBackup(
+        val backup = validBackup(
             favorites = listOf("a", "a", " ", "b"),
             localCollections = listOf(
                 WallpaperCollection(
@@ -116,7 +116,7 @@ class RotationBackupWidgetTest {
 
     @Test
     fun `backup codec rejects newer version`() {
-        val future = BackupCodec.encode(DannXBackup(version = BACKUP_VERSION + 1))
+        val future = BackupCodec.encode(validBackup(version = BACKUP_VERSION + 1))
         assertTrue(BackupCodec.decode(future).isFailure)
     }
 
@@ -127,12 +127,14 @@ class RotationBackupWidgetTest {
     }
 
     @Test
-    fun `empty object decodes to defaults`() {
-        // {} is valid: all fields have defaults. Only malformed/non-object
-        // payloads fail.
-        val decoded = BackupCodec.decode("{}").getOrThrow()
-        assertEquals(BACKUP_VERSION, decoded.version)
-        assertTrue(decoded.favorites.isEmpty())
+    fun `backup codec rejects incomplete payloads`() {
+        // Un objeto vacío o sin todas las secciones no puede pasar por un
+        // backup válido: importarlo borraría colecciones y ajustes locales.
+        assertTrue(BackupCodec.decode("{}").isFailure)
+        assertTrue(BackupCodec.decode("""{"version":1}""").isFailure)
+        val missingWidget = BackupCodec.encode(validBackup())
+            .replace(Regex(""","widget":\{[^}]*\}"""), "")
+        assertTrue(BackupCodec.decode(missingWidget).isFailure)
     }
 
     @Test
@@ -183,7 +185,7 @@ class RotationBackupWidgetTest {
 
     @Test
     fun `backup keeps widget shape`() {
-        val backup = DannXBackup(
+        val backup = validBackup(
             widget = BackupWidget(
                 source = WidgetSource.RANDOM.name,
                 collectionId = "c1",
@@ -244,6 +246,118 @@ class RotationBackupWidgetTest {
     }
 
     @Test
+    fun `backup codec forces imported collections to be local`() {
+        val spoofed = WallpaperCollection(
+            id = "remote-uuid-123",
+            name = "Fake",
+            ownerId = "someone-else",
+            wallpaperIds = listOf("w1"),
+        )
+        val decoded = BackupCodec.decode(
+            BackupCodec.encode(validBackup(localCollections = listOf(spoofed))),
+        ).getOrThrow()
+
+        val imported = decoded.localCollections.single()
+        assertEquals("local-remote-uuid-123", imported.id)
+        assertEquals(LOCAL_COLLECTION_OWNER, imported.ownerId)
+        assertTrue(imported.isLocal)
+    }
+
+    @Test
+    fun `a backup exported before these changes still imports intact`() = runBlocking {
+        // JSON con la forma exacta que emitía BackupCodec antes del
+        // endurecimiento (mismos campos, encodeDefaults=true): las
+        // colecciones locales genuinas ya traían id local- y owner local,
+        // así que forzar ambos al importar no debe tocarlas.
+        val legacyJson = """{"version":1,"exportedAt":"2026-12-20T12:00:00Z",""" +
+            """"favorites":["w1","w2"],""" +
+            """"localCollections":[{"id":"local-3f8a1c2e-1111-4222-8333-444455556666",""" +
+            """"name":"Mías","description":"desc","ownerId":"local","ownerName":"Tú",""" +
+            """"isPublic":false,"createdAt":"2026-12-01T10:00:00Z",""" +
+            """"wallpaperIds":["w1","w3"]}],""" +
+            """"appearance":{"themeMode":"DARK","liteMode":false,"liveMotion":"NORMAL",""" +
+            """"openEditorOnApply":true,"colorSeed":"","paletteStyle":"TONAL_SPOT",""" +
+            """"contrastLevel":"STANDARD","amoled":false},""" +
+            """"rotation":{"enabled":false,"interval":"DAILY","source":"FEED",""" +
+            """"collectionId":"","wifiOnly":false,"target":"BOTH"},""" +
+            """"widget":{"source":"DAILY","collectionId":"","shape":"ROUNDED"},""" +
+            """"recentSearches":["playa"],""" +
+            """"appSettings":{"tagline":"","bannerText":"","bannerEnabled":false}}"""
+
+        val decoded = BackupCodec.decode(legacyJson).getOrThrow()
+        val imported = decoded.localCollections.single()
+        assertEquals("local-3f8a1c2e-1111-4222-8333-444455556666", imported.id)
+        assertEquals(LOCAL_COLLECTION_OWNER, imported.ownerId)
+        assertEquals("Mías", imported.name)
+        assertEquals(listOf("w1", "w3"), imported.wallpaperIds)
+        assertEquals(listOf("w1", "w2"), decoded.favorites)
+
+        val context = RuntimeEnvironment.getApplication()
+        runCatching {
+            androidx.work.WorkManager.initialize(
+                context,
+                androidx.work.Configuration.Builder().build(),
+            )
+        }
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val controller = BackupController(
+            appContext = context,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            state = MutableStateFlow(UiState()),
+            prefs = prefs,
+            appearance = InMemoryAppearanceStore(),
+            rotationStore = InMemoryRotationStore(),
+            widgetStore = InMemoryWidgetConfigStore(),
+            strings = StringResolver { _, _ -> "x" },
+        )
+
+        assertTrue(controller.importFrom(ByteArrayInputStream(legacyJson.toByteArray())))
+        assertEquals(
+            listOf("local-3f8a1c2e-1111-4222-8333-444455556666"),
+            prefs.localCollections().map { it.id },
+        )
+        assertEquals(setOf("w1", "w2"), prefs.favorites())
+    }
+
+    @Test
+    fun `backup import without local collections keeps the ones on device`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        runCatching {
+            androidx.work.WorkManager.initialize(
+                context,
+                androidx.work.Configuration.Builder().build(),
+            )
+        }
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val existing = WallpaperCollection(
+            id = "local-1", name = "Mine", ownerId = LOCAL_COLLECTION_OWNER,
+        )
+        prefs.saveLocalCollections(listOf(existing))
+        val controller = BackupController(
+            appContext = context,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            state = MutableStateFlow(UiState()),
+            prefs = prefs,
+            appearance = InMemoryAppearanceStore(),
+            rotationStore = InMemoryRotationStore(),
+            widgetStore = InMemoryWidgetConfigStore(),
+            strings = StringResolver { _, _ -> "x" },
+        )
+        val backup = validBackup(
+            appSettings = BackupAppSettings(
+                tagline = "x".repeat(200),
+                bannerText = "aviso",
+                bannerEnabled = true,
+            ),
+        )
+        val json = BackupCodec.encode(backup)
+
+        assertTrue(controller.importFrom(ByteArrayInputStream(json.toByteArray())))
+        assertEquals(listOf("local-1"), prefs.localCollections().map { it.id })
+        assertEquals(120, prefs.appSettings().tagline.length)
+    }
+
+    @Test
     fun `backup import rejects oversized files`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
@@ -260,4 +374,23 @@ class RotationBackupWidgetTest {
         val huge = ByteArrayInputStream(ByteArray(MAX_BACKUP_IMPORT_BYTES + 1))
         assertFalse(controller.importFrom(huge))
     }
+
+    private fun validBackup(
+        version: Int = BACKUP_VERSION,
+        favorites: List<String> = emptyList(),
+        localCollections: List<WallpaperCollection> = emptyList(),
+        recentSearches: List<String> = emptyList(),
+        widget: BackupWidget = BackupWidget(),
+        appSettings: BackupAppSettings = BackupAppSettings(),
+    ): DannXBackup = DannXBackup(
+        version = version,
+        exportedAt = "2026-12-21T12:00:00Z",
+        favorites = favorites,
+        localCollections = localCollections,
+        appearance = BackupAppearance(),
+        rotation = BackupRotation(),
+        widget = widget,
+        recentSearches = recentSearches,
+        appSettings = appSettings,
+    )
 }

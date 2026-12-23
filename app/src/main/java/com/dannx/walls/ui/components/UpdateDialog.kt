@@ -219,12 +219,20 @@ fun UpdateDialog(
     )
 }
 
+private val MarkdownImageRegex = Regex("!\\[([^\\]]*)]\\([^)]*\\)")
+private val MarkdownLinkRegex = Regex("\\[([^\\]]+)]\\([^)]*\\)")
+private val MarkdownCodeRegex = Regex("`([^`]+)`")
+private val MarkdownBoldRegex = Regex("\\*\\*(.*?)\\*\\*")
+private val MarkdownHeadingRegex = Regex("^#{1,6}\\s*", RegexOption.MULTILINE)
+private val MarkdownListRegex = Regex("^[-*]\\s+", RegexOption.MULTILINE)
+private val MarkdownBlankLinesRegex = Regex("\\n{3,}")
+
 private fun String.toPlainReleaseNotes(): String = this
-    .replace(Regex("!\\[([^\\]]*)]\\([^)]*\\)"), "\$1")
-    .replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "\$1")
-    .replace(Regex("`([^`]+)`"), "\$1")
-    .replace(Regex("\\*\\*(.*?)\\*\\*"), "\$1")
-    .replace(Regex("^#{1,6}\\s*", RegexOption.MULTILINE), "")
-    .replace(Regex("^[-*]\\s+", RegexOption.MULTILINE), "• ")
-    .replace(Regex("\\n{3,}"), "\n\n")
+    .replace(MarkdownImageRegex, "\$1")
+    .replace(MarkdownLinkRegex, "\$1")
+    .replace(MarkdownCodeRegex, "\$1")
+    .replace(MarkdownBoldRegex, "\$1")
+    .replace(MarkdownHeadingRegex, "")
+    .replace(MarkdownListRegex, "• ")
+    .replace(MarkdownBlankLinesRegex, "\n\n")
     .trim()

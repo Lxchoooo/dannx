@@ -78,6 +78,8 @@ maintain them.
         handwritten `app/src/main/baseline-prof.txt`: cold startup went from
         973 ms to 729 ms on the same emulator
         ([`benchmarking.md`](../designs/benchmarking.md)).
+- [x] **Internal audit**: navigation, state, accessibility and security fixes
+      across feed, rotation, widget, backups and sharing.
 
 ## Product
 

@@ -128,6 +128,30 @@ fun calculateInSampleSize(
     return sampleSize
 }
 
+/** Píxeles máximos al decodificar una imagen completa sin recorte por regiones. */
+const val FullDecodeMaxPixels = 4_000_000L
+
+/**
+ * Mayor potencia de dos que deja el bitmap completo dentro de [maxPixels].
+ * Se usa como tope cuando [BitmapRegionDecoder] no pudo recortar por regiones:
+ * el archivo entero se decodifica igual, pero nunca a tamaño original.
+ */
+fun fullDecodeSampleSize(
+    sourceWidth: Int,
+    sourceHeight: Int,
+    maxPixels: Long = FullDecodeMaxPixels,
+): Int {
+    if (sourceWidth <= 0 || sourceHeight <= 0 || maxPixels <= 0) return 1
+    var sampleSize = 1
+    while (
+        sampleSize < (1 shl 30) &&
+        (sourceWidth / sampleSize.toLong()) * (sourceHeight / sampleSize.toLong()) > maxPixels
+    ) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
 /**
  * Recorte central que deja la imagen con la proporción de la pantalla,
  * sin estirar ni agregar bandas.

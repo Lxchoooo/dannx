@@ -2,6 +2,7 @@ package com.dannx.walls.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -101,6 +102,7 @@ import com.dannx.walls.ui.theme.DannXTheme
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -121,10 +123,16 @@ class WidgetConfigActivity : ComponentActivity() {
             finish()
             return
         }
+        val manager = AppWidgetManager.getInstance(this)
+        val expectedProvider = ComponentName(this, DailyWallpaperWidget::class.java)
+        if (manager.getAppWidgetInfo(widgetId)?.provider != expectedProvider) {
+            finish()
+            return
+        }
         val store = WidgetConfigPrefs(this)
         val initial = store.widgetSettings(widgetId)
         val isEditing = store.hasWidgetSettings(widgetId)
-        val options = AppWidgetManager.getInstance(this).getAppWidgetOptions(widgetId)
+        val options = manager.getAppWidgetOptions(widgetId)
         val portrait = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
         val previewSizeDp = currentWidgetSizeDp(options, portrait)
         setContent {
@@ -191,10 +199,14 @@ private fun WidgetConfigScreen(
         if (source != WidgetSource.COLLECTION) return@LaunchedEffect
         collectionsState = CollectionsUiState.Loading
         collectionsState = withContext(Dispatchers.IO) {
-            runCatching { FeedCache(context).readCollections() }.fold(
-                onSuccess = { CollectionsUiState.Ready(it) },
-                onFailure = { CollectionsUiState.Failed },
-            )
+            runCatching { FeedCache(context).readCollections() }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                }
+                .fold(
+                    onSuccess = { CollectionsUiState.Ready(it) },
+                    onFailure = { CollectionsUiState.Failed },
+                )
         }
     }
 
@@ -219,6 +231,8 @@ private fun WidgetConfigScreen(
                     WidgetSettings(source = source, collectionId = collectionId),
                     widgetId,
                 )?.let { loadWidgetBitmap(context, it) }
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
             }.getOrNull()
         }
     }

@@ -57,6 +57,7 @@ internal data class EditorUiState(
 internal class WallpaperEditorViewModel(
     application: Application,
     private val wallpaper: Wallpaper,
+    private val preparedSource: File? = null,
 ) : ViewModel() {
     private val appContext = application.applicationContext
     private val files = WallpaperFiles(appContext)
@@ -381,6 +382,9 @@ internal class WallpaperEditorViewModel(
     }
 
     private suspend fun ensureSourceFile(): File {
+        // Imagen externa ya copiada por quien abre el editor (compartir):
+        // no hay URL de catálogo que descargar.
+        preparedSource?.takeIf { it.exists() && it.length() > 0L }?.let { return it }
         val folder = File(appContext.cacheDir, EDITOR_CACHE_FOLDER).apply { mkdirs() }
         // La URL entra en la clave: si se reemplaza la imagen, no se reutiliza
         // el archivo viejo del mismo fondo.
@@ -480,13 +484,14 @@ internal class WallpaperEditorViewModel(
         fun factory(
             application: Application,
             wallpaper: Wallpaper,
+            preparedSource: File? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (!modelClass.isAssignableFrom(WallpaperEditorViewModel::class.java)) {
                     throw IllegalArgumentException("ViewModel desconocido: ${modelClass.name}")
                 }
                 @Suppress("UNCHECKED_CAST")
-                return WallpaperEditorViewModel(application, wallpaper) as T
+                return WallpaperEditorViewModel(application, wallpaper, preparedSource) as T
             }
         }
     }

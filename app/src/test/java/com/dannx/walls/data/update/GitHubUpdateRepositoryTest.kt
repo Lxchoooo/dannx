@@ -47,6 +47,10 @@ class GitHubUpdateRepositoryTest {
         val otherPart = File(folder, "DannX-other.apk.123.part").apply {
             writeText("descarga en curso")
         }
+        val stalePart = File(folder, "DannX-abandoned.apk.456.part").apply {
+            writeText("descarga vieja")
+            setLastModified(System.currentTimeMillis() - 2 * STALE_UPDATE_PART_MS)
+        }
         val previousApk = File(folder, "DannX-old.apk").apply { writeText("viejo") }
         val client = client { request ->
             when {
@@ -77,11 +81,35 @@ class GitHubUpdateRepositoryTest {
         assertEquals("DannX-2.0.0.apk", downloaded.name)
         assertArrayEquals(payload, downloaded.readBytes())
         assertTrue(otherPart.exists())
+        assertFalse(stalePart.exists())
         assertFalse(previousApk.exists())
         assertEquals(
             setOf(downloaded.name, otherPart.name),
             folder.listFiles().orEmpty().map { it.name }.toSet(),
         )
+    }
+
+    @Test
+    fun `stale part files are selected for cleanup while fresh ones are kept`() {
+        val now = 10_000_000L
+        val target = File(folder, "DannX-2.0.0.apk")
+        val fresh = File(folder, "DannX-fresh.apk.1.part").apply {
+            writeText("en curso")
+            setLastModified(now - 1_000L)
+        }
+        val stale = File(folder, "DannX-stale.apk.2.part").apply {
+            writeText("abandonada")
+            setLastModified(now - STALE_UPDATE_PART_MS - 1L)
+        }
+        val oldApk = File(folder, "DannX-old.apk").apply { writeText("viejo") }
+
+        val toDelete = staleUpdateFilesToDelete(
+            files = listOf(fresh, stale, oldApk, target),
+            target = target,
+            now = now,
+        )
+
+        assertEquals(setOf(stale, oldApk), toDelete.toSet())
     }
 
     @Test

@@ -94,6 +94,14 @@ import com.dannx.walls.ui.components.subtleCardBorder
 import com.dannx.walls.ui.components.wallpaperThumbRequest
 import com.dannx.walls.ui.theme.LocalLiteMode
 
+private val CollectionCardScrim = Brush.verticalGradient(
+    colors = listOf(
+        Color.Transparent,
+        Color.Black.copy(alpha = 0.2f),
+        Color.Black.copy(alpha = 0.82f),
+    ),
+)
+
 @Composable
 fun CollectionsScreen(
     state: UiState,
@@ -344,7 +352,9 @@ private fun CollectionCard(
                 }
                 StatefulImage(
                     model = coverRequest,
-                    contentDescription = collection.name,
+                    // La tarjeta ya anuncia el nombre de la colección: la
+                    // portada es decorativa y evita la lectura duplicada.
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     placeholderColor = cover.placeholderColorWith(),
                     // La portada es un tile de grilla: el giro y el fundido
@@ -366,19 +376,10 @@ private fun CollectionCard(
                     )
                 }
             }
-            val collectionScrim = remember {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.Black.copy(alpha = 0.2f),
-                        Color.Black.copy(alpha = 0.82f),
-                    ),
-                )
-            }
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(collectionScrim),
+                    .background(CollectionCardScrim),
             )
             Row(
                 modifier = Modifier

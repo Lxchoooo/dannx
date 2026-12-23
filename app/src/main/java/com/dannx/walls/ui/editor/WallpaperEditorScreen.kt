@@ -171,12 +171,13 @@ fun WallpaperEditorScreen(
     onBack: () -> Unit,
     onApplied: (WallpaperTarget, String) -> Unit,
     onAppliedLive: () -> Unit,
+    preparedSource: java.io.File? = null,
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as Application
     val editorViewModel: WallpaperEditorViewModel = viewModel(
         key = "wallpaper-editor-${wallpaper.id}",
-        factory = WallpaperEditorViewModel.factory(application, wallpaper),
+        factory = WallpaperEditorViewModel.factory(application, wallpaper, preparedSource),
     )
     val state by editorViewModel.state.collectAsStateWithLifecycle()
     var showTargetSheet by rememberSaveable { mutableStateOf(false) }

@@ -27,6 +27,9 @@ class FakeRepository : WallpapersRepository {
     var collections: List<WallpaperCollection> = emptyList()
     var failWith: Throwable? = null
     var failTimes: Int = 0
+    var pageGate: CompletableDeferred<Unit>? = null
+    /** Gate para mutaciones de colecciones: simula una respuesta en vuelo. */
+    var collectionGate: CompletableDeferred<Unit>? = null
     /** Fondo del día: simula que el conteo falló (tarjeta oculta). */
     var dailyCountFails: Boolean = false
     /** Fondo del día: lista viva alternativa (simula total cambiado). */
@@ -48,6 +51,7 @@ class FakeRepository : WallpapersRepository {
     override suspend fun loadWallpapersPage(filter: WallpaperFilter): WallpaperPage {
         loadCalls += 1
         pageFilters += filter
+        pageGate?.await()
         val error = failWith
         if (error != null && failTimes > 0) {
             failTimes -= 1
@@ -140,33 +144,48 @@ class FakeRepository : WallpapersRepository {
         name: String,
         description: String,
         isPublic: Boolean,
-    ): WallpaperCollection = WallpaperCollection(id = "c1", name = name)
+    ): WallpaperCollection {
+        collectionGate?.await()
+        return WallpaperCollection(id = "c1", name = name)
+    }
 
     override suspend fun updateCollection(
         id: String,
         name: String,
         description: String,
         isPublic: Boolean,
-    ): WallpaperCollection = collections.firstOrNull { it.id == id }?.copy(
-        name = name,
-        description = description,
-        isPublic = isPublic,
-    ) ?: WallpaperCollection(id = id, name = name)
+    ): WallpaperCollection {
+        collectionGate?.await()
+        return collections.firstOrNull { it.id == id }?.copy(
+            name = name,
+            description = description,
+            isPublic = isPublic,
+        ) ?: WallpaperCollection(id = id, name = name)
+    }
 
-    override suspend fun addToCollection(collectionId: String, wallpaperId: String) = Unit
+    override suspend fun addToCollection(collectionId: String, wallpaperId: String) {
+        collectionGate?.await()
+    }
 
-    override suspend fun removeFromCollection(collectionId: String, wallpaperId: String) = Unit
+    override suspend fun removeFromCollection(collectionId: String, wallpaperId: String) {
+        collectionGate?.await()
+    }
 
     override suspend fun setCollectionWallpapers(
         collectionId: String,
         wallpaperIds: List<String>,
     ) {
+        collectionGate?.await()
         lastCollectionWallpapers = collectionId to wallpaperIds
     }
 
-    override suspend fun reorderCollection(collectionId: String, wallpaperIds: List<String>) = Unit
+    override suspend fun reorderCollection(collectionId: String, wallpaperIds: List<String>) {
+        collectionGate?.await()
+    }
 
-    override suspend fun deleteCollection(id: String) = Unit
+    override suspend fun deleteCollection(id: String) {
+        collectionGate?.await()
+    }
 }
 
 class FakeStore : LocalStore {
@@ -183,6 +202,11 @@ class FakeStore : LocalStore {
     override fun toggleFavorite(id: String): Set<String> {
         if (!favoriteIds.add(id)) favoriteIds.remove(id)
         return favoriteIds.toSet()
+    }
+
+    override fun saveFavorites(ids: Set<String>) {
+        favoriteIds.clear()
+        favoriteIds.addAll(ids)
     }
 
     override fun removeFavorites(ids: Set<String>) {
@@ -312,6 +336,7 @@ class FakeActions : WallpaperActions {
     var failForIds: Set<String> = emptySet()
     val savedIds: MutableList<String> = mutableListOf()
     var beforeDownload: CompletableDeferred<Unit>? = null
+    val downloadGatesById = mutableMapOf<String, CompletableDeferred<Unit>>()
     var beforeApply: CompletableDeferred<Unit>? = null
 
     override suspend fun saveToGallery(
@@ -319,6 +344,7 @@ class FakeActions : WallpaperActions {
         onProgress: (downloaded: Long, total: Long) -> Unit,
     ): String {
         beforeDownload?.await()
+        downloadGatesById[wallpaper.id]?.await()
         failWith?.let { throw it }
         if (wallpaper.id in failForIds) {
             throw IllegalStateException("falló ${wallpaper.id}")

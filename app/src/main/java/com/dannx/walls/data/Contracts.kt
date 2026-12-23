@@ -119,6 +119,9 @@ interface LocalStore {
     fun favorites(): Set<String>
     fun toggleFavorite(id: String): Set<String>
 
+    /** Reemplaza el listado completo en una sola escritura (import de backup). */
+    fun saveFavorites(ids: Set<String>)
+
     /**
      * Quita ids del listado de favoritos. Se usa cuando un fondo se borra de
      * verdad: los favoritos no deben recordar fondos inexistentes.

@@ -1,5 +1,6 @@
 package com.dannx.walls.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
@@ -23,6 +24,10 @@ class RetryPolicy(
         while (attempt < maxAttempts) {
             try {
                 return block(attempt)
+            } catch (error: CancellationException) {
+                // La cancelación nunca se reintenta, aunque quien llama pase
+                // un [shouldRetry] que acepte cualquier error.
+                throw error
             } catch (error: Throwable) {
                 lastError = error
                 if (!shouldRetry(error) || attempt == maxAttempts - 1) {

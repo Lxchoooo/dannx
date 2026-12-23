@@ -744,6 +744,7 @@ class MainViewModel(
         feedController.cancelFeedLoads()
         detailJob?.cancel()
         collectionsController.cancelDetailLoad()
+        collectionsController.cancelCollectionMutations()
         favoritesJob?.cancel()
         wallpaperActionsController.cancelAction()
         // Revocar en el servidor antes de borrar el token local: un token
@@ -777,6 +778,8 @@ class MainViewModel(
                     LoadState.Content(fallback)
                 },
                 refreshing = false,
+                loadingMore = false,
+                loadMoreError = null,
                 collectionBusy = false,
                 message = strings.get(R.string.msg_signed_out),
                 messageAction = null,

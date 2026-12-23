@@ -11,6 +11,8 @@ internal data class HttpResult(val code: Int, val body: String)
 internal fun errorFor(code: Int, body: String): DannXError = when (code) {
     401 -> DannXError.SessionExpired
     403 -> DannXError.Forbidden
+    408 -> DannXError.Server(code)
+    429 -> DannXError.Server(code)
     in 500..599 -> DannXError.Server(code)
     else -> DannXError.Unexpected(
         "El servidor respondió $code${if (body.isBlank()) "" else ": ${body.take(120)}"}",

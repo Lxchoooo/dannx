@@ -110,7 +110,13 @@ private suspend fun extractAccent(context: Context, url: String): Color? {
         .size(64)
         .allowHardware(false)
         .build()
-    val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
+    val result = try {
+        SingletonImageLoader.get(context).execute(request)
+    } catch (error: kotlinx.coroutines.CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        return null
+    }
     val bitmap = (result as? SuccessResult)?.image?.asDrawable(context.resources)?.toBitmapOrNull() ?: return null
     return withContext(Dispatchers.Default) { averageColor(bitmap) }
 }

@@ -6,15 +6,18 @@ import kotlinx.serialization.json.Json
 /** Portable backup file (version 1). Never contains session tokens. */
 @Serializable
 data class DannXBackup(
-    val version: Int = BACKUP_VERSION,
-    val exportedAt: String = "",
-    val favorites: List<String> = emptyList(),
-    val localCollections: List<WallpaperCollection> = emptyList(),
-    val appearance: BackupAppearance = BackupAppearance(),
-    val rotation: BackupRotation = BackupRotation(),
-    val widget: BackupWidget = BackupWidget(),
-    val recentSearches: List<String> = emptyList(),
-    val appSettings: BackupAppSettings = BackupAppSettings(),
+    // Sin valores por defecto: un objeto vacío o incompleto debe fallar en
+    // decode en vez de importarse como un backup con todo vacío y borrar los
+    // datos locales.
+    val version: Int,
+    val exportedAt: String,
+    val favorites: List<String>,
+    val localCollections: List<WallpaperCollection>,
+    val appearance: BackupAppearance,
+    val rotation: BackupRotation,
+    val widget: BackupWidget,
+    val recentSearches: List<String>,
+    val appSettings: BackupAppSettings,
 )
 
 @Serializable
@@ -95,7 +98,14 @@ object BackupCodec {
         .take(BACKUP_MAX_COLLECTIONS)
         .map { collection ->
             collection.copy(
-                id = collection.id.trim(),
+                // Toda colección del backup es local por definición: un id
+                // ajeno (p. ej. el uuid de una colección remota real) no
+                // puede pasar por local ni tapar a la original al mezclar.
+                id = collection.id.trim().take(120).let { id ->
+                    if (id.startsWith(LOCAL_COLLECTION_PREFIX)) id
+                    else LOCAL_COLLECTION_PREFIX + id
+                },
+                ownerId = LOCAL_COLLECTION_OWNER,
                 name = collection.name.trim().take(CollectionNameLimit),
                 description = collection.description.take(CollectionDescriptionLimit),
                 wallpaperIds = collection.wallpaperIds

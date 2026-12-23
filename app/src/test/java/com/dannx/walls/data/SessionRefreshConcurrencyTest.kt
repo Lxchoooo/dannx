@@ -92,6 +92,37 @@ class SessionRefreshConcurrencyTest {
     }
 
     @Test
+    fun `a throttled refresh keeps the stored session`() = runBlocking {
+        listOf(408, 429).forEach { code ->
+            val prefs = Prefs(context, FakeSessionCipher(), Dispatchers.Unconfined)
+            prefs.clearSession()
+            prefs.saveSession("admin@test", "access-0", "refresh-0", "user-1")
+            val client = client { request ->
+                when (request.url.encodedPath) {
+                    "/auth/v1/token" -> jsonResponse("{}", code = code)
+                    "/rest/v1/collections" -> jsonResponse("{}", code = 401)
+                    else -> jsonResponse("{}", code = 404)
+                }
+            }
+            val api = WallsApi(
+                context,
+                prefs,
+                client,
+                baseUrlOverride = TEST_URL,
+                anonKeyOverride = TEST_KEY,
+            )
+
+            val error = runCatching { api.loadCollections() }.exceptionOrNull()
+
+            assertTrue(error is DannXError.Server)
+            assertEquals(code, (error as DannXError.Server).code)
+            assertEquals("access-0", prefs.accessToken)
+            assertEquals("refresh-0", prefs.refreshToken)
+            assertNotNull(prefs.session())
+        }
+    }
+
+    @Test
     fun `a rejected old refresh does not clear a newer session`() = runBlocking {
         val prefs = Prefs(context, FakeSessionCipher(), Dispatchers.Unconfined)
         prefs.saveSession("admin@old", "access-old", "refresh-old", "user-1")

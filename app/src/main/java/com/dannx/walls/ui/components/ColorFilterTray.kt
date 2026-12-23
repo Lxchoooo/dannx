@@ -111,7 +111,7 @@ fun ColorFilterTray(
         label = "colorTraySurface",
     )
     val listState = rememberLazyListState()
-    val selectedIndex = selected?.let { WallpaperColor.entries.indexOf(it) } ?: -1
+    val selectedIndex = selected?.ordinal ?: -1
     // La píldora activa crece hacia la derecha: se ancla su inicio a la
     // izquierda para que el nombre se vea. Se repite tras la expansión porque
     // los últimos colores solo pueden alinearse contra el final de la fila.
