@@ -496,6 +496,8 @@
     <string name="shared_image_applied">Fondo aplicado.</string>
     <string name="shared_image_applied_many">%1$d de %2$d aplicadas.</string>
     <string name="shared_image_error">No se pudo abrir o aplicar esta imagen.</string>
+    <string name="shared_image_external_body">Esta imagen viene de %1$s. DannX la descargará solo cuando confirmes.</string>
+    <string name="shared_image_external_load">Cargar vista previa</string>
     <string name="widget_daily_label">Fondo del día</string>
     <string name="widget_daily_description">El fondo elegido para hoy, en tu pantalla de inicio.</string>
     <string name="widget_daily_title">Fondo del día</string>

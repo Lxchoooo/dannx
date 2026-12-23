@@ -8,7 +8,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -40,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -86,6 +89,11 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
     var target by rememberSaveable { mutableStateOf(WallpaperTarget.BOTH) }
     var applying by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<ApplyResult?>(null) }
+    // Un link https recién se descarga (vista previa o al aplicar) después
+    // de que la persona confirma ver el anfitrión: abrir la pantalla no
+    // debe pegarle al servidor de un tercero sin un toque explícito.
+    var externalConfirmed by remember { mutableStateOf(false) }
+    val hasExternal = imageUris.any { it.scheme == "https" }
 
     Scaffold(
         topBar = {
@@ -127,7 +135,11 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
                     Text(stringResource(R.string.action_close))
                 }
             } else {
-                SharedImagePreview(imageUris)
+                SharedImagePreview(
+                    imageUris = imageUris,
+                    externalConfirmed = externalConfirmed,
+                    onConfirmExternal = { externalConfirmed = true },
+                )
                 Text(
                     text = if (imageUris.size > 1) {
                         stringResource(R.string.shared_image_body_many, imageUris.size)
@@ -170,7 +182,7 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
                             applying = false
                         }
                     },
-                    enabled = !applying,
+                    enabled = !applying && (!hasExternal || externalConfirmed),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (applying) {
@@ -219,23 +231,40 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SharedImagePreview(imageUris: List<Uri>) {
+private fun SharedImagePreview(
+    imageUris: List<Uri>,
+    externalConfirmed: Boolean,
+    onConfirmExternal: () -> Unit,
+) {
     val description = stringResource(R.string.shared_image_preview)
     val context = LocalContext.current
+    fun needsConfirmation(uri: Uri): Boolean =
+        uri.scheme == "https" && !externalConfirmed
     if (imageUris.size == 1) {
         val uri = imageUris.first()
-        val model = remember(uri) {
-            ImageRequest.Builder(context).data(uri).size(1080, 1920).build()
+        if (needsConfirmation(uri)) {
+            ExternalImagePlaceholder(
+                uri = uri,
+                onConfirm = onConfirmExternal,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(9f / 16f)
+                    .clip(RoundedCornerShape(24.dp)),
+            )
+        } else {
+            val model = remember(uri) {
+                ImageRequest.Builder(context).data(uri).size(1080, 1920).build()
+            }
+            AsyncImage(
+                model = model,
+                contentDescription = description,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(9f / 16f)
+                    .clip(RoundedCornerShape(24.dp)),
+            )
         }
-        AsyncImage(
-            model = model,
-            contentDescription = description,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(9f / 16f)
-                .clip(RoundedCornerShape(24.dp)),
-        )
     } else {
         // Mostrar todas las imágenes que se van a aplicar: antes se veían
         // solo tres y una cuarta, invisible, terminaba siendo el fondo.
@@ -244,18 +273,69 @@ private fun SharedImagePreview(imageUris: List<Uri>) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             imageUris.forEach { uri ->
-                val model = remember(uri) {
-                    ImageRequest.Builder(context).data(uri).size(264, 469).build()
+                if (needsConfirmation(uri)) {
+                    ExternalImagePlaceholder(
+                        uri = uri,
+                        onConfirm = null,
+                        modifier = Modifier
+                            .width(88.dp)
+                            .aspectRatio(9f / 16f)
+                            .clip(RoundedCornerShape(16.dp)),
+                    )
+                } else {
+                    val model = remember(uri) {
+                        ImageRequest.Builder(context).data(uri).size(264, 469).build()
+                    }
+                    AsyncImage(
+                        model = model,
+                        contentDescription = description,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(88.dp)
+                            .aspectRatio(9f / 16f)
+                            .clip(RoundedCornerShape(16.dp)),
+                    )
                 }
-                AsyncImage(
-                    model = model,
-                    contentDescription = description,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .width(88.dp)
-                        .aspectRatio(9f / 16f)
-                        .clip(RoundedCornerShape(16.dp)),
-                )
+            }
+        }
+        if (imageUris.any { needsConfirmation(it) }) {
+            Button(onClick = onConfirmExternal) {
+                Text(stringResource(R.string.shared_image_external_load))
+            }
+        }
+    }
+}
+
+/**
+ * Marcador de un link externo sin confirmar: muestra solo el anfitrión.
+ * Nada se descarga hasta el toque de confirmación.
+ */
+@Composable
+private fun ExternalImagePlaceholder(
+    uri: Uri,
+    onConfirm: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val host = uri.host.orEmpty()
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.shared_image_external_body, host),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            if (onConfirm != null) {
+                Button(onClick = onConfirm) {
+                    Text(stringResource(R.string.shared_image_external_load))
+                }
             }
         }
     }
@@ -279,12 +359,15 @@ private fun Intent.sharedImageUris(): List<Uri> {
         Intent.ACTION_VIEW -> listOfNotNull(data)
         else -> emptyList()
     }
-    // Solo content://: un emisor externo no puede hacer que la app (con
-    // permiso de red) descargue una URL http(s) suya ni leer nuestros
-    // archivos privados vía file://. Lo compartido legítimo siempre es
-    // content:// de MediaStore o de un FileProvider ajeno.
+    // content:// (lo que comparte el sistema: MediaStore, FileProvider) y
+    // https:// (un link de imagen directo compartido por otra app). El
+    // https no se descarga hasta que la persona confirma el anfitrión en
+    // pantalla. Todo lo demás queda fuera: file:// leería archivos
+    // privados propios y http ya lo bloquea el cleartext del manifiesto.
     return uris
-        .filter { it.scheme == ContentResolver.SCHEME_CONTENT }
+        .filter {
+            it.scheme == ContentResolver.SCHEME_CONTENT || it.scheme == "https"
+        }
         .distinct()
         .take(MAX_SHARED_IMAGES)
 }
