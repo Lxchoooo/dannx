@@ -5,7 +5,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -43,33 +43,40 @@ fun Modifier.edgeFaded(
     )
     return this
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
+        // Las brochas se arman una vez por tamaño: esta fila se dibuja en
+        // cada frame del scroll y crearlas ahí adentro asignaba shaders
+        // por frame.
+        .drawWithCache {
             val fade = fadeWidth.toPx()
-            if (leftFade > 0f) {
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, Color.Black),
-                        startX = 0f,
-                        endX = fade,
-                    ),
-                    size = Size(fade, size.height),
-                    alpha = leftFade,
-                    blendMode = BlendMode.DstIn,
-                )
-            }
-            if (rightFade > 0f) {
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Black, Color.Transparent),
-                        startX = size.width - fade,
-                        endX = size.width,
-                    ),
-                    topLeft = Offset(size.width - fade, 0f),
-                    size = Size(fade, size.height),
-                    alpha = rightFade,
-                    blendMode = BlendMode.DstIn,
-                )
+            val leftBrush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color.Black),
+                startX = 0f,
+                endX = fade,
+            )
+            val rightBrush = Brush.horizontalGradient(
+                colors = listOf(Color.Black, Color.Transparent),
+                startX = size.width - fade,
+                endX = size.width,
+            )
+            onDrawWithContent {
+                drawContent()
+                if (leftFade > 0f) {
+                    drawRect(
+                        brush = leftBrush,
+                        size = Size(fade, size.height),
+                        alpha = leftFade,
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+                if (rightFade > 0f) {
+                    drawRect(
+                        brush = rightBrush,
+                        topLeft = Offset(size.width - fade, 0f),
+                        size = Size(fade, size.height),
+                        alpha = rightFade,
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
             }
         }
 }

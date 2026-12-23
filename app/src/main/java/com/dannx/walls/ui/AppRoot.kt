@@ -1,6 +1,7 @@
 package com.dannx.walls.ui
 
 import android.Manifest
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -269,7 +270,9 @@ private fun MainApp(
     // resuelve por id como cualquier otra ruta, sin cargar nada acá.
     LaunchedEffect(startWallpaperId) {
         if (startWallpaperId.isNotBlank()) {
-            navController.navigate("detail/$startWallpaperId") {
+            // El id viene de un intent (exportado): codificarlo evita que una
+            // diagonal lo convierta en otra ruta o rompa la navegación.
+            navController.navigate("detail/${Uri.encode(startWallpaperId)}") {
                 launchSingleTop = true
             }
         }
@@ -652,13 +655,13 @@ private fun MainApp(
                                     onRefresh = actions.refresh,
                                     onOpenWallpaper = { wallpaper ->
                                         actions.rememberCurrentSearch()
-                                        navController.navigate("detail/${wallpaper.id}") {
+                                        navController.navigate("detail/${Uri.encode(wallpaper.id)}") {
                                             launchSingleTop = true
                                         }
                                     },
                                     onRandomWallpaper = { wallpaper ->
                                         actions.rememberCurrentSearch()
-                                        navController.navigate("detail/${wallpaper.id}?random=true") {
+                                        navController.navigate("detail/${Uri.encode(wallpaper.id)}?random=true") {
                                             launchSingleTop = true
                                         }
                                     },
@@ -688,7 +691,7 @@ private fun MainApp(
                                     state = state,
                                     onRefresh = actions.refresh,
                                     onOpenWallpaper = { wallpaper ->
-                                        navController.navigate("detail/${wallpaper.id}") {
+                                        navController.navigate("detail/${Uri.encode(wallpaper.id)}") {
                                             launchSingleTop = true
                                         }
                                     },
@@ -733,7 +736,7 @@ private fun MainApp(
                                         state = state,
                                         onRefresh = actions.refresh,
                                         onOpenCollection = { collection ->
-                                            navController.navigate("collection/${collection.id}") {
+                                            navController.navigate("collection/${Uri.encode(collection.id)}") {
                                                 launchSingleTop = true
                                             }
                                         },
@@ -863,7 +866,7 @@ private fun MainApp(
                                     navController.popBackStack()
                                 },
                                 onOpenWallpaper = { wallpaper ->
-                                    navController.navigate("detail/${wallpaper.id}") {
+                                    navController.navigate("detail/${Uri.encode(wallpaper.id)}") {
                                         launchSingleTop = true
                                     }
                                 },
@@ -1023,7 +1026,7 @@ private fun MainApp(
                                         onToggleFavorite = { viewModel.toggleFavorite(wallpaper.id) },
                                         onDownload = { viewModel.download(wallpaper) },
                                         onOpenEditor = {
-                                            navController.navigate("editor/${wallpaper.id}") {
+                                            navController.navigate("editor/${Uri.encode(wallpaper.id)}") {
                                                 launchSingleTop = true
                                             }
                                         },
@@ -1052,7 +1055,7 @@ private fun MainApp(
                                         },
                                         onPrevious = previous?.let { target ->
                                             {
-                                                navController.navigate("detail/${target.id}") {
+                                                navController.navigate("detail/${Uri.encode(target.id)}") {
                                                     launchSingleTop = true
                                                     popUpTo(detailDestinationId) { inclusive = true }
                                                 }
@@ -1060,7 +1063,7 @@ private fun MainApp(
                                         },
                                         onNext = next?.let { target ->
                                             {
-                                                navController.navigate("detail/${target.id}") {
+                                                navController.navigate("detail/${Uri.encode(target.id)}") {
                                                     launchSingleTop = true
                                                     popUpTo(detailDestinationId) { inclusive = true }
                                                 }
@@ -1086,7 +1089,7 @@ private fun MainApp(
                                             }
                                         },
                                         onOpenRelated = { target ->
-                                            navController.navigate("detail/${target.id}") {
+                                            navController.navigate("detail/${Uri.encode(target.id)}") {
                                                 launchSingleTop = true
                                                 popUpTo(detailDestinationId) { inclusive = true }
                                             }

@@ -98,7 +98,14 @@ object BackupCodec {
         .take(BACKUP_MAX_COLLECTIONS)
         .map { collection ->
             collection.copy(
-                id = collection.id.trim(),
+                // Toda colección del backup es local por definición: un id
+                // ajeno (p. ej. el uuid de una colección remota real) no
+                // puede pasar por local ni tapar a la original al mezclar.
+                id = collection.id.trim().take(120).let { id ->
+                    if (id.startsWith(LOCAL_COLLECTION_PREFIX)) id
+                    else LOCAL_COLLECTION_PREFIX + id
+                },
+                ownerId = LOCAL_COLLECTION_OWNER,
                 name = collection.name.trim().take(CollectionNameLimit),
                 description = collection.description.take(CollectionDescriptionLimit),
                 wallpaperIds = collection.wallpaperIds

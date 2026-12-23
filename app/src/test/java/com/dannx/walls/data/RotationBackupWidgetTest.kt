@@ -246,6 +246,62 @@ class RotationBackupWidgetTest {
     }
 
     @Test
+    fun `backup codec forces imported collections to be local`() {
+        val spoofed = WallpaperCollection(
+            id = "remote-uuid-123",
+            name = "Fake",
+            ownerId = "someone-else",
+            wallpaperIds = listOf("w1"),
+        )
+        val decoded = BackupCodec.decode(
+            BackupCodec.encode(validBackup(localCollections = listOf(spoofed))),
+        ).getOrThrow()
+
+        val imported = decoded.localCollections.single()
+        assertEquals("local-remote-uuid-123", imported.id)
+        assertEquals(LOCAL_COLLECTION_OWNER, imported.ownerId)
+        assertTrue(imported.isLocal)
+    }
+
+    @Test
+    fun `backup import without local collections keeps the ones on device`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        runCatching {
+            androidx.work.WorkManager.initialize(
+                context,
+                androidx.work.Configuration.Builder().build(),
+            )
+        }
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val existing = WallpaperCollection(
+            id = "local-1", name = "Mine", ownerId = LOCAL_COLLECTION_OWNER,
+        )
+        prefs.saveLocalCollections(listOf(existing))
+        val controller = BackupController(
+            appContext = context,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            state = MutableStateFlow(UiState()),
+            prefs = prefs,
+            appearance = InMemoryAppearanceStore(),
+            rotationStore = InMemoryRotationStore(),
+            widgetStore = InMemoryWidgetConfigStore(),
+            strings = StringResolver { _, _ -> "x" },
+        )
+        val backup = validBackup(
+            appSettings = BackupAppSettings(
+                tagline = "x".repeat(200),
+                bannerText = "aviso",
+                bannerEnabled = true,
+            ),
+        )
+        val json = BackupCodec.encode(backup)
+
+        assertTrue(controller.importFrom(ByteArrayInputStream(json.toByteArray())))
+        assertEquals(listOf("local-1"), prefs.localCollections().map { it.id })
+        assertEquals(120, prefs.appSettings().tagline.length)
+    }
+
+    @Test
     fun `backup import rejects oversized files`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
@@ -269,6 +325,7 @@ class RotationBackupWidgetTest {
         localCollections: List<WallpaperCollection> = emptyList(),
         recentSearches: List<String> = emptyList(),
         widget: BackupWidget = BackupWidget(),
+        appSettings: BackupAppSettings = BackupAppSettings(),
     ): DannXBackup = DannXBackup(
         version = version,
         exportedAt = "2026-12-21T12:00:00Z",
@@ -278,6 +335,6 @@ class RotationBackupWidgetTest {
         rotation = BackupRotation(),
         widget = widget,
         recentSearches = recentSearches,
-        appSettings = BackupAppSettings(),
+        appSettings = appSettings,
     )
 }

@@ -1,5 +1,6 @@
 package com.dannx.walls
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -278,7 +279,14 @@ private fun Intent.sharedImageUris(): List<Uri> {
         Intent.ACTION_VIEW -> listOfNotNull(data)
         else -> emptyList()
     }
-    return uris.distinct().take(MAX_SHARED_IMAGES)
+    // Solo content://: un emisor externo no puede hacer que la app (con
+    // permiso de red) descargue una URL http(s) suya ni leer nuestros
+    // archivos privados vía file://. Lo compartido legítimo siempre es
+    // content:// de MediaStore o de un FileProvider ajeno.
+    return uris
+        .filter { it.scheme == ContentResolver.SCHEME_CONTENT }
+        .distinct()
+        .take(MAX_SHARED_IMAGES)
 }
 
 private fun Intent.streamUri(): Uri? =

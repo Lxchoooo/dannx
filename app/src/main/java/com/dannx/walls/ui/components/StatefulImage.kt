@@ -131,7 +131,7 @@ fun StatefulImage(
             LaunchedEffect(painter) {
                 painter.state.collect { state ->
                     val error = state is AsyncImagePainter.State.Error
-                    failed = error
+                    if (failed != error) failed = error
                     if (error) currentOnError?.invoke()
                 }
             }

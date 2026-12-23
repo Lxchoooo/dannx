@@ -178,7 +178,9 @@ class BackupController(
         applyImportedFavorites(mergedFavorites)
 
         val localCollections = backup.localCollections.filter { it.isLocal }
-        if (localCollections.isNotEmpty() || prefs.localCollections().isNotEmpty()) {
+        // Un backup sin colecciones locales no borra las del teléfono: el
+        // archivo puede venir de otro dispositivo (o ser mínimo a propósito).
+        if (localCollections.isNotEmpty()) {
             prefs.saveLocalCollections(localCollections)
         }
         reloadCollections()
@@ -203,7 +205,7 @@ class BackupController(
             interval = RotationInterval.fromName(r.interval) ?: RotationInterval.DAILY,
             source = runCatching { RotationSource.valueOf(r.source) }
                 .getOrDefault(RotationSource.FEED),
-            collectionId = r.collectionId,
+            collectionId = r.collectionId.take(120),
             wifiOnly = r.wifiOnly,
             target = runCatching { WallpaperTarget.valueOf(r.target) }
                 .getOrDefault(WallpaperTarget.BOTH),
@@ -217,7 +219,7 @@ class BackupController(
             WidgetSettings(
                 source = runCatching { WidgetSource.valueOf(backup.widget.source) }
                     .getOrDefault(WidgetSource.DAILY),
-                collectionId = backup.widget.collectionId,
+                collectionId = backup.widget.collectionId.take(120),
                 shape = runCatching { WidgetShape.valueOf(backup.widget.shape) }
                     .getOrDefault(WidgetShape.ROUNDED),
             ),
@@ -231,7 +233,7 @@ class BackupController(
                     tagline = backup.appSettings.tagline,
                     bannerText = backup.appSettings.bannerText,
                     bannerEnabled = backup.appSettings.bannerEnabled,
-                ),
+                ).normalized(),
             )
         }
 

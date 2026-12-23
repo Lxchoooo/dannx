@@ -3,7 +3,6 @@ package com.dannx.walls.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -323,13 +322,12 @@ class DailyWallpaperWidget : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val manager = AppWidgetManager.getInstance(context)
         val store = WidgetConfigPrefs(context)
-        val ownProvider = ComponentName(context, DailyWallpaperWidget::class.java)
         appWidgetIds.forEach { id ->
-            // Tras el borrado el id ya no está asociado a ningún proveedor.
-            // Si sigue apuntando a un widget de otra app, el broadcast no es
-            // nuestro: no se toca una configuración ajena.
-            val provider = manager.getAppWidgetInfo(id)?.provider
-            if (provider == null || provider == ownProvider) {
+            // Tras el borrado real el id ya no está asociado a ningún
+            // proveedor (AOSP desvincula antes de emitir el broadcast). Si
+            // el id sigue apuntando a un widget —propio o ajeno—, el
+            // broadcast no vino del sistema y no se toca su configuración.
+            if (manager.getAppWidgetInfo(id) == null) {
                 updateJobs.remove(id)?.cancel()
                 store.removeWidgetSettings(id)
             }
