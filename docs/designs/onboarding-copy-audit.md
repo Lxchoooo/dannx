@@ -37,3 +37,20 @@ Rules applied: every claim names a real control or outcome of the app
 does not do, and each locale keeps its existing voice (rioplatense ES,
 FR/PT equivalents). Screenshot goldens still need regeneration (they
 capture the page counter and the old copy).
+
+## Update: quote edition
+
+The maintainer judged even the rewritten copy as generic product
+explanation, and asked for the opposite register: no explanation is
+needed on first run (the visual strips already show the app silently).
+Titles and messages are now short public-domain literary quotes in each
+locale own canon, with the attribution as the message line:
+
+- EN: Blake, Keats, Dickinson, Thoreau, Whitman.
+- ES: Becquer, Machado (x2), Calderon de la Barca, Manrique.
+- FR: Pascal, Gautier, Verlaine, Baudelaire, Rimbaud.
+- PT: Caeiro/Pessoa, Camoes, Goncalves Dias, Alvaro de Campos/Pessoa,
+  Ricardo Reis/Pessoa.
+
+The start CTA stays action-oriented. Screenshot goldens still need
+regeneration.
