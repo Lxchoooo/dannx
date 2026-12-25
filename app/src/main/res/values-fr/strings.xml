@@ -14,6 +14,18 @@
     <string name="onboarding_message_2">Recherche, tags, couleurs, et un nouveau fond chaque jour.</string>
     <string name="onboarding_title_3">Ensuite, il est à vous.</string>
     <string name="onboarding_message_3">Appliquez-le sur l\'écran d\'accueil, de verrouillage ou les deux, depuis sa page.</string>
+    <string name="onboarding_title_4">Personnalisez-le</string>
+    <string name="onboarding_message_4">Votre thème suit le fond d’écran que vous appliquez, et un widget ou la rotation automatique gardent votre écran d’accueil toujours renouvelé, sans effort.</string>
+    <string name="onboarding_title_5">Zéro détour</string>
+    <string name="onboarding_message_5">Pas de publicités ni de suivi. DannX est open source, et tout est déjà là pour commencer : à vous d’explorer.</string>
+    <string name="onboarding_target_home">Accueil</string>
+    <string name="onboarding_target_lock">Verrouillage</string>
+    <string name="onboarding_target_both">Les deux</string>
+    <string name="onboarding_tile_theme">Thème selon votre fond</string>
+    <string name="onboarding_tile_widget">Widget et rotation</string>
+    <string name="onboarding_chip_no_ads">Sans pubs</string>
+    <string name="onboarding_chip_no_tracking">Sans suivi</string>
+    <string name="onboarding_chip_open_source">Open source</string>
 
     <string name="apply_sheet_title">Appliquer comme</string>
     <string name="apply_system">Écran d\'accueil</string>

@@ -14,6 +14,18 @@
     <string name="onboarding_message_2">Búsqueda, tags y colores, y un fondo nuevo cada día.</string>
     <string name="onboarding_title_3">Después, tu pantalla.</string>
     <string name="onboarding_message_3">Se aplica en inicio, bloqueo o ambos, desde su página.</string>
+    <string name="onboarding_title_4">Hacelo tuyo</string>
+    <string name="onboarding_message_4">El tema sigue al fondo que aplicás, y un widget o la rotación automática mantienen tu pantalla siempre renovada sin que hagas nada.</string>
+    <string name="onboarding_title_5">Sin vueltas, en serio</string>
+    <string name="onboarding_message_5">Sin anuncios ni rastreadores. DannX es de código abierto, y ya tenés todo para empezar: a explorar.</string>
+    <string name="onboarding_target_home">Inicio</string>
+    <string name="onboarding_target_lock">Bloqueo</string>
+    <string name="onboarding_target_both">Ambos</string>
+    <string name="onboarding_tile_theme">Tema según tu fondo</string>
+    <string name="onboarding_tile_widget">Widget y rotación</string>
+    <string name="onboarding_chip_no_ads">Sin anuncios</string>
+    <string name="onboarding_chip_no_tracking">Sin rastreadores</string>
+    <string name="onboarding_chip_open_source">Código abierto</string>
 
     <string name="apply_sheet_title">Aplicar como</string>
     <string name="apply_system">Pantalla de inicio</string>
