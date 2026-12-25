@@ -54,3 +54,21 @@ locale own canon, with the attribution as the message line:
 
 The start CTA stays action-oriented. Screenshot goldens still need
 regeneration.
+
+## Update: random pool, hold-to-reveal author, permission page
+
+The maintainer then asked for the author to stay hidden until the quote
+is long-pressed, for a much larger and randomized quote pool (Greek,
+Roman and own-canon classics, all public domain), and for one extra
+setup page that asks for the notification permission inside the welcome
+instead of popping up over Home right after it. Implementation:
+
+- 20 quotes per locale in string arrays; each install shuffles and shows
+  five distinct ones (nanoTime seed in production, fixed seed in tests).
+- Long-press toggles a mini banner sliding up from the quote with the
+  attribution (spring, fade-only in reduce motion, LongPress haptic,
+  TalkBack custom action, auto-hide after 4 seconds).
+- Sixth page asks for POST_NOTIFICATIONS (API 33+) with Enable / Not now;
+  the AppRoot auto-request no longer fires once onboarding handled it.
+
+Screenshot goldens still need regeneration.

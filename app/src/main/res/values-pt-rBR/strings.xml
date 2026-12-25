@@ -8,16 +8,55 @@
     <string name="onboarding_next">Próximo</string>
     <string name="onboarding_page_of">Página %1$d de %2$d</string>
     <string name="onboarding_start">Explorar</string>
-    <string name="onboarding_title_1">O meu olhar é nítido como um girassol.</string>
-    <string name="onboarding_message_1">— Alberto Caeiro (Fernando Pessoa)</string>
-    <string name="onboarding_title_2">Mudam-se os tempos, mudam-se as vontades.</string>
-    <string name="onboarding_message_2">— Luís de Camões</string>
-    <string name="onboarding_title_3">Minha terra tem palmeiras, onde canta o sabiá.</string>
-    <string name="onboarding_message_3">— Gonçalves Dias, Canção do exílio (1843)</string>
-    <string name="onboarding_title_4">Tenho em mim todos os desejos do mundo.</string>
-    <string name="onboarding_message_4">— Álvaro de Campos (Fernando Pessoa)</string>
-    <string name="onboarding_title_5">Para ser grande, sê inteiro: nada teu exagera ou exclui.</string>
-    <string name="onboarding_message_5">— Ricardo Reis (Fernando Pessoa)</string>
+    <string name="onboarding_reveal_author">Ver o autor</string>
+    <string name="onboarding_notif_title">Avisos que importam</string>
+    <string name="onboarding_notif_message">Se você quiser, o DannX pode avisar discretamente em segundo plano quando uma versão nova sair. Nada mais — sem spam.</string>
+    <string name="onboarding_notif_enable">Ativar avisos</string>
+    <string name="onboarding_notif_later">Agora não</string>
+    <string-array name="onboarding_quotes">
+        <item>O meu olhar é nítido como um girassol.</item>
+        <item>Mudam-se os tempos, mudam-se as vontades.</item>
+        <item>Minha terra tem palmeiras, onde canta o sabiá.</item>
+        <item>Tenho em mim todos os desejos do mundo.</item>
+        <item>Para ser grande, sê inteiro: nada teu exagera ou exclui.</item>
+        <item>Última flor do Lácio, inculta e bela,</item>
+        <item>Amor é fogo que arde sem se ver</item>
+        <item>O poeta é um fingidor.</item>
+        <item>Não sou propriamente um autor defunto, mas um defunto autor.</item>
+        <item>Se eu morresse amanhã!</item>
+        <item>As aves que aqui gorjeiam não gorjeiam como lá.</item>
+        <item>O sol é novo a cada dia.</item>
+        <item>Muito pouco é preciso para uma vida feliz.</item>
+        <item>Sofremos mais na imaginação do que na realidade.</item>
+        <item>Ninguém é livre se não é senhor de si mesmo.</item>
+        <item>Oh! que saudades que tenho da aurora da minha vida</item>
+        <item>Comigo me desavim.</item>
+        <item>A morte não é nada para nós.</item>
+        <item>O homem é por natureza um animal político.</item>
+        <item>Sôbolos rios que vão por Babilónia, me achei, onde sentado chorei</item>
+    </string-array>
+    <string-array name="onboarding_quote_authors">
+        <item>— Alberto Caeiro (Fernando Pessoa)</item>
+        <item>— Luís de Camões</item>
+        <item>— Gonçalves Dias, Canção do exílio (1843)</item>
+        <item>— Álvaro de Campos (Fernando Pessoa)</item>
+        <item>— Ricardo Reis (Fernando Pessoa)</item>
+        <item>— Olavo Bilac, Língua portuguesa</item>
+        <item>— Luís de Camões, Soneto</item>
+        <item>— Fernando Pessoa, Autopsicografia</item>
+        <item>— Machado de Assis, Memórias Póstumas de Brás Cubas (1881)</item>
+        <item>— Álvares de Azevedo</item>
+        <item>— Gonçalves Dias, Canção do exílio (1843)</item>
+        <item>— Heráclito, Fragmentos</item>
+        <item>— Marco Aurélio, Meditações</item>
+        <item>— Sêneca, Cartas a Lucílio</item>
+        <item>— Epicteto, Fragmentos</item>
+        <item>— Casimiro de Abreu, Meus oito anos</item>
+        <item>— Sá de Miranda</item>
+        <item>— Epicuro, Carta a Meneceu</item>
+        <item>— Aristóteles, Política</item>
+        <item>— Luís de Camões, Salmo 136</item>
+    </string-array>
     <string name="onboarding_target_home">Início</string>
     <string name="onboarding_target_lock">Bloqueio</string>
     <string name="onboarding_target_both">Ambos</string>

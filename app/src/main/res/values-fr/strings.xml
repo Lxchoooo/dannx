@@ -8,16 +8,55 @@
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_page_of">Page %1$d sur %2$d</string>
     <string name="onboarding_start">Explorer</string>
-    <string name="onboarding_title_1">Le cœur a ses raisons que la raison ne connaît point.</string>
-    <string name="onboarding_message_1">— Blaise Pascal, Pensées (1670)</string>
-    <string name="onboarding_title_2">Tout passe, l’art robuste seul a l’éternité.</string>
-    <string name="onboarding_message_2">— Théophile Gautier, L’Art (1852)</string>
-    <string name="onboarding_title_3">Il pleure dans mon cœur comme il pleut sur la ville.</string>
-    <string name="onboarding_message_3">— Paul Verlaine, Romances sans paroles (1874)</string>
-    <string name="onboarding_title_4">Au fond de l’Inconnu pour trouver du nouveau !</string>
-    <string name="onboarding_message_4">— Charles Baudelaire, Le Voyage (1857)</string>
-    <string name="onboarding_title_5">Il faut être absolument moderne.</string>
-    <string name="onboarding_message_5">— Arthur Rimbaud, Une saison en enfer (1873)</string>
+    <string name="onboarding_reveal_author">Voir l’auteur</string>
+    <string name="onboarding_notif_title">Des avis qui comptent</string>
+    <string name="onboarding_notif_message">Si vous le souhaitez, DannX peut vous prévenir discrètement en arrière-plan lorsqu’une nouvelle version sort. Rien d’autre — pas de spam.</string>
+    <string name="onboarding_notif_enable">Activer les avis</string>
+    <string name="onboarding_notif_later">Plus tard</string>
+    <string-array name="onboarding_quotes">
+        <item>Le cœur a ses raisons que la raison ne connaît point.</item>
+        <item>Tout passe, l’art robuste seul a l’éternité.</item>
+        <item>Il pleure dans mon cœur comme il pleut sur la ville.</item>
+        <item>Au fond de l’Inconnu pour trouver du nouveau !</item>
+        <item>Il faut être absolument moderne.</item>
+        <item>Maître Corbeau, sur un arbre perché, tenait en son bec un fromage.</item>
+        <item>Apprenez que tout flatteur vit aux dépens de celui qui l’écoute.</item>
+        <item>Il faut cultiver notre jardin.</item>
+        <item>L’homme est né libre, et partout il est dans les fers.</item>
+        <item>C’est Vénus tout entière à sa proie attachée.</item>
+        <item>Rodrigue, as-tu du cœur ?</item>
+        <item>Demain, dès l’aube, à l’heure où blanchit la campagne</item>
+        <item>Ô lac ! rochers muets ! grottes ! forêt obscure !</item>
+        <item>La terre est bleue comme une orange</item>
+        <item>On ne voit bien qu’avec le cœur. L’essentiel est invisible pour les yeux.</item>
+        <item>Sous le pont Mirabeau coule la Seine</item>
+        <item>Mignonne, allons voir si la rose</item>
+        <item>Science sans conscience n’est que ruine de l’âme.</item>
+        <item>Je pense, donc je suis.</item>
+        <item>Il faut très peu de choses pour vivre heureux.</item>
+    </string-array>
+    <string-array name="onboarding_quote_authors">
+        <item>— Blaise Pascal, Pensées (1670)</item>
+        <item>— Théophile Gautier, L’Art (1852)</item>
+        <item>— Paul Verlaine, Romances sans paroles (1874)</item>
+        <item>— Charles Baudelaire, Le Voyage (1857)</item>
+        <item>— Arthur Rimbaud, Une saison en enfer (1873)</item>
+        <item>— Jean de La Fontaine, Le Corbeau et le Renard (1668)</item>
+        <item>— Jean de La Fontaine, Le Corbeau et le Renard (1668)</item>
+        <item>— Voltaire, Candide (1759)</item>
+        <item>— Jean-Jacques Rousseau, Du contrat social (1762)</item>
+        <item>— Jean Racine, Phèdre (1677)</item>
+        <item>— Pierre Corneille, Le Cid (1637)</item>
+        <item>— Victor Hugo, Les Contemplations (1856)</item>
+        <item>— Alphonse de Lamartine, Le Lac (1820)</item>
+        <item>— Paul Éluard, L’Amour la poésie (1929)</item>
+        <item>— Antoine de Saint-Exupéry, Le Petit Prince (1943)</item>
+        <item>— Guillaume Apollinaire, Le Pont Mirabeau (1913)</item>
+        <item>— Pierre de Ronsard, Odes (1550)</item>
+        <item>— François Rabelais, Pantagruel (1532)</item>
+        <item>— René Descartes, Discours de la méthode (1637)</item>
+        <item>— Marc Aurèle, Pensées</item>
+    </string-array>
     <string name="onboarding_target_home">Accueil</string>
     <string name="onboarding_target_lock">Verrouillage</string>
     <string name="onboarding_target_both">Les deux</string>

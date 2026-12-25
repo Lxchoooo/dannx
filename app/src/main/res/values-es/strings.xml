@@ -8,16 +8,55 @@
     <string name="onboarding_next">Siguiente</string>
     <string name="onboarding_page_of">Página %1$d de %2$d</string>
     <string name="onboarding_start">A explorar</string>
-    <string name="onboarding_title_1">¿Qué es poesía? Poesía… eres tú.</string>
-    <string name="onboarding_message_1">— Gustavo Adolfo Bécquer, Rimas (1871)</string>
-    <string name="onboarding_title_2">El ojo que ves no es ojo porque tú lo veas: es ojo porque te ve.</string>
-    <string name="onboarding_message_2">— Antonio Machado</string>
-    <string name="onboarding_title_3">¿Qué es la vida? Una ilusión, una sombra, una ficción.</string>
-    <string name="onboarding_message_3">— Pedro Calderón de la Barca, La vida es sueño (1635)</string>
-    <string name="onboarding_title_4">Nuestras vidas son los ríos que van a dar en la mar.</string>
-    <string name="onboarding_message_4">— Jorge Manrique, Coplas por la muerte de su padre (1476)</string>
-    <string name="onboarding_title_5">Caminante, no hay camino, se hace camino al andar.</string>
-    <string name="onboarding_message_5">— Antonio Machado</string>
+    <string name="onboarding_reveal_author">Ver el autor</string>
+    <string name="onboarding_notif_title">Avisos que sí importan</string>
+    <string name="onboarding_notif_message">Si querés, DannX te avisa en segundo plano cuando sale una versión nueva. Nada más: sin spam.</string>
+    <string name="onboarding_notif_enable">Activar avisos</string>
+    <string name="onboarding_notif_later">Ahora no</string>
+    <string-array name="onboarding_quotes">
+        <item>¿Qué es poesía? Poesía… eres tú.</item>
+        <item>El ojo que ves no es ojo porque tú lo veas: es ojo porque te ve.</item>
+        <item>¿Qué es la vida? Una ilusión, una sombra, una ficción.</item>
+        <item>Nuestras vidas son los ríos que van a dar en la mar.</item>
+        <item>Caminante, no hay camino, se hace camino al andar.</item>
+        <item>Miré los muros de la patria mía, si un tiempo fuertes, ya desmoronados.</item>
+        <item>No es más que amor, quien lo probó lo sabe.</item>
+        <item>Juventud, divino tesoro, ¡ya te vas para no volver!</item>
+        <item>Yo soy un hombre sincero, de donde crece la palma.</item>
+        <item>En perseguirme, mundo, ¿qué interesas?</item>
+        <item>Todo pasa y todo queda, pero lo nuestro es pasar.</item>
+        <item>Verde que te quiero verde.</item>
+        <item>Volverán las oscuras golondrinas</item>
+        <item>Polvo serás, mas polvo enamorado.</item>
+        <item>En tanto que de rosa y azucena se muestra la color en vuestro gesto</item>
+        <item>¡Qué descansada vida la del que huye el mundanal ruido!</item>
+        <item>En una noche oscura, con ansias, en amores inflamada</item>
+        <item>Vivo sin vivir en mí</item>
+        <item>El sol es nuevo cada día.</item>
+        <item>Muy poco hace falta para una vida feliz.</item>
+    </string-array>
+    <string-array name="onboarding_quote_authors">
+        <item>— Gustavo Adolfo Bécquer, Rimas (1871)</item>
+        <item>— Antonio Machado</item>
+        <item>— Pedro Calderón de la Barca, La vida es sueño (1635)</item>
+        <item>— Jorge Manrique, Coplas por la muerte de su padre (1476)</item>
+        <item>— Antonio Machado</item>
+        <item>— Francisco de Quevedo</item>
+        <item>— Lope de Vega, La Dorotea</item>
+        <item>— Rubén Darío, Canción de otoño en primavera</item>
+        <item>— José Martí, Versos sencillos (1891)</item>
+        <item>— Sor Juana Inés de la Cruz, Redondillas</item>
+        <item>— Antonio Machado, Proverbios y cantares</item>
+        <item>— Federico García Lorca, Romancero gitano (1928)</item>
+        <item>— Gustavo Adolfo Bécquer, Rimas (1871)</item>
+        <item>— Francisco de Quevedo, Amor constante más allá de la muerte</item>
+        <item>— Garcilaso de la Vega, Soneto XXIII</item>
+        <item>— Fray Luis de León, Vida beata</item>
+        <item>— San Juan de la Cruz, Cántico espiritual</item>
+        <item>— Santa Teresa de Jesús</item>
+        <item>— Heráclito, Fragmentos</item>
+        <item>— Marco Aurelio, Meditaciones</item>
+    </string-array>
     <string name="onboarding_target_home">Inicio</string>
     <string name="onboarding_target_lock">Bloqueo</string>
     <string name="onboarding_target_both">Ambos</string>
