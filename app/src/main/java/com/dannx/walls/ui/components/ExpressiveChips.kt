@@ -8,10 +8,11 @@ import androidx.compose.material3.SelectableChipColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import kotlin.math.roundToInt
 
 // El morph solo usa porcentajes enteros entre 32 y 50: se cachean las formas
@@ -46,7 +47,7 @@ fun ExpressiveFilterChip(
     FilterChip(
         selected = selected,
         onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptics.perform(DannXHaptic.Tick)
             onClick()
         },
         label = label,

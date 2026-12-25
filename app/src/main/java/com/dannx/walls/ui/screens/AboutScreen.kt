@@ -37,7 +37,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -49,6 +48,8 @@ import com.dannx.walls.BuildConfig
 import com.dannx.walls.R
 import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.openUrl
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 /**
  * Información de la app, enlaces públicos y avisos de licencias. No usa
@@ -152,13 +153,13 @@ fun AboutScreen(onBack: () -> Unit) {
                         )
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             showLicenses = true
                         }) {
                             Text(stringResource(R.string.about_licenses))
                         }
                         TextButton(onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             openUrl(context, AppLinks.License)
                         }) {
                             Text(stringResource(R.string.about_view_license))

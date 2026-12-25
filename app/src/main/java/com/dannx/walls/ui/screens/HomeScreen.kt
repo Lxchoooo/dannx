@@ -106,7 +106,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -171,6 +170,8 @@ import com.dannx.walls.ui.theme.LocalLiteMode
 import com.dannx.walls.ui.LocalDockBottomSpace
 import com.dannx.walls.ui.LocalTabScroll
 import com.dannx.walls.ui.LocalWindowSizeClass
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -321,7 +322,7 @@ fun HomeScreen(
     var wasRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(state.refreshing) {
         if (wasRefreshing && !state.refreshing) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptics.perform(DannXHaptic.Tick)
         }
         wasRefreshing = state.refreshing
     }
@@ -746,9 +747,7 @@ fun HomeScreen(
                             // se distinga de los chips de categoría que la siguen.
                             FilledTonalButton(
                                 onClick = {
-                                    haptics.performHapticFeedback(
-                                        HapticFeedbackType.TextHandleMove,
-                                    )
+                                    haptics.perform(DannXHaptic.Tick)
                                     val candidates = filtered
                                         .filterNot { it.id == lastRandomId }
                                         .ifEmpty { filtered }
@@ -1315,7 +1314,7 @@ private fun HeroPageIndicator(
                                 selected = active,
                                 role = Role.Tab,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.perform(DannXHaptic.Tick)
                                     scope.launch {
                                         state.animateScrollToItem(
                                             index,
@@ -1398,7 +1397,7 @@ private fun HomeOrderButton(
                         },
                         onClick = {
                             expanded = false
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             onPick(option)
                         },
                         leadingIcon = {

@@ -58,7 +58,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,6 +71,8 @@ import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import kotlinx.coroutines.delay
 
 private val TrayEdgeFade = 10.dp
@@ -292,7 +293,7 @@ private fun ColorSwatchItem(
                 role = Role.RadioButton,
                 interactionSource = interactionSource,
                 onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.perform(DannXHaptic.Tick)
                     onSelect()
                 },
             )

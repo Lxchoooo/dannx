@@ -159,7 +159,9 @@ import com.dannx.walls.util.ZoomState
 import com.dannx.walls.util.clampPan
 import com.dannx.walls.util.clampScale
 import com.dannx.walls.util.perform
+import kotlin.math.abs
 import com.dannx.walls.wallpaper.LiveWallpaperStore
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -294,8 +296,65 @@ fun DetailScreen(
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     val scope = rememberCoroutineScope()
     val scaleAnimation = remember { Animatable(1f) }
+    // El swipe lateral vive en el mismo gesto que el pinch: al zoom mínimo,
+    // el arrastre horizontal acumula y al soltar decide anterior/siguiente.
+    // Los callbacks se leen vía rememberUpdatedState porque el detector del
+    // transformable captura los valores de la primera composición.
+    val currentOnPrevious by rememberUpdatedState(onPrevious)
+    val currentOnNext by rememberUpdatedState(onNext)
+    val currentReduceMotion by rememberUpdatedState(LocalReduceMotion.current)
+    val swipeOffset = remember(wallpaper.id) { Animatable(0f) }
+    var swipeAccum by remember(wallpaper.id) { mutableStateOf(0f) }
+    var swipeJob by remember(wallpaper.id) { mutableStateOf<Job?>(null) }
+    // Esta versión de Compose no trae onTransformationStop en
+    // rememberTransformableState: el fin del gesto se detecta reiniciando
+    // un debounce en cada evento de pan. Si el pan sigue llegando, el job
+    // se cancela y vuelve a empezar; al soltar, dispara a los ~90 ms.
+    fun settleSwipe() {
+        val total = swipeAccum
+        swipeAccum = 0f
+        scope.launch {
+            swipeOffset.animateTo(
+                targetValue = 0f,
+                animationSpec = Motion.spatial(currentReduceMotion),
+            )
+        }
+        val threshold = containerSize.width * 0.22f
+        if (containerSize.width > 0 && total < -threshold) {
+            currentOnNext?.let { next ->
+                haptics.perform(DannXHaptic.Tick)
+                next()
+            }
+        } else if (containerSize.width > 0 && total > threshold) {
+            currentOnPrevious?.let { previous ->
+                haptics.perform(DannXHaptic.Tick)
+                previous()
+            }
+        }
+    }
     val transformState = rememberTransformableState { zoomChange, panChange, _ ->
         val newScale = clampScale(zoom.scale * zoomChange)
+        if (newScale <= MinZoom && zoomChange == 1f) {
+            swipeAccum += panChange.x
+            val width = containerSize.width.toFloat()
+            val resisted = if (width > 0f) {
+                (swipeAccum * 0.35f).coerceIn(-width * 0.4f, width * 0.4f)
+            } else {
+                swipeAccum * 0.35f
+            }
+            scope.launch { swipeOffset.snapTo(resisted) }
+            swipeJob?.cancel()
+            swipeJob = scope.launch {
+                delay(90)
+                settleSwipe()
+            }
+        } else {
+            swipeJob?.cancel()
+            swipeJob = null
+            if (swipeAccum != 0f) {
+                swipeAccum = 0f
+            }
+        }
         val newOffset = if (newScale <= MinZoom) {
             PanOffset(0f, 0f)
         } else {
@@ -314,9 +373,9 @@ fun DetailScreen(
     val activity = LocalActivity.current
     val liteMode = LocalLiteMode.current
     val reduceMotion = LocalReduceMotion.current
-    // El pointerInput(Unit) de abajo captura sus valores: leer el estado
+    // currentReduceMotion se declara arriba, junto al transformable: el
+    // pointerInput(Unit) de abajo captura sus valores, y leer el estado
     // actualizado evita quedarse con el primer reduceMotion de la sesión.
-    val currentReduceMotion by rememberUpdatedState(reduceMotion)
     val density = LocalDensity.current
     BackHandler(enabled = showPreview) { showPreview = false }
     var applyPhase by remember { mutableStateOf(ApplyPhase.Idle) }
@@ -468,9 +527,14 @@ fun DetailScreen(
                 .graphicsLayer {
                     scaleX = zoom.scale * enterScale
                     scaleY = zoom.scale * enterScale
-                    translationX = zoom.offset.x
+                    translationX = zoom.offset.x + swipeOffset.value
                     translationY = zoom.offset.y
-                    alpha = enterAlpha
+                    val swipeFraction = if (containerSize.width > 0) {
+                        abs(swipeOffset.value) / containerSize.width
+                    } else {
+                        0f
+                    }
+                    alpha = enterAlpha * (1f - swipeFraction.coerceIn(0f, 0.4f))
                 }
                 .transformable(transformState)
                 .pointerInput(Unit) {

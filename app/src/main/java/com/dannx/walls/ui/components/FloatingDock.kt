@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -58,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 /** Una pestaña de la barra flotante. */
 data class DockItem(
@@ -166,9 +167,7 @@ fun FloatingDock(
                                     crossed = true
                                     lastRoute = route
                                     dragRoute = route
-                                    haptics.performHapticFeedback(
-                                        HapticFeedbackType.TextHandleMove,
-                                    )
+                                    haptics.perform(DannXHaptic.Tick)
                                     onNavigate(route)
                                 }
                                 // El gesto es nuestro desde que el dedo pasa el

@@ -66,7 +66,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -96,6 +95,8 @@ import com.dannx.walls.update.UpdateNotifier
 import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.formatFileSize
 import com.dannx.walls.util.openUrl
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 /**
  * Ajustes de la app: apariencia, comportamiento, caché y datos generales.
@@ -223,7 +224,7 @@ fun SettingsScreen(
                                 SegmentedButton(
                                     selected = state.themeMode == mode,
                                     onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.perform(DannXHaptic.Tick)
                                         onThemeModeChange(mode)
                                     },
                                     shape = SegmentedButtonDefaults.itemShape(
@@ -265,7 +266,7 @@ fun SettingsScreen(
                     onPaletteStyleChange = onPaletteStyleChange,
                     onContrastLevelChange = onContrastLevelChange,
                     onAmoledChange = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.perform(DannXHaptic.Tick)
                         onAmoledChange(it)
                     },
                 )
@@ -279,7 +280,7 @@ fun SettingsScreen(
                         hint = stringResource(R.string.settings_lite_hint),
                         checked = state.liteMode,
                         onCheckedChange = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             onLiteModeChange(it)
                         },
                     )
@@ -310,7 +311,7 @@ fun SettingsScreen(
                                 SegmentedButton(
                                     selected = state.liveMotion == motion,
                                     onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.perform(DannXHaptic.Tick)
                                         onLiveMotionChange(motion)
                                     },
                                     shape = SegmentedButtonDefaults.itemShape(
@@ -341,7 +342,7 @@ fun SettingsScreen(
                         hint = stringResource(R.string.settings_open_editor_hint),
                         checked = state.openEditorOnApply,
                         onCheckedChange = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             onOpenEditorOnApplyChange(it)
                         },
                     )
@@ -384,7 +385,7 @@ fun SettingsScreen(
                         hint = stringResource(R.string.settings_update_prompt_hint),
                         checked = launchPromptEnabled,
                         onCheckedChange = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             updateViewModel.setLaunchPromptEnabled(it)
                         },
                     )
@@ -394,7 +395,7 @@ fun SettingsScreen(
                         hint = stringResource(R.string.settings_update_notifications_hint),
                         checked = notificationsEnabled,
                         onCheckedChange = { enabled ->
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             updateViewModel.setNotificationsEnabled(enabled)
                             when {
                                 !enabled -> UpdateNotifier.setEnabled(context, false)

@@ -75,7 +75,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -141,6 +140,8 @@ import com.dannx.walls.ui.update.UpdateViewModel
 import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.WallpaperFiles
 import com.dannx.walls.util.openUrl
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 private data class TopLevelTab(
     val route: String,
@@ -334,7 +335,7 @@ private fun MainApp(
     var seenApplyTick by remember { mutableIntStateOf(state.applyTick) }
     LaunchedEffect(state.applyTick) {
         if (state.applyTick > seenApplyTick) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptics.perform(DannXHaptic.Tick)
             seenApplyTick = state.applyTick
         }
     }

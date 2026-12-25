@@ -26,6 +26,9 @@ maintain them.
       screen immediately, and the editor blur on a native Rust core.
 - [x] Changelog, release notes and the `main` version fallback prepared
       for `v1.9.8`.
+- [x] **Expressive motion pass**: spring shared flight, tab spring and
+      scale, card corner morph, semantic haptics, and swipe navigation
+      on the detail photo.
 
 ## 1.9.7
 

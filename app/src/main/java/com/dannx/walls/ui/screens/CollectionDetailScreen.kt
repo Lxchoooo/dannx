@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -73,6 +72,8 @@ import com.dannx.walls.ui.components.animateItemMotion
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 @Composable
 fun CollectionDetailScreen(
@@ -209,7 +210,7 @@ fun CollectionDetailScreen(
                         if (items.isNotEmpty() && !selectionMode) {
                             TextButton(
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.perform(DannXHaptic.Tick)
                                     selectionMode = true
                                     selectedIds = emptyList()
                                 },
