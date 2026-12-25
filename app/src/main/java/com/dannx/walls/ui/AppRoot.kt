@@ -75,7 +75,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -334,7 +333,7 @@ private fun MainApp(
     var seenApplyTick by remember { mutableIntStateOf(state.applyTick) }
     LaunchedEffect(state.applyTick) {
         if (state.applyTick > seenApplyTick) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptics.perform(DannXHaptic.Tick)
             seenApplyTick = state.applyTick
         }
     }

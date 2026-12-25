@@ -39,6 +39,17 @@ the repository history.
 - The editor's progressive blur runs on a native Rust core, with the
   Kotlin path kept as a fallback.
 
+### Motion
+
+- The shared photo flight to the detail uses the same spatial spring as
+  navigation, remeasured each frame so the picture never stretches
+  between aspect ratios.
+- Tab switches now spring with a subtle scale, cards shrink their corner
+  radius when pressed or selected, and haptics are semantic (tick,
+  confirm and reject instead of one buzz for everything).
+- Swipe sideways on the detail photo to move to the previous or next
+  wallpaper, with resistance while dragging and a spring back.
+
 ### Fixes
 
 - The daily wallpaper card reloads when the local date changes, and

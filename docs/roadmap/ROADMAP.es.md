@@ -26,6 +26,9 @@ están probados y cuando hay tiempo para mantenerlos.
       inicio al instante, y el desenfoque del editor sobre un núcleo Rust.
 - [x] Changelog, notas de release y la versión de respaldo de `main`
       preparados para `v1.9.8`.
+- [x] **Pasada de motion expresivo**: vuelo compartido con resorte,
+      spring y escala entre pestañas, morph de esquinas en tarjetas,
+      háptica semántica y navegación por swipe en el detalle.
 
 ## 1.9.7
 

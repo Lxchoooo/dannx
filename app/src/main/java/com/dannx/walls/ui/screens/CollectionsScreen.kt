@@ -53,7 +53,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -132,7 +131,7 @@ fun CollectionsScreen(
     var seenCreatedTick by remember { mutableIntStateOf(state.collectionCreatedTick) }
     LaunchedEffect(state.collectionCreatedTick) {
         if (state.collectionCreatedTick > seenCreatedTick) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptics.perform(DannXHaptic.Tick)
             seenCreatedTick = state.collectionCreatedTick
         }
     }

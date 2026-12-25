@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -166,9 +165,7 @@ fun FloatingDock(
                                     crossed = true
                                     lastRoute = route
                                     dragRoute = route
-                                    haptics.performHapticFeedback(
-                                        HapticFeedbackType.TextHandleMove,
-                                    )
+                                    haptics.perform(DannXHaptic.Tick)
                                     onNavigate(route)
                                 }
                                 // El gesto es nuestro desde que el dedo pasa el

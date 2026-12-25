@@ -81,7 +81,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -231,7 +230,7 @@ fun OnboardingScreen(
                 Spacer(Modifier.weight(1f))
                 TextButton(
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.perform(DannXHaptic.Tick)
                         onFinish()
                     },
                     enabled = !finishing,
@@ -341,7 +340,7 @@ fun OnboardingScreen(
             Button(
                 interactionSource = ctaInteraction,
                 onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.perform(DannXHaptic.Tick)
                     when {
                         isLast && motionOff -> onFinish()
                         isLast -> finishing = true
