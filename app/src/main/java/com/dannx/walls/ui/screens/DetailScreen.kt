@@ -110,7 +110,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -151,6 +150,7 @@ import com.dannx.walls.ui.theme.LocalLiteMode
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.util.DannXHaptic
 import com.dannx.walls.util.DoubleTapZoom
 import com.dannx.walls.util.MinZoom
 import com.dannx.walls.util.PanOffset
@@ -158,6 +158,7 @@ import com.dannx.walls.util.WallpaperTarget
 import com.dannx.walls.util.ZoomState
 import com.dannx.walls.util.clampPan
 import com.dannx.walls.util.clampScale
+import com.dannx.walls.util.perform
 import com.dannx.walls.wallpaper.LiveWallpaperStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -475,7 +476,7 @@ fun DetailScreen(
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onDoubleTap = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptics.perform(DannXHaptic.Tick)
                             val target = if (zoom.scale > MinZoom) MinZoom else DoubleTapZoom
                             scope.launch {
                                 val start = zoom
@@ -587,7 +588,7 @@ fun DetailScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledIconButton(
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             showPreview = true
                         },
                         interactionSource = previewInteraction,
@@ -626,7 +627,9 @@ fun DetailScreen(
                     }
                     FilledIconButton(
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(
+                                if (isFavorite) DannXHaptic.Reject else DannXHaptic.Confirm,
+                            )
                             onToggleFavorite()
                         },
                         colors = IconButtonDefaults.filledIconButtonColors(
@@ -659,7 +662,7 @@ fun DetailScreen(
                 onPrevious?.let { previous ->
                     FilledIconButton(
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptics.perform(DannXHaptic.Tick)
                             previous()
                         },
                         interactionSource = previousInteraction,
@@ -685,7 +688,7 @@ fun DetailScreen(
                 onNext?.let { next ->
                     FilledIconButton(
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptics.perform(DannXHaptic.Tick)
                             next()
                         },
                         interactionSource = nextInteraction,
@@ -792,7 +795,7 @@ fun DetailScreen(
                             DetailColorPill(
                                 color = dominantColor,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.perform(DannXHaptic.Tick)
                                     onOpenColorFilter.invoke(dominantColor)
                                 },
                             )
@@ -803,7 +806,7 @@ fun DetailScreen(
                     DetailColorPill(
                         color = dominantColor,
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.perform(DannXHaptic.Tick)
                             onOpenColorFilter.invoke(dominantColor)
                         },
                     )
@@ -846,7 +849,7 @@ fun DetailScreen(
                 ) {
                     Button(
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptics.perform(DannXHaptic.Confirm)
                             onDownload()
                         },
                         modifier = Modifier.weight(1f),
@@ -870,7 +873,7 @@ fun DetailScreen(
                     }
                     FilledTonalButton(
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptics.perform(DannXHaptic.Confirm)
                             if (openEditorOnApply) {
                                 onOpenEditor()
                             } else {
@@ -1130,7 +1133,7 @@ fun DetailScreen(
             busy = collectionBusy,
             onDismiss = { showCollections = false },
             onPick = { collectionId ->
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                haptics.perform(DannXHaptic.Confirm)
                 showCollections = false
                 onAddToCollection(collectionId)
             },

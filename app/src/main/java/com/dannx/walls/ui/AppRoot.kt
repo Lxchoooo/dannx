@@ -1313,10 +1313,7 @@ private fun TopLevelScaffold(
         if (appear.value < 1f) {
             appear.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = MotionDuration.Medium,
-                    easing = EmphasizedEasing,
-                ),
+                animationSpec = Motion.spatial<Float>(reduceMotion),
             )
         }
     }
@@ -1354,6 +1351,9 @@ private fun TopLevelScaffold(
                                     translationX =
                                         enterFrom * size.width * 0.08f * remaining
                                     alpha = 0.82f + 0.18f * appear.value
+                                    val scale = 0.97f + 0.03f * appear.value
+                                    scaleX = scale
+                                    scaleY = scale
                                 }
                             } else {
                                 Modifier

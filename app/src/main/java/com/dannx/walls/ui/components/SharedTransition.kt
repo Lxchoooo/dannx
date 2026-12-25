@@ -3,16 +3,14 @@ package com.dannx.walls.ui.components
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
-import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.ui.theme.Motion
 
 /** Scope del `SharedTransitionLayout` que envuelve al NavHost. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -40,11 +38,11 @@ fun AnimatedVisibilityScope.ProvideSharedVisibilityScope(content: @Composable ()
  */
 fun wallpaperImageKey(id: String): String = "wallpaper-image-$id"
 
-/** Ritmo de la transición compartida: se comparte entre tarjeta y detalle. */
-private val SharedBoundsSpec = tween<Rect>(
-    durationMillis = MotionDuration.Slow,
-    easing = EmphasizedEasing,
-)
+/**
+ * Ritmo de la transición compartida: el mismo resorte espacial de la
+ * navegación, para que la foto y la pantalla se muevan con la misma
+ * inercia. Se comparte entre tarjeta y detalle.
+ */
 
 /**
  * Hace que la foto viaje entre la tarjeta y el detalle. Sin los scopes (o con
@@ -54,7 +52,8 @@ private val SharedBoundsSpec = tween<Rect>(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.sharedWallpaperImage(id: String): Modifier {
-    if (LocalReduceMotion.current) return this
+    val reduceMotion = LocalReduceMotion.current
+    if (reduceMotion) return this
     val sharedScope = LocalSharedTransitionScope.current ?: return this
     val visibilityScope = LocalNavAnimatedVisibilityScope.current ?: return this
     // La clave se arma una vez por fondo: las tarjetas se recomponen al marcar
@@ -64,7 +63,10 @@ fun Modifier.sharedWallpaperImage(id: String): Modifier {
         this@sharedWallpaperImage.sharedBounds(
             rememberSharedContentState(key = key),
             visibilityScope,
-            boundsTransform = { _, _ -> SharedBoundsSpec },
+            boundsTransform = { _, _ -> Motion.spatial<Rect>(reduceMotion) },
+            // Tarjeta y hero tienen aspect ratios distintos: remeditar en
+            // cada frame mantiene la foto continua sin estirarla.
+            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
         )
     }
 }
