@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -53,7 +54,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -108,8 +116,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Bienvenida en tres pantallas: qué es DannX, cómo descubrir fondos y cómo
- * aplicarlos. Sale una sola vez la primera vez que se abre la app.
+ * Bienvenida en cinco pantallas: qué es DannX, cómo descubrir fondos, cómo
+ * aplicarlos, personalizarlos y qué esperar de la casa. Sale una sola vez la
+ * primera vez que se abre la app.
  */
 @Composable
 fun OnboardingScreen(
@@ -135,6 +144,16 @@ fun OnboardingScreen(
                 title = R.string.onboarding_title_3,
                 message = R.string.onboarding_message_3,
                 icon = Icons.Rounded.Wallpaper,
+            ),
+            OnboardingPage(
+                title = R.string.onboarding_title_4,
+                message = R.string.onboarding_message_4,
+                icon = Icons.Rounded.Palette,
+            ),
+            OnboardingPage(
+                title = R.string.onboarding_title_5,
+                message = R.string.onboarding_message_5,
+                icon = Icons.Rounded.Shield,
             ),
         )
     }
@@ -188,7 +207,7 @@ fun OnboardingScreen(
     // el cambio de página solo se recomponen el fondo y el remate, no toda la
     // pantalla con su paginador y sus listas.
     val backdropAccent = animateColorAsState(
-        targetValue = accents[pagerState.currentPage],
+        targetValue = accents[pagerState.currentPage % accents.size],
         animationSpec = backdropSpec,
         label = "backdropAccent",
     )
@@ -262,7 +281,7 @@ fun OnboardingScreen(
                 PageContent(
                     page = pages[index],
                     index = index,
-                    accent = accents[index],
+                    accent = accents[index % accents.size],
                     pagerState = pagerState,
                     liteMode = motionOff || !active,
                     intro = intro,
@@ -302,7 +321,7 @@ fun OnboardingScreen(
                             .background(
                                 lerp(
                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                                    accents[index],
+                                    accents[index % accents.size],
                                     presence,
                                 ),
                             )
@@ -496,7 +515,244 @@ private fun PageContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (index > 0) {
+                Spacer(Modifier.height(24.dp))
+                Reveal(intro, start = 0.42f, end = 0.98f, rise = 10f) {
+                    PageVisualStrip(index = index, accent = accent, liteMode = liteMode)
+                }
+            }
         }
+    }
+}
+
+/**
+ * Demostración visual de cada página de descubrimiento: un mini resumen
+ * vivo de lo que esa pantalla hace, debajo del texto. En lite queda quieta,
+ * igual que la insignia.
+ */
+@Composable
+private fun PageVisualStrip(index: Int, accent: Color, liteMode: Boolean) {
+    when (index) {
+        1 -> DiscoverStrip(liteMode)
+        2 -> ApplyStrip(accent)
+        3 -> PersonalizeStrip(accent)
+        4 -> PrivacyStrip(accent)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun DiscoverStrip(liteMode: Boolean) {
+    val pulse = if (liteMode) {
+        null
+    } else {
+        rememberInfiniteTransition(label = "discoverStrip").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2_800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "discoverPulse",
+        )
+    }
+    val base = logoColors()
+    val dots = listOf(
+        base[0],
+        lerp(base[0], base[1], 0.5f),
+        base[1],
+        lerp(base[1], base[2], 0.5f),
+        base[2],
+    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant,
+                    RoundedCornerShape(50),
+                )
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.home_search_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            dots.forEachIndexed { dotIndex, dotColor ->
+                Box(
+                    Modifier
+                        .size(26.dp)
+                        .graphicsLayer {
+                            val t = pulse?.value ?: 0f
+                            val wave = sin(t * Math.PI.toFloat() * 2f + dotIndex * 0.9f)
+                            val s = 1f + wave * 0.12f
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(CircleShape)
+                        .background(dotColor)
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApplyStrip(accent: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TargetChip(
+            icon = Icons.Rounded.Home,
+            labelRes = R.string.onboarding_target_home,
+            accent = accent,
+            selected = false,
+        )
+        TargetChip(
+            icon = Icons.Rounded.Lock,
+            labelRes = R.string.onboarding_target_lock,
+            accent = accent,
+            selected = false,
+        )
+        TargetChip(
+            icon = Icons.Rounded.PhoneAndroid,
+            labelRes = R.string.onboarding_target_both,
+            accent = accent,
+            selected = true,
+        )
+    }
+}
+
+@Composable
+private fun TargetChip(
+    icon: ImageVector,
+    labelRes: Int,
+    accent: Color,
+    selected: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) {
+                    accent.copy(alpha = 0.18f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+            )
+            .border(
+                1.dp,
+                if (selected) accent else MaterialTheme.colorScheme.outlineVariant,
+                RoundedCornerShape(50),
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PersonalizeStrip(accent: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PersonalizeTile(
+            icon = Icons.Rounded.Palette,
+            labelRes = R.string.onboarding_tile_theme,
+            accent = accent,
+        )
+        PersonalizeTile(
+            icon = Icons.Rounded.Widgets,
+            labelRes = R.string.onboarding_tile_widget,
+            accent = accent,
+        )
+    }
+}
+
+@Composable
+private fun PersonalizeTile(icon: ImageVector, labelRes: Int, accent: Color) {
+    Column(
+        modifier = Modifier
+            .width(132.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(30.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun PrivacyStrip(accent: Color) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PrivacyPill(labelRes = R.string.onboarding_chip_no_ads, accent = accent)
+        PrivacyPill(labelRes = R.string.onboarding_chip_no_tracking, accent = accent)
+        PrivacyPill(labelRes = R.string.onboarding_chip_open_source, accent = accent)
+    }
+}
+
+@Composable
+private fun PrivacyPill(labelRes: Int, accent: Color) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Check,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

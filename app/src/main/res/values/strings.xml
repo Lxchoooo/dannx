@@ -14,6 +14,18 @@
     <string name="onboarding_message_2">Search, tags, colors, and a new wallpaper every day.</string>
     <string name="onboarding_title_3">Then it\'s in your hands.</string>
     <string name="onboarding_message_3">Apply it to home, lock screen, or both, straight from its page.</string>
+    <string name="onboarding_title_4">Make it yours</string>
+    <string name="onboarding_message_4">Your theme follows the wallpaper you apply, and a widget or automatic rotation keeps your home screen fresh without you lifting a finger.</string>
+    <string name="onboarding_title_5">No fuss, really</string>
+    <string name="onboarding_message_5">No ads and no tracking. DannX is open source, and everything you need is already here: start exploring.</string>
+    <string name="onboarding_target_home">Home</string>
+    <string name="onboarding_target_lock">Lock screen</string>
+    <string name="onboarding_target_both">Both</string>
+    <string name="onboarding_tile_theme">Theme from your wallpaper</string>
+    <string name="onboarding_tile_widget">Widget &amp; rotation</string>
+    <string name="onboarding_chip_no_ads">No ads</string>
+    <string name="onboarding_chip_no_tracking">No tracking</string>
+    <string name="onboarding_chip_open_source">Open source</string>
 
     <string name="apply_sheet_title">Apply as</string>
     <string name="apply_system">Home screen</string>
