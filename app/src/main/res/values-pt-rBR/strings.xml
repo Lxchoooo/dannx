@@ -577,6 +577,8 @@
     <string name="msg_backup_failed">Não foi possível ler ou gravar o arquivo de backup.</string>
     <string name="settings_sync_wallpaper">Sincronizar com o papel de parede</string>
     <string name="settings_sync_wallpaper_hint">Seguir a cor do papel de parede do sistema.</string>
+    <string name="settings_greeting_title">Frases de boas-vindas</string>
+    <string name="settings_greeting_hint">Uma citação literária que gira sob o título no Início, conforme a hora do dia</string>
     <string name="settings_widget">Widget da tela inicial</string>
     <string name="settings_widget_default">Widgets novos</string>
     <string name="settings_widget_hint">Usado ao adicionar um widget novo. Cada widget pode ser alterado na tela inicial.</string>

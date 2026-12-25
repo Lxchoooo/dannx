@@ -579,6 +579,8 @@
     <string name="msg_backup_failed">Couldn\'t read or write the backup file.</string>
     <string name="settings_sync_wallpaper">Sync with wallpaper</string>
     <string name="settings_sync_wallpaper_hint">Follow the system wallpaper color as it changes.</string>
+    <string name="settings_greeting_title">Greeting phrases</string>
+    <string name="settings_greeting_hint">A rotating literary quote under the home title, by time of day</string>
     <string name="settings_widget">Home-screen widget</string>
     <string name="settings_widget_default">New widgets</string>
     <string name="settings_widget_hint">Used when you add a new widget. Each widget can be changed from the home screen.</string>

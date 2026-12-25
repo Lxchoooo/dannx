@@ -577,6 +577,8 @@
     <string name="msg_backup_failed">No se pudo leer o escribir el archivo de copia.</string>
     <string name="settings_sync_wallpaper">Sincronizar con el fondo</string>
     <string name="settings_sync_wallpaper_hint">Seguir el color del fondo del sistema al cambiar.</string>
+    <string name="settings_greeting_title">Frases de bienvenida</string>
+    <string name="settings_greeting_hint">Una cita literaria que rota bajo el título en Inicio, según la hora del día</string>
     <string name="settings_widget">Widget de pantalla de inicio</string>
     <string name="settings_widget_default">Widgets nuevos</string>
     <string name="settings_widget_hint">Se usa al añadir un widget nuevo. Cada widget se puede cambiar desde la pantalla de inicio.</string>
