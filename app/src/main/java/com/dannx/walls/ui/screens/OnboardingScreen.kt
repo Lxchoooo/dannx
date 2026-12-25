@@ -102,6 +102,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -112,6 +113,7 @@ import com.dannx.walls.ui.components.scallopedBadgeShape
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 import com.dannx.walls.util.DannXHaptic
 import com.dannx.walls.util.perform
 import kotlinx.coroutines.delay
@@ -145,7 +147,7 @@ fun OnboardingScreen(
     val quoteAuthors = stringArrayResource(R.array.onboarding_quote_authors)
     val notifTitle = stringResource(R.string.onboarding_notif_title)
     val notifMessage = stringResource(R.string.onboarding_notif_message)
-    val quoteIcons = listOf(
+    val quoteIcons = listOf<ImageVector?>(
         null,
         Icons.Rounded.Explore,
         Icons.Rounded.Wallpaper,
@@ -453,7 +455,7 @@ fun OnboardingScreen(
                         Icon(
                             imageVector = when (kind) {
                                 2 -> Icons.Rounded.Notifications
-                                1 -> Icons.Rounded.Check,
+                                1 -> Icons.Rounded.Check
                                 else -> Icons.AutoMirrored.Rounded.ArrowForward
                             },
                             contentDescription = null,
@@ -634,11 +636,11 @@ private fun PageContent(
                         .offset(y = 10.dp),
                     enter = fadeIn(Motion.fade<Float>(reduceMotion, MotionDuration.Medium)) +
                         slideInVertically(
-                            animationSpec = Motion.spatial<Float>(reduceMotion),
+                            animationSpec = Motion.spatial<IntOffset>(reduceMotion),
                         ) { it / 2 },
                     exit = fadeOut(Motion.fade<Float>(reduceMotion, MotionDuration.Fast)) +
                         slideOutVertically(
-                            animationSpec = Motion.spatial<Float>(reduceMotion),
+                            animationSpec = Motion.spatial<IntOffset>(reduceMotion),
                         ) { it / 2 },
                 ) {
                     Row(
