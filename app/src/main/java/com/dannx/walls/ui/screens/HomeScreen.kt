@@ -20,6 +20,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -114,8 +115,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -193,6 +200,7 @@ private const val NEW_ROW_COUNT = PRECACHE_COUNT
 
 /** Con más puntos que esto no caben objetivos táctiles de 48 dp en pantallas angostas. */
 private const val HERO_INDICATOR_MAX_DOTS = 6
+private const val GREETING_ROTATION_MS = 120_000L
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -219,6 +227,7 @@ fun HomeScreen(
     onClearRecentSearches: () -> Unit = {},
     onLoadMore: () -> Unit = {},
     onDownloadsVisible: () -> Unit = {},
+    onNextGreetingIndex: (Int) -> Int = { 0 },
 ) {
     if (BuildConfig.DEBUG) {
         SideEffect { DebugRecompositionCounters.home++ }
@@ -298,6 +307,26 @@ fun HomeScreen(
     val context = LocalContext.current
     val liteMode = LocalLiteMode.current
     val reduceMotion = LocalReduceMotion.current
+    val quoteTexts = stringArrayResource(R.array.onboarding_quotes)
+    val quoteAuthors = stringArrayResource(R.array.onboarding_quote_authors)
+    val homeHaptics = LocalHapticFeedback.current
+    var greetingIndex by remember {
+        mutableIntStateOf(
+            if (state.greetingPhrasesEnabled && quoteTexts.isNotEmpty()) {
+                onNextGreetingIndex(quoteTexts.size)
+            } else {
+                0
+            },
+        )
+    }
+    LaunchedEffect(state.greetingPhrasesEnabled, liteMode, reduceMotion) {
+        if (state.greetingPhrasesEnabled && !liteMode && !reduceMotion) {
+            while (true) {
+                delay(GREETING_ROTATION_MS)
+                greetingIndex = onNextGreetingIndex(quoteTexts.size)
+            }
+        }
+    }
     val focusManager = LocalFocusManager.current
     var searchFocused by remember { mutableStateOf(false) }
     // El filtro de color puede venir de Detalle sin buscador abierto: la
@@ -502,11 +531,46 @@ fun HomeScreen(
                                         )
                                     },
                             )
-                            Text(
-                                text = tagline,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (state.greetingPhrasesEnabled && quoteTexts.isNotEmpty()) {
+                                AnimatedContent(
+                                    targetState = greetingIndex,
+                                    transitionSpec = {
+                                        (fadeIn(Motion.fade<Float>(reduceMotion, MotionDuration.Medium)) +
+                                            slideInVertically(
+                                                animationSpec = Motion.spatial<IntOffset>(reduceMotion),
+                                            ) { it / 3 })
+                                            .togetherWith(
+                                                fadeOut(Motion.fade<Float>(reduceMotion, MotionDuration.Fast)) +
+                                                    slideOutVertically(
+                                                        animationSpec = Motion.spatial<IntOffset>(reduceMotion),
+                                                    ) { -it / 3 },
+                                            )
+                                    },
+                                    label = "homeGreeting",
+                                    modifier = Modifier.clickable {
+                                        greetingIndex = onNextGreetingIndex(quoteTexts.size)
+                                        homeHaptics.perform(DannXHaptic.Tick)
+                                    },
+                                ) { pos ->
+                                    val safePos = pos.coerceIn(0, quoteTexts.lastIndex)
+                                    Text(
+                                        text = quoteTexts[safePos],
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        modifier = Modifier.semantics {
+                                            contentDescription =
+                                                "${quoteTexts[safePos]}. ${quoteAuthors[safePos]}"
+                                        },
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = tagline,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                         BadgedBox(
                             badge = {

@@ -8,16 +8,55 @@
     <string name="onboarding_next">Next</string>
     <string name="onboarding_page_of">Page %1$d of %2$d</string>
     <string name="onboarding_start">Start exploring</string>
-    <string name="onboarding_title_1">If the doors of perception were cleansed, every thing would appear to man as it is, Infinite.</string>
-    <string name="onboarding_message_1">— William Blake, The Marriage of Heaven and Hell (c. 1790)</string>
-    <string name="onboarding_title_2">A thing of beauty is a joy for ever.</string>
-    <string name="onboarding_message_2">— John Keats, Endymion (1818)</string>
-    <string name="onboarding_title_3">Hope is the thing with feathers that perches in the soul.</string>
-    <string name="onboarding_message_3">— Emily Dickinson</string>
-    <string name="onboarding_title_4">The sun is but a morning star.</string>
-    <string name="onboarding_message_4">— Henry David Thoreau, Walden (1854)</string>
-    <string name="onboarding_title_5">I celebrate myself, and sing myself.</string>
-    <string name="onboarding_message_5">— Walt Whitman, Song of Myself (1855)</string>
+    <string name="onboarding_reveal_author">Show the author</string>
+    <string name="onboarding_notif_title">Notices that matter</string>
+    <string name="onboarding_notif_message">If you want, DannX can quietly let you know in the background when a new version is out. Nothing else — no spam.</string>
+    <string name="onboarding_notif_enable">Turn on notices</string>
+    <string name="onboarding_notif_later">Not now</string>
+    <string-array name="onboarding_quotes">
+        <item>If the doors of perception were cleansed, every thing would appear to man as it is, Infinite.</item>
+        <item>A thing of beauty is a joy for ever.</item>
+        <item>Hope is the thing with feathers that perches in the soul.</item>
+        <item>The sun is but a morning star.</item>
+        <item>I celebrate myself, and sing myself.</item>
+        <item>The sun is new every day.</item>
+        <item>We step and do not step into the same rivers; we are and are not.</item>
+        <item>The things that can be seen, heard, and learned are what I prize the most.</item>
+        <item>Very little is needed to make a happy life.</item>
+        <item>We suffer more often in imagination than in reality.</item>
+        <item>No man is free who is not master of himself.</item>
+        <item>First say to yourself what you would be; and then do what you have to do.</item>
+        <item>Shall I compare thee to a summer\'s day?</item>
+        <item>To be, or not to be, that is the question.</item>
+        <item>No man is an island, entire of itself.</item>
+        <item>Hope springs eternal in the human breast.</item>
+        <item>The child is father of the man.</item>
+        <item>I am the eye with which the Universe beholds itself, and knows it is divine.</item>
+        <item>Beauty is truth, truth beauty.</item>
+        <item>I dwell in Possibility — a fairer House than Prose —</item>
+    </string-array>
+    <string-array name="onboarding_quote_authors">
+        <item>— William Blake, The Marriage of Heaven and Hell (c. 1790)</item>
+        <item>— John Keats, Endymion (1818)</item>
+        <item>— Emily Dickinson</item>
+        <item>— Henry David Thoreau, Walden (1854)</item>
+        <item>— Walt Whitman, Song of Myself (1855)</item>
+        <item>— Heraclitus, Fragments</item>
+        <item>— Heraclitus, Fragments</item>
+        <item>— Heraclitus, Fragments</item>
+        <item>— Marcus Aurelius, Meditations</item>
+        <item>— Seneca, Letters to Lucilius</item>
+        <item>— Epictetus, Fragments</item>
+        <item>— Epictetus</item>
+        <item>— William Shakespeare, Sonnet 18</item>
+        <item>— William Shakespeare, Hamlet</item>
+        <item>— John Donne, Meditation XVII (1624)</item>
+        <item>— Alexander Pope, An Essay on Man (1734)</item>
+        <item>— William Wordsworth</item>
+        <item>— Percy Bysshe Shelley, Adonais (1821)</item>
+        <item>— John Keats, Ode on a Grecian Urn (1820)</item>
+        <item>— Emily Dickinson</item>
+    </string-array>
     <string name="onboarding_target_home">Home</string>
     <string name="onboarding_target_lock">Lock screen</string>
     <string name="onboarding_target_both">Both</string>
@@ -540,6 +579,8 @@
     <string name="msg_backup_failed">Couldn\'t read or write the backup file.</string>
     <string name="settings_sync_wallpaper">Sync with wallpaper</string>
     <string name="settings_sync_wallpaper_hint">Follow the system wallpaper color as it changes.</string>
+    <string name="settings_greeting_title">Greeting phrases</string>
+    <string name="settings_greeting_hint">A rotating literary quote under the home title, by time of day</string>
     <string name="settings_widget">Home-screen widget</string>
     <string name="settings_widget_default">New widgets</string>
     <string name="settings_widget_hint">Used when you add a new widget. Each widget can be changed from the home screen.</string>

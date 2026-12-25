@@ -1,6 +1,5 @@
 package com.dannx.walls.ui.screens
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -21,7 +20,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Search
@@ -92,11 +94,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -107,6 +113,7 @@ import com.dannx.walls.ui.components.scallopedBadgeShape
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.ui.theme.MotionDuration
 import com.dannx.walls.util.DannXHaptic
 import com.dannx.walls.util.perform
 import kotlinx.coroutines.delay
@@ -114,6 +121,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * Bienvenida en cinco pantallas: qué es DannX, cómo descubrir fondos, cómo
@@ -125,36 +133,43 @@ fun OnboardingScreen(
     liteMode: Boolean,
     onFinish: () -> Unit,
     initialPage: Int = 0,
+    quoteSeed: Long? = null,
+    notificationsGranted: Boolean = true,
+    notificationDecided: Boolean = true,
+    onEnableNotifications: () -> Unit = {},
 ) {
     // Lite o animaciones del sistema desactivadas: misma entrada tranquila.
     val motionOff = liteMode || LocalReduceMotion.current
+    // Cada instalación ve una selección distinta: cinco frases del pool en
+    // orden aleatorio, elegidas una sola vez al entrar. La semilla fija
+    // existe solo para que las capturas de prueba sean reproducibles.
+    val quoteTexts = stringArrayResource(R.array.onboarding_quotes)
+    val quoteAuthors = stringArrayResource(R.array.onboarding_quote_authors)
+    val notifTitle = stringResource(R.string.onboarding_notif_title)
+    val notifMessage = stringResource(R.string.onboarding_notif_message)
+    val quoteIcons = listOf<ImageVector?>(
+        null,
+        Icons.Rounded.Explore,
+        Icons.Rounded.Wallpaper,
+        Icons.Rounded.Palette,
+        Icons.Rounded.Shield,
+    )
     val pages = remember {
-        listOf(
+        val random = if (quoteSeed != null) Random(quoteSeed) else Random(System.nanoTime())
+        val selected = quoteTexts.indices.shuffled(random).take(quoteIcons.size)
+        selected.mapIndexed { position, quoteIndex ->
             OnboardingPage(
-                title = R.string.onboarding_title_1,
-                message = R.string.onboarding_message_1,
-                icon = null,
-            ),
-            OnboardingPage(
-                title = R.string.onboarding_title_2,
-                message = R.string.onboarding_message_2,
-                icon = Icons.Rounded.Explore,
-            ),
-            OnboardingPage(
-                title = R.string.onboarding_title_3,
-                message = R.string.onboarding_message_3,
-                icon = Icons.Rounded.Wallpaper,
-            ),
-            OnboardingPage(
-                title = R.string.onboarding_title_4,
-                message = R.string.onboarding_message_4,
-                icon = Icons.Rounded.Palette,
-            ),
-            OnboardingPage(
-                title = R.string.onboarding_title_5,
-                message = R.string.onboarding_message_5,
-                icon = Icons.Rounded.Shield,
-            ),
+                title = quoteTexts[quoteIndex],
+                message = "",
+                author = quoteAuthors[quoteIndex],
+                icon = quoteIcons[position],
+            )
+        } + OnboardingPage(
+            title = notifTitle,
+            message = notifMessage,
+            author = "",
+            icon = Icons.Rounded.Notifications,
+            permissionPage = true,
         )
     }
     val pagerState = rememberPagerState(
@@ -349,6 +364,15 @@ fun OnboardingScreen(
             }
 
             val isLast = pagerState.currentPage == pages.lastIndex
+            val permissionPending = isLast &&
+                pages[pagerState.currentPage].permissionPage &&
+                !notificationsGranted &&
+                !notificationDecided
+            val ctaKind = when {
+                permissionPending -> 2
+                isLast -> 1
+                else -> 0
+            }
             // El botón confirma el toque con una escala corta, igual que las
             // tarjetas: el resorte compartido de presión la apaga en Lite.
             val ctaInteraction = remember { MutableInteractionSource() }
@@ -361,18 +385,30 @@ fun OnboardingScreen(
             Button(
                 interactionSource = ctaInteraction,
                 onClick = {
-                    haptics.perform(DannXHaptic.Tick)
                     when {
-                        isLast && motionOff -> onFinish()
-                        isLast -> finishing = true
-                        else -> scope.launch {
-                            pagerState.animateScrollToPage(
-                                page = pagerState.currentPage + 1,
-                                animationSpec = tween(
-                                    durationMillis = 420,
-                                    easing = FastOutSlowInEasing,
-                                ),
-                            )
+                        permissionPending -> {
+                            haptics.perform(DannXHaptic.Confirm)
+                            onEnableNotifications()
+                        }
+                        isLast && motionOff -> {
+                            haptics.perform(DannXHaptic.Tick)
+                            onFinish()
+                        }
+                        isLast -> {
+                            haptics.perform(DannXHaptic.Tick)
+                            finishing = true
+                        }
+                        else -> {
+                            haptics.perform(DannXHaptic.Tick)
+                            scope.launch {
+                                pagerState.animateScrollToPage(
+                                    page = pagerState.currentPage + 1,
+                                    animationSpec = tween(
+                                        durationMillis = 420,
+                                        easing = FastOutSlowInEasing,
+                                    ),
+                                )
+                            }
                         }
                     }
                 },
@@ -395,33 +431,58 @@ fun OnboardingScreen(
                 ),
             ) {
                 AnimatedContent(
-                    targetState = isLast,
+                    targetState = ctaKind,
                     transitionSpec = {
                         (fadeIn(tween(180)) + slideInVertically { it / 3 })
                             .togetherWith(fadeOut(tween(120)) + slideOutVertically { -it / 3 })
                     },
                     label = "onboardingButtonLabel",
-                ) { last ->
+                ) { kind ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
                             text = stringResource(
-                                if (last) R.string.onboarding_start else R.string.onboarding_next,
+                                when (kind) {
+                                    2 -> R.string.onboarding_notif_enable
+                                    1 -> R.string.onboarding_start
+                                    else -> R.string.onboarding_next
+                                },
                             ),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Icon(
-                            imageVector = if (last) {
-                                Icons.Rounded.Check
-                            } else {
-                                Icons.AutoMirrored.Rounded.ArrowForward
+                            imageVector = when (kind) {
+                                2 -> Icons.Rounded.Notifications
+                                1 -> Icons.Rounded.Check
+                                else -> Icons.AutoMirrored.Rounded.ArrowForward
                             },
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
                     }
+                }
+            }
+            if (permissionPending) {
+                TextButton(
+                    onClick = {
+                        haptics.perform(DannXHaptic.Tick)
+                        if (motionOff) {
+                            onFinish()
+                        } else {
+                            finishing = true
+                        }
+                    },
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .graphicsLayer {
+                            val p = stage(intro.value, 0.45f, 1f)
+                            alpha = p
+                        },
+                    enabled = !finishing,
+                ) {
+                    Text(stringResource(R.string.onboarding_notif_later))
                 }
             }
         }
@@ -437,11 +498,14 @@ fun OnboardingScreen(
 }
 
 private data class OnboardingPage(
-    @StringRes val title: Int,
-    @StringRes val message: Int,
+    val title: String,
+    val message: String,
+    val author: String,
     val icon: ImageVector?,
+    val permissionPage: Boolean = false,
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PageContent(
     page: OnboardingPage,
@@ -451,6 +515,16 @@ private fun PageContent(
     liteMode: Boolean,
     intro: Animatable<Float, AnimationVector1D>,
 ) {
+    val haptics = LocalHapticFeedback.current
+    val reduceMotion = LocalReduceMotion.current
+    var showAuthor by remember(index, page.title) { mutableStateOf(false) }
+    LaunchedEffect(showAuthor) {
+        if (showAuthor) {
+            delay(4_000)
+            showAuthor = false
+        }
+    }
+    val revealLabel = stringResource(R.string.onboarding_reveal_author)
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -488,33 +562,106 @@ private fun PageContent(
             }
 
             // Cada capa entra a su turno: la insignia primero, el título
-            // después y el mensaje al final, como si se posaran.
-            Reveal(intro, start = 0.16f, end = 0.76f, rise = 16f) {
-                val pageLabel = stringResource(
-                    R.string.onboarding_page_of,
-                    index + 1,
-                    pagerState.pageCount,
-                )
-                Text(
-                    text = stringResource(page.title),
-                    style = MaterialTheme.typography.displayMedium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.semantics {
-                        heading()
-                        stateDescription = pageLabel
+            // después y el mensaje al final, como si se posaran. En las
+            // páginas de frases, mantener presionado revela el autor en un
+            // mini banner que sale desde abajo de la frase; tocarla o
+            // esperar unos segundos lo esconde.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (page.author.isNotEmpty()) {
+                            Modifier.combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { showAuthor = false },
+                                onLongClick = {
+                                    showAuthor = !showAuthor
+                                    haptics.perform(DannXHaptic.LongPress)
+                                },
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .semantics {
+                        if (page.author.isNotEmpty()) {
+                            customActions = listOf(
+                                CustomAccessibilityAction(revealLabel) {
+                                    showAuthor = !showAuthor
+                                    true
+                                },
+                            )
+                        }
                     },
-                )
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Reveal(intro, start = 0.16f, end = 0.76f, rise = 16f) {
+                        val pageLabel = stringResource(
+                            R.string.onboarding_page_of,
+                            index + 1,
+                            pagerState.pageCount,
+                        )
+                        Text(
+                            text = page.title,
+                            style = MaterialTheme.typography.displayMedium,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.semantics {
+                                heading()
+                                stateDescription = pageLabel
+                                if (page.author.isNotEmpty()) {
+                                    contentDescription = "${page.title}. ${page.author}"
+                                }
+                            },
+                        )
+                    }
+                    if (page.message.isNotEmpty()) {
+                        Spacer(Modifier.height(14.dp))
+                        Reveal(intro, start = 0.3f, end = 0.92f, rise = 12f) {
+                            Text(
+                                text = page.message,
+                                style = MaterialTheme.typography.bodyLarge,
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(14.dp))
-            Reveal(intro, start = 0.3f, end = 0.92f, rise = 12f) {
-                Text(
-                    text = stringResource(page.message),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            AnimatedVisibility(
+                visible = showAuthor,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .offset(y = (-10).dp),
+                    enter = fadeIn(Motion.fade<Float>(reduceMotion, MotionDuration.Medium)) +
+                        slideInVertically(
+                            animationSpec = Motion.spatial<IntOffset>(reduceMotion),
+                        ) { it / 2 },
+                    exit = fadeOut(Motion.fade<Float>(reduceMotion, MotionDuration.Fast)) +
+                        slideOutVertically(
+                            animationSpec = Motion.spatial<IntOffset>(reduceMotion),
+                        ) { it / 2 },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(50),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = page.author,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
             if (index > 0) {
                 Spacer(Modifier.height(24.dp))
                 Reveal(intro, start = 0.42f, end = 0.98f, rise = 10f) {
@@ -537,6 +684,7 @@ private fun PageVisualStrip(index: Int, accent: Color, liteMode: Boolean) {
         2 -> ApplyStrip(accent)
         3 -> PersonalizeStrip(accent)
         4 -> PrivacyStrip(accent)
+        5 -> NotificationStrip(accent, liteMode)
         else -> Unit
     }
 }
@@ -752,6 +900,45 @@ private fun PrivacyPill(labelRes: Int, accent: Color) {
             text = stringResource(labelRes),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun NotificationStrip(accent: Color, liteMode: Boolean) {
+    val pulse = if (liteMode) {
+        null
+    } else {
+        rememberInfiniteTransition(label = "notificationStrip").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2_400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "notificationPulse",
+        )
+    }
+    Box(
+        modifier = Modifier
+            .size(88.dp)
+            .graphicsLayer {
+                val t = pulse?.value ?: 0f
+                val wave = sin(t * Math.PI.toFloat() * 2f)
+                val s = 1f + wave * 0.06f
+                scaleX = s
+                scaleY = s
+            }
+            .clip(CircleShape)
+            .background(accent.copy(alpha = 0.18f))
+            .border(1.dp, accent.copy(alpha = 0.5f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Notifications,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(40.dp),
         )
     }
 }

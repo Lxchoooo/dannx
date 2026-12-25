@@ -185,6 +185,33 @@ fun AppRoot(
     // Las acciones se guardan una vez por ViewModel: las referencias de método
     // se recreaban en cada emisión y rompían el skipping.
     val actions = remember(viewModel) { AppActions(viewModel) }
+    val context = LocalContext.current
+    val application = context.applicationContext as android.app.Application
+    val updateViewModel: UpdateViewModel = viewModel(
+        factory = UpdateViewModel.factory(application),
+    )
+    var notificationsGranted by remember {
+        mutableStateOf(!UpdateNotifier.needsNotificationPermission(application))
+    }
+    var notificationDecided by remember { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationsGranted = granted
+        notificationDecided = true
+        if (granted) {
+            UpdateNotifier.setEnabled(application, true)
+        } else {
+            updateViewModel.setNotificationsEnabled(false)
+            UpdateNotifier.setEnabled(application, false)
+        }
+    }
+    val enableNotifications: () -> Unit = remember(application, notificationPermissionLauncher) {
+        {
+            updateViewModel.markNotificationPermissionAsked()
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     AnimatedContent(
         targetState = state.onboardingDone,
         transitionSpec = {
@@ -204,11 +231,15 @@ fun AppRoot(
                 startTab = startTab,
                 startWallpaperId = startWallpaperId,
                 actions = actions,
+                onEnableNotifications = enableNotifications,
             )
         } else {
             OnboardingScreen(
                 liteMode = state.liteMode,
                 onFinish = actions.completeOnboarding,
+                notificationsGranted = notificationsGranted,
+                notificationDecided = notificationDecided,
+                onEnableNotifications = enableNotifications,
             )
         }
     }
@@ -222,6 +253,7 @@ private fun MainApp(
     startTab: String,
     startWallpaperId: String,
     actions: AppActions,
+    onEnableNotifications: () -> Unit,
 ) {
     val navController = rememberNavController()
     // Callbacks sin estado propio: reutilizarlos evita recrear una lambda por
@@ -236,25 +268,16 @@ private fun MainApp(
     )
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val updateAvailable = updateState is UpdateState.Available
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            UpdateNotifier.setEnabled(application, true)
-        } else {
-            updateViewModel.setNotificationsEnabled(false)
-            UpdateNotifier.setEnabled(application, false)
-        }
-    }
     // En Android 13+ el permiso se pide una vez, sin insistir si se rechaza.
+    // Si el onboarding ya lo pidió, queda marcado como preguntado y este
+    // efecto no vuelve a molestar adentro de la app.
     LaunchedEffect(Unit) {
         if (
             UpdateNotifier.needsNotificationPermission(application) &&
             updateViewModel.notificationsEnabled.value &&
             !updateViewModel.notificationPermissionAsked()
         ) {
-            updateViewModel.markNotificationPermissionAsked()
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            onEnableNotifications()
         }
     }
     // Se revalida al abrir la app y cada vez que vuelve a primer plano, con
@@ -673,6 +696,7 @@ private fun MainApp(
                                     onClearRecentSearches = actions.clearRecentSearches,
                                     onLoadMore = actions.loadMore,
                                     onDownloadsVisible = actions.loadMissingDownloads,
+                                    onNextGreetingIndex = actions.nextGreetingIndex,
                                 )
                             }
                         }
@@ -915,6 +939,7 @@ private fun MainApp(
                                 navController.popBackStack()
                             },
                             onSyncWithWallpaperChange = actions.setSyncWithWallpaper,
+                            onGreetingPhrasesChange = actions.setGreetingPhrasesEnabled,
                             rotation = state.rotation,
                             onRotationEnabledChange = actions.setRotationEnabled,
                             onRotationIntervalChange = actions.setRotationInterval,
