@@ -8,8 +8,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
  * igual respeta su propio ajuste de vibración: esto solo elige el patrón.
  *
  * - [Tick]: el gesto se movió o cambió un control (chip, slider, pestaña).
- * - [Confirm]: la acción se aceptó y tuvo efecto (favorito nuevo, aplicar,
- *   guardar en colección).
+ * - [Confirm]: la acción se aceptó al iniciar y su efecto ya es visible
+ *   (favorito nuevo, abrir aplicar, guardar en colección, descargar).
  * - [Reject]: la acción se revirtió (quitar un favorito).
  * - [LongPress]: una superficie de presión larga respondió.
  */

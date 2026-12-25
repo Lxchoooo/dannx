@@ -199,6 +199,19 @@ private fun Modifier.cardSurface(
         addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
     }
     val cornerRadiusPx = cornerRadius.toPx(size, this@drawWithCache)
+    // Caso estable con selección completa y sin presión: morph fijo de 0.25,
+    // cacheado para no reconstruir el Path en cada redraw del scroll.
+    val selectedClip = Path().apply {
+        addRoundRect(
+            RoundRect(
+                left = 0f,
+                top = 0f,
+                right = size.width,
+                bottom = size.height,
+                cornerRadius = CornerRadius(cornerRadiusPx * 0.75f),
+            ),
+        )
+    }
     onDrawWithContent {
         val pressed = press.value
         // Morph de esquina en la fase de dibujo: la presión encoge apenas el
@@ -211,6 +224,8 @@ private fun Modifier.cardSurface(
             ).coerceAtMost(0.6f)
         val activeClip = if (morph <= 0.001f) {
             clip
+        } else if (pressed == 1f && selection.value >= 0.999f) {
+            selectedClip
         } else {
             Path().apply {
                 addRoundRect(
@@ -460,7 +475,7 @@ fun WallpaperCard(
         modifier = modifier
             .cardSurface(
                 shape = cardShape,
-                cornerRadius = (cardShape as? RoundedCornerShape)?.topStart ?: CornerSize(28.dp),
+                cornerRadius = (cardShape as? RoundedCornerShape)?.topStart ?: CornerSize(38.dp),
                 press = pressScale,
                 selection = selectionProgress,
                 baseColor = borderBaseColor,
