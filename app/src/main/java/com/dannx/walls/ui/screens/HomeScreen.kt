@@ -202,7 +202,6 @@ private const val NEW_ROW_COUNT = PRECACHE_COUNT
 /** Con más puntos que esto no caben objetivos táctiles de 48 dp en pantallas angostas. */
 private const val HERO_INDICATOR_MAX_DOTS = 6
 private const val GREETING_ROTATION_MS = 120_000L
-private const val GREETING_ROTATION_MS = 120_000L
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
