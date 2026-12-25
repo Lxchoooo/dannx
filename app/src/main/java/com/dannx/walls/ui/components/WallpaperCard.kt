@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
@@ -42,6 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -54,7 +58,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -87,6 +90,8 @@ import com.dannx.walls.ui.theme.LocalLiteMode
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import java.util.Locale
 
 internal const val ThumbWidth = com.dannx.walls.data.WallpaperThumbWidth
@@ -184,6 +189,7 @@ private fun Modifier.cardShell(
  */
 private fun Modifier.cardSurface(
     shape: Shape,
+    cornerRadius: Dp,
     press: State<Float>,
     selection: State<Float>,
     baseColor: Color,
@@ -192,18 +198,40 @@ private fun Modifier.cardSurface(
     val clip = Path().apply {
         addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
     }
+    val cornerRadiusPx = cornerRadius.toPx()
     onDrawWithContent {
         val pressed = press.value
+        // Morph de esquina en la fase de dibujo: la presión encoge apenas el
+        // radio (la escala anima de 1 a 0.97) y la selección un poco más. En
+        // reposo se usa el Path cacheado; el Path redondo solo se arma
+        // mientras dura la animación, así el scroll no paga nada.
+        val morph = (
+            ((1f - pressed) / 0.03f).coerceIn(0f, 1f) * 0.35f +
+                selection.value * 0.25f
+            ).coerceAtMost(0.6f)
+        val activeClip = if (morph <= 0.001f) {
+            clip
+        } else {
+            Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        offset = Offset.Zero,
+                        size = this@onDrawWithContent.size,
+                        cornerRadius = CornerRadius(cornerRadiusPx * (1f - morph)),
+                    ),
+                )
+            }
+        }
         if (pressed == 1f) {
-            clipPath(clip) {
+            clipPath(activeClip) {
                 this@onDrawWithContent.drawContent()
-                drawSelectionBorder(clip, selection, baseColor, selectedColor)
+                drawSelectionBorder(activeClip, selection, baseColor, selectedColor)
             }
         } else {
             scale(pressed, pressed) {
-                clipPath(clip) {
+                clipPath(activeClip) {
                     this@onDrawWithContent.drawContent()
-                    drawSelectionBorder(clip, selection, baseColor, selectedColor)
+                    drawSelectionBorder(activeClip, selection, baseColor, selectedColor)
                 }
             }
         }
@@ -430,6 +458,7 @@ fun WallpaperCard(
         modifier = modifier
             .cardSurface(
                 shape = cardShape,
+                cornerRadius = (cardShape as? RoundedCornerShape)?.topStart ?: 28.dp,
                 press = pressScale,
                 selection = selectionProgress,
                 baseColor = borderBaseColor,
@@ -813,7 +842,7 @@ private fun FavoriteButton(
     }
     FilledIconButton(
         onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptics.perform(if (isFavorite) DannXHaptic.Reject else DannXHaptic.Confirm)
             onClick()
         },
         // Mínimo 48 dp para que el dedo acierte y TalkBack lo tome como botón.
