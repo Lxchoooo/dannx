@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Widgets
@@ -121,6 +122,7 @@ fun SettingsScreen(
     onResetAppearance: () -> Unit,
     onSignOut: () -> Unit,
     onSyncWithWallpaperChange: (Boolean) -> Unit = {},
+    onGreetingPhrasesChange: (Boolean) -> Unit = {},
     rotation: com.dannx.walls.data.RotationSettings = com.dannx.walls.data.RotationSettings(),
     onRotationEnabledChange: (Boolean) -> Unit = {},
     onRotationIntervalChange: (com.dannx.walls.data.RotationInterval) -> Unit = {},
@@ -569,6 +571,17 @@ fun SettingsScreen(
                         hint = stringResource(R.string.settings_sync_wallpaper_hint),
                         checked = state.syncWithWallpaper,
                         onCheckedChange = onSyncWithWallpaperChange,
+                    )
+                }
+            }
+            staggeredItem(23) {
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Rounded.FormatQuote,
+                        title = stringResource(R.string.settings_greeting_title),
+                        hint = stringResource(R.string.settings_greeting_hint),
+                        checked = state.greetingPhrasesEnabled,
+                        onCheckedChange = onGreetingPhrasesChange,
                     )
                 }
             }

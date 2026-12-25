@@ -696,6 +696,7 @@ private fun MainApp(
                                     onClearRecentSearches = actions.clearRecentSearches,
                                     onLoadMore = actions.loadMore,
                                     onDownloadsVisible = actions.loadMissingDownloads,
+                                    onNextGreetingIndex = actions.nextGreetingIndex,
                                 )
                             }
                         }
@@ -938,6 +939,7 @@ private fun MainApp(
                                 navController.popBackStack()
                             },
                             onSyncWithWallpaperChange = actions.setSyncWithWallpaper,
+                            onGreetingPhrasesChange = actions.setGreetingPhrasesEnabled,
                             rotation = state.rotation,
                             onRotationEnabledChange = actions.setRotationEnabled,
                             onRotationIntervalChange = actions.setRotationInterval,
