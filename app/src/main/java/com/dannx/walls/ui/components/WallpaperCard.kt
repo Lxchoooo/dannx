@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -44,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -189,7 +189,7 @@ private fun Modifier.cardShell(
  */
 private fun Modifier.cardSurface(
     shape: Shape,
-    cornerRadius: Dp,
+    cornerRadius: CornerSize,
     press: State<Float>,
     selection: State<Float>,
     baseColor: Color,
@@ -198,7 +198,7 @@ private fun Modifier.cardSurface(
     val clip = Path().apply {
         addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
     }
-    val cornerRadiusPx = cornerRadius.toPx()
+    val cornerRadiusPx = cornerRadius.toPx(size, this@drawWithCache)
     onDrawWithContent {
         val pressed = press.value
         // Morph de esquina en la fase de dibujo: la presión encoge apenas el
@@ -215,8 +215,10 @@ private fun Modifier.cardSurface(
             Path().apply {
                 addRoundRect(
                     RoundRect(
-                        offset = Offset.Zero,
-                        size = this@onDrawWithContent.size,
+                        left = 0f,
+                        top = 0f,
+                        right = this@onDrawWithContent.size.width,
+                        bottom = this@onDrawWithContent.size.height,
                         cornerRadius = CornerRadius(cornerRadiusPx * (1f - morph)),
                     ),
                 )
@@ -458,7 +460,7 @@ fun WallpaperCard(
         modifier = modifier
             .cardSurface(
                 shape = cardShape,
-                cornerRadius = (cardShape as? RoundedCornerShape)?.topStart ?: 28.dp,
+                cornerRadius = (cardShape as? RoundedCornerShape)?.topStart ?: CornerSize(28.dp),
                 press = pressScale,
                 selection = selectionProgress,
                 baseColor = borderBaseColor,
