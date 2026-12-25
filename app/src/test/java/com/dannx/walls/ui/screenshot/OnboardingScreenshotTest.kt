@@ -14,14 +14,14 @@ class OnboardingScreenshotEn : ScreenshotTestBase() {
     @Test
     fun `onboarding in English`() {
         capture("onboarding_en", darkTheme = false) {
-            OnboardingScreen(liteMode = true, onFinish = {})
+            OnboardingScreen(liteMode = true, onFinish = {}, quoteSeed = 42)
         }
     }
 
     @Test
     fun `onboarding in English dark`() {
         capture("onboarding_en_dark", darkTheme = true) {
-            OnboardingScreen(liteMode = true, onFinish = {})
+            OnboardingScreen(liteMode = true, onFinish = {}, quoteSeed = 42)
         }
     }
 }
@@ -31,21 +31,21 @@ class OnboardingScreenshotEs : ScreenshotTestBase() {
     @Test
     fun `onboarding in Spanish`() {
         capture("onboarding_es", darkTheme = false) {
-            OnboardingScreen(liteMode = true, onFinish = {})
+            OnboardingScreen(liteMode = true, onFinish = {}, quoteSeed = 42)
         }
     }
 
     @Test
     fun `onboarding second page in Spanish`() {
         capture("onboarding_es_page2", darkTheme = false) {
-            OnboardingScreen(liteMode = true, onFinish = {}, initialPage = 1)
+            OnboardingScreen(liteMode = true, onFinish = {}, initialPage = 1, quoteSeed = 42)
         }
     }
 
     @Test
     fun `onboarding third page in Spanish`() {
         capture("onboarding_es_page3", darkTheme = false) {
-            OnboardingScreen(liteMode = true, onFinish = {}, initialPage = 2)
+            OnboardingScreen(liteMode = true, onFinish = {}, initialPage = 2, quoteSeed = 42)
         }
     }
 }
@@ -55,7 +55,7 @@ class OnboardingScreenshotPtBr : ScreenshotTestBase() {
     @Test
     fun `onboarding in Portuguese`() {
         capture("onboarding_pt-BR", darkTheme = false) {
-            OnboardingScreen(liteMode = true, onFinish = {})
+            OnboardingScreen(liteMode = true, onFinish = {}, quoteSeed = 42)
         }
     }
 }
@@ -65,7 +65,7 @@ class OnboardingScreenshotFr : ScreenshotTestBase() {
     @Test
     fun `onboarding in French`() {
         capture("onboarding_fr", darkTheme = false) {
-            OnboardingScreen(liteMode = true, onFinish = {})
+            OnboardingScreen(liteMode = true, onFinish = {}, quoteSeed = 42)
         }
     }
 }
