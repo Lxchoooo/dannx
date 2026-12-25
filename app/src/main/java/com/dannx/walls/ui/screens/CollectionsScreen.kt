@@ -92,6 +92,8 @@ import com.dannx.walls.ui.components.animateItemMotion
 import com.dannx.walls.ui.components.subtleCardBorder
 import com.dannx.walls.ui.components.wallpaperThumbRequest
 import com.dannx.walls.ui.theme.LocalLiteMode
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 private val CollectionCardScrim = Brush.verticalGradient(
     colors = listOf(

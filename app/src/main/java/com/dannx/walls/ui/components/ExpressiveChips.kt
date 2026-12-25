@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import kotlin.math.roundToInt
 
 // El morph solo usa porcentajes enteros entre 32 y 50: se cachean las formas

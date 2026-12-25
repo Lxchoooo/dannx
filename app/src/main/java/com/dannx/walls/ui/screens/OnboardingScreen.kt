@@ -99,6 +99,8 @@ import com.dannx.walls.ui.components.scallopedBadgeShape
 import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs

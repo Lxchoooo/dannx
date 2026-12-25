@@ -71,6 +71,8 @@ import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import kotlinx.coroutines.delay
 
 private val TrayEdgeFade = 10.dp

@@ -95,6 +95,8 @@ import com.dannx.walls.update.UpdateNotifier
 import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.formatFileSize
 import com.dannx.walls.util.openUrl
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 /**
  * Ajustes de la app: apariencia, comportamiento, caché y datos generales.

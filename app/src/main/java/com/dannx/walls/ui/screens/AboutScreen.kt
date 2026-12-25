@@ -48,6 +48,8 @@ import com.dannx.walls.BuildConfig
 import com.dannx.walls.R
 import com.dannx.walls.util.AppLinks
 import com.dannx.walls.util.openUrl
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 /**
  * Información de la app, enlaces públicos y avisos de licencias. No usa

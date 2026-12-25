@@ -170,6 +170,8 @@ import com.dannx.walls.ui.theme.LocalLiteMode
 import com.dannx.walls.ui.LocalDockBottomSpace
 import com.dannx.walls.ui.LocalTabScroll
 import com.dannx.walls.ui.LocalWindowSizeClass
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect

@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 
 /** Una pestaña de la barra flotante. */
 data class DockItem(

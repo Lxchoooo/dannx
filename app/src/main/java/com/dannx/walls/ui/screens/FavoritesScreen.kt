@@ -73,6 +73,8 @@ import com.dannx.walls.ui.components.animateItemMotion
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
+import com.dannx.walls.util.DannXHaptic
+import com.dannx.walls.util.perform
 import java.util.Locale
 
 @Composable
