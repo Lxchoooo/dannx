@@ -662,7 +662,6 @@ private fun PageContent(
                         )
                     }
                 }
-            }
             if (index > 0) {
                 Spacer(Modifier.height(24.dp))
                 Reveal(intro, start = 0.42f, end = 0.98f, rise = 10f) {
