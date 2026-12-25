@@ -182,6 +182,7 @@ data class UiState(
     val rotation: RotationSettings = RotationSettings(),
     val widgetSettings: WidgetSettings = WidgetSettings.DEFAULT,
     val syncWithWallpaper: Boolean = true,
+    val greetingPhrasesEnabled: Boolean = true,
 ) {
     // Las listas derivadas se calculan una sola vez por instancia de estado.
     // Antes eran getters: cada lectura volvía a filtrar y ordenar, y los

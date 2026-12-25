@@ -14,6 +14,7 @@ import com.dannx.walls.data.ColorPaletteStyle
 import com.dannx.walls.data.LiveMotion
 import com.dannx.walls.data.ThemeMode
 import com.dannx.walls.data.WALLPAPER_COLOR_SEED
+import com.dannx.walls.util.GreetingQuotes
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.currentSystemWallpaperId
 import com.dannx.walls.data.placeholderColorWith
@@ -92,6 +93,31 @@ class AppearanceController(
     fun setSyncWithWallpaper(enabled: Boolean) {
         appearance.saveSyncWithWallpaper(enabled)
         state.update { it.copy(syncWithWallpaper = enabled) }
+    }
+
+    fun setGreetingPhrasesEnabled(enabled: Boolean) {
+        appearance.saveGreetingPhrasesEnabled(enabled)
+        state.update { it.copy(greetingPhrasesEnabled = enabled) }
+    }
+
+    /**
+     * Siguiente índice del pool de frases para la franja actual. Bolsa
+     * barajada persistente: no repite hasta agotar la franja, y al abrir
+     * otra franja sigue la misma semilla con su propio orden.
+     */
+    fun nextGreetingIndex(poolSize: Int): Int {
+        if (poolSize <= 0) return 0
+        val pool = GreetingQuotes.indicesFor(GreetingQuotes.currentBucket(), poolSize)
+        if (pool.isEmpty()) return 0
+        var seed = appearance.greetingSeed()
+        var index = appearance.greetingIndex()
+        if (seed == 0L || index >= pool.size) {
+            seed = System.nanoTime()
+            index = 0
+        }
+        val picked = GreetingQuotes.shuffledBag(pool, seed)[index]
+        appearance.saveGreetingState(seed, index + 1)
+        return picked
     }
 
     /**

@@ -24,7 +24,9 @@ interface AppearanceStore {
     fun contrastLevel(): ColorContrast
     fun amoled(): Boolean
     fun syncWithWallpaper(): Boolean
-
+    fun greetingPhrasesEnabled(): Boolean
+    fun greetingSeed(): Long
+    fun greetingIndex(): Int
     /** Color dominante del último fondo aplicado desde DannX. */
     fun activeWallpaperColor(): String
 
@@ -42,7 +44,8 @@ interface AppearanceStore {
     fun saveContrastLevel(level: ColorContrast)
     fun saveAmoled(enabled: Boolean)
     fun saveSyncWithWallpaper(enabled: Boolean)
-    fun saveActiveWallpaper(color: String, systemWallpaperId: Int)
+    fun saveGreetingPhrasesEnabled(enabled: Boolean)
+    fun saveGreetingState(seed: Long, index: Int)    fun saveActiveWallpaper(color: String, systemWallpaperId: Int)
     fun clearActiveWallpaper()
     fun reset()
 }
@@ -87,6 +90,13 @@ class AppearancePrefs(context: Context) : AppearanceStore {
 
     override fun syncWithWallpaper(): Boolean = prefs.getBoolean(KEY_SYNC_WALLPAPER, true)
 
+    override fun greetingPhrasesEnabled(): Boolean =
+        prefs.getBoolean(KEY_GREETING_PHRASES, true)
+
+    override fun greetingSeed(): Long = prefs.getLong(KEY_GREETING_SEED, 0L)
+
+    override fun greetingIndex(): Int = prefs.getInt(KEY_GREETING_INDEX, 0)
+
     override fun activeWallpaperColor(): String =
         prefs.getString(KEY_ACTIVE_WALLPAPER_COLOR, null).orEmpty()
 
@@ -129,6 +139,17 @@ class AppearancePrefs(context: Context) : AppearanceStore {
         prefs.edit { putBoolean(KEY_SYNC_WALLPAPER, enabled) }
     }
 
+    override fun saveGreetingPhrasesEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GREETING_PHRASES, enabled) }
+    }
+
+    override fun saveGreetingState(seed: Long, index: Int) {
+        prefs.edit {
+            putLong(KEY_GREETING_SEED, seed)
+            putInt(KEY_GREETING_INDEX, index)
+        }
+    }
+
     override fun saveActiveWallpaper(color: String, systemWallpaperId: Int) {
         prefs.edit {
             putString(KEY_ACTIVE_WALLPAPER_COLOR, color)
@@ -160,6 +181,9 @@ class AppearancePrefs(context: Context) : AppearanceStore {
         private const val KEY_CONTRAST = "contrast_level"
         private const val KEY_AMOLED = "amoled"
         private const val KEY_SYNC_WALLPAPER = "sync_with_wallpaper"
+        private const val KEY_GREETING_PHRASES = "greeting_phrases"
+        private const val KEY_GREETING_SEED = "greeting_seed"
+        private const val KEY_GREETING_INDEX = "greeting_index"
         private const val KEY_ACTIVE_WALLPAPER_COLOR = "active_wallpaper_color"
         private const val KEY_ACTIVE_SYSTEM_WALLPAPER_ID = "active_system_wallpaper_id"
     }
@@ -176,6 +200,9 @@ class InMemoryAppearanceStore(
     private var pureBlack: Boolean = false,
     private var motion: LiveMotion = LiveMotion.NORMAL,
     private var syncWallpaper: Boolean = true,
+    private var greetingEnabled: Boolean = true,
+    private var greetingSeed: Long = 0L,
+    private var greetingIndex: Int = 0,
     private var activeColor: String = "",
     private var activeSystemId: Int = -1,
 ) : AppearanceStore {
@@ -196,6 +223,12 @@ class InMemoryAppearanceStore(
     override fun amoled(): Boolean = pureBlack
 
     override fun syncWithWallpaper(): Boolean = syncWallpaper
+
+    override fun greetingPhrasesEnabled(): Boolean = greetingEnabled
+
+    override fun greetingSeed(): Long = greetingSeed
+
+    override fun greetingIndex(): Int = greetingIndex
 
     override fun activeWallpaperColor(): String = activeColor
 
@@ -237,6 +270,15 @@ class InMemoryAppearanceStore(
         syncWallpaper = enabled
     }
 
+    override fun saveGreetingPhrasesEnabled(enabled: Boolean) {
+        greetingEnabled = enabled
+    }
+
+    override fun saveGreetingState(seed: Long, index: Int) {
+        greetingSeed = seed
+        greetingIndex = index
+    }
+
     override fun saveActiveWallpaper(color: String, systemWallpaperId: Int) {
         activeColor = color
         activeSystemId = systemWallpaperId
@@ -257,6 +299,9 @@ class InMemoryAppearanceStore(
         pureBlack = false
         motion = LiveMotion.NORMAL
         syncWallpaper = true
+        greetingEnabled = true
+        greetingSeed = 0L
+        greetingIndex = 0
         activeColor = ""
         activeSystemId = -1
     }
