@@ -629,11 +629,12 @@ private fun PageContent(
                         }
                     }
                 }
-                AnimatedVisibility(
-                    visible = showAuthor,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset(y = 10.dp),
+            }
+            AnimatedVisibility(
+                visible = showAuthor,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .offset(y = (-10).dp),
                     enter = fadeIn(Motion.fade<Float>(reduceMotion, MotionDuration.Medium)) +
                         slideInVertically(
                             animationSpec = Motion.spatial<IntOffset>(reduceMotion),
