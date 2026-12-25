@@ -39,11 +39,12 @@ Out of scope: issues in third-party services, the Android system, or other apps.
 - There are no write deploy keys; pushes use GitHub tokens.
 - Session tokens live in private preferences excluded from device backups.
 - The release APK does not include debug logs.
-- CI runs dependency review and Gradle wrapper validation, and is configured for
-  CodeQL. CodeQL currently cannot analyze the project: its Kotlin extractor
-  rejects Kotlin 2.5.0 until the bundle that supports it ships
-  (github/codeql#23167). The job stays visible and red until then. Releases
-  publish a SHA-256 checksum and a build provenance attestation.
+- CI runs dependency review and Gradle wrapper validation, and CodeQL
+  analyzes the Kotlin sources on `main` and weekly. Its extractor still
+  rejects Kotlin 2.5.0 (github/codeql#23167), so the CodeQL runner alone
+  builds with a supported Kotlin while the app keeps the catalog version;
+  the job is green again (verified 2026-12-25). Releases publish a
+  SHA-256 checksum and a build provenance attestation.
 
 The full checklist, including the GitHub settings that are applied outside the
 repository, lives in

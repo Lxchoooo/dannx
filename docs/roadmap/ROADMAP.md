@@ -13,6 +13,30 @@ maintain them.
 - **Planned**: accepted, but not started.
 - **Exploring**: needs a design decision first.
 
+## 1.9.8
+
+- [x] **Visually similar wallpapers** on the detail screen by perceptual
+      hash, labelled "Similar" and topped up by tags or category.
+- [x] **Widget redesign**: expressive silhouettes, real preview at
+      placement, reconfigurable from the launcher, and the rendered
+      image kept under the home-screen size budget.
+- [x] **Update announcements** on launch on every screen, plus a
+      background check every 12 hours with a postponable notification.
+- [x] **Theme follows an applied wallpaper** from DannX to the home
+      screen immediately, and the editor blur on a native Rust core.
+- [x] Changelog, release notes and the `main` version fallback prepared
+      for `v1.9.8`.
+
+## 1.9.7
+
+- [x] **Expressive colour tray** under the search bar, shared edge fade
+      on the category row, and a dominant-colour pill on the detail.
+- [x] **Automatic rotation** by a periodic worker.
+- [x] **Portable JSON backup** without session tokens.
+- [x] **Widget source per instance** at placement time.
+- [x] Theme following external wallpaper changes live.
+- [x] Tag and publish `v1.9.7`.
+
 ## 1.9.0
 
 - [x] **Update banner on launch**, with Download, Later and a shortcut to

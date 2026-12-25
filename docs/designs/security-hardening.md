@@ -8,9 +8,10 @@ pending.
 
 - **CodeQL** is configured to analyse `java-kotlin` with a real build
   (`assembleDebug`) on `main` and weekly (not on pull requests). Its Kotlin
-  extractor currently rejects Kotlin 2.5.0, so the job fails until the
-  supporting bundle ships (github/codeql#23167); it is left visible and red on
-  purpose.
+  extractor still rejects Kotlin 2.5.0 (github/codeql#23167), so only the
+  CodeQL runner downgrades Kotlin to a supported version in
+  `gradle/libs.versions.toml`; the app build keeps the catalog version. The
+  job is green again with this setup (verified on `main`, 2026-12-25).
 - **Dependency review** blocks pull requests that introduce high-severity
   vulnerabilities and posts a summary in the PR.
 - **Gradle wrapper validation** checks `gradle-wrapper.jar` in every job that
@@ -74,8 +75,10 @@ gh api repos/Lxchoooo/dannx/dependabot/alerts
 
 - CodeQL needs a real Kotlin build; `build-mode: none` does not analyse Kotlin.
 - As of 2026-12-20, CodeQL's Kotlin extractor supports versions below 2.4.30,
-  so the Kotlin 2.5.0 build fails the CodeQL job (nightly bundle included).
-  Re-check when CodeQL 2.27.8 or newer is available.
+  so the Kotlin 2.5.0 build cannot be analysed directly (the nightly bundle
+  did not help either). The workflow therefore rewrites the catalog to
+  Kotlin 2.4.21 in its own runner only, which keeps the job green; drop the
+  rewrite when CodeQL 2.27.8 or newer ships Kotlin 2.5 support.
 - Dependency review only runs on pull requests, so it does not add time to
   `main` releases.
 - The attestation proves which repository, commit and workflow produced the APK;

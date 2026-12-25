@@ -6,6 +6,57 @@ the repository history.
 
 ## Unreleased
 
+## v1.9.8
+
+### Detail and similar wallpapers
+
+- The related row now leads with wallpapers that look alike, found by
+  perceptual hash on the server and labelled "Similar"; when there are
+  fewer than usual it tops up with the current tags or category.
+- Related cards load over their dominant colour, and an edited bitmap
+  keeps its colours when it is applied.
+
+### Widget
+
+- Expressive silhouettes and a redesigned placement screen with a real
+  wallpaper preview; the source still defaults to your widget settings.
+- The widget can be reconfigured from the launcher without removing it,
+  and its rendered image stays under the size budget the home screen
+  accepts, so it no longer comes up blank.
+
+### Updates
+
+- A published release is announced on launch on every screen.
+- A background check every 12 hours posts a notification when a new
+  version is out (only with notification permission), with a postpone
+  action.
+
+### Theme and editor
+
+- Applying a wallpaper to the home screen from DannX feeds the theme
+  colour immediately; applying to the lock screen does not move the
+  active theme.
+- The editor's progressive blur runs on a native Rust core, with the
+  Kotlin path kept as a fallback.
+
+### Fixes
+
+- The daily wallpaper card reloads when the local date changes, and
+  detail lookups fetch ids in chunks instead of truncating at 100.
+- The colour pill under the search bar scales with its label, the fake
+  home dots are gone, and the category picker is virtualised so long
+  lists stay smooth.
+
+### Privacy and internal work
+
+- Session values stored by older builds are migrated to encrypted
+  storage on read, storage upload paths are validated, and backup
+  imports are capped in size.
+- Dead actions and resources from the home/navigation cleanup were
+  removed, the baseline profile was regenerated, instrumented tests
+  also run nightly, and CodeQL analyses with a supported Kotlin in its
+  own runner while the app keeps building with the catalog version.
+
 ## v1.9.7
 
 ### Search and colours

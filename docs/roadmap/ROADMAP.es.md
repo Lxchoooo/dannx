@@ -13,6 +13,30 @@ están probados y cuando hay tiempo para mantenerlos.
 - **Planeado**: aceptado, pero sin empezar.
 - **Explorando**: necesita una decisión de diseño primero.
 
+## 1.9.8
+
+- [x] **Fondos visualmente parecidos** en el detalle por hash perceptual,
+      etiquetados «Similares» y completados por etiquetas o categoría.
+- [x] **Rediseño del widget**: siluetas expresivas, vista previa real al
+      colocarlo, reconfigurable desde el launcher y la imagen renderizada
+      dentro del presupuesto de tamaño de la pantalla de inicio.
+- [x] **Avisos de actualización** al abrir en todas las pantallas, más un
+      chequeo en segundo plano cada 12 horas con notificación posponible.
+- [x] **El tema sigue al fondo aplicado** desde DannX a la pantalla de
+      inicio al instante, y el desenfoque del editor sobre un núcleo Rust.
+- [x] Changelog, notas de release y la versión de respaldo de `main`
+      preparados para `v1.9.8`.
+
+## 1.9.7
+
+- [x] **Bandeja de colores expresiva** bajo el buscador, desvanecido
+      compartido en categorías y píldora del color dominante en el detalle.
+- [x] **Rotación automática** por un worker periódico.
+- [x] **Backup JSON portable** sin tokens de sesión.
+- [x] **Fuente del widget por instancia** al colocarlo.
+- [x] El tema sigue en vivo los cambios de fondo externos.
+- [x] Tag y publicación de `v1.9.7`.
+
 ## 1.9.0
 
 - [x] **Cartel de actualización al abrir**, con Descargar, Más tarde y un
