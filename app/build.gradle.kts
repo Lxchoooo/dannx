@@ -74,9 +74,9 @@ android {
             }
             2
         }
-        // Fallback para builds locales y de `main`: tras publicar v1.9.4
+        // Fallback para builds locales y de `main`: tras publicar v1.9.7
         // apunta a la próxima versión (ver RELEASING.md).
-        versionName = configValue("VERSION_NAME").ifBlank { "1.9.7" }
+        versionName = configValue("VERSION_NAME").ifBlank { "1.9.8" }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

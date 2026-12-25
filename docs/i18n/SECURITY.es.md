@@ -41,10 +41,11 @@ otras apps.
 - Los tokens de sesión viven en preferencias privadas excluidas de los backups
   del dispositivo.
 - El APK de release no incluye logs de depuración.
-- CI corre dependency review y validación del wrapper de Gradle, y está
-  configurado para CodeQL. CodeQL por ahora no puede analizar el proyecto: su
-  extractor de Kotlin rechaza Kotlin 2.5.0 hasta que salga el bundle que lo
-  soporta (github/codeql#23167). El job queda visible y en rojo hasta entonces.
+- CI corre dependency review y validación del wrapper de Gradle, y CodeQL
+  analiza las fuentes Kotlin en `main` y semanalmente. Su extractor todavía
+  rechaza Kotlin 2.5.0 (github/codeql#23167), así que solo el runner de
+  CodeQL compila con un Kotlin compatible mientras la app mantiene la
+  versión del catálogo; el job volvió a verde (verificado 2026-12-25).
   Los releases publican un checksum SHA-256 y una atestación de procedencia.
 
 La checklist completa, incluidas las opciones de GitHub que se aplican fuera del
