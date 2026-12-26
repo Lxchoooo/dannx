@@ -59,13 +59,20 @@ def main() -> None:
         small = master.resize((size, size), Image.LANCZOS)
         gray = ImageOps.grayscale(small)
         alpha = gray.point(lambda v: max(0, min(255, (v - 4) * 24)))
-        alpha = alpha.filter(ImageFilter.GaussianBlur(radius=1.5))
+        alpha = alpha.filter(ImageFilter.GaussianBlur(radius=max(0.6, size / 176)))
         # Relleno cromado: la silueta cerrada lleva un gradiente claro y
         # el cuero va encima al 62%, para que el DX se lea sobre
         # cualquier wallpaper sin dejar de ser el logo original.
+        # Radios proporcionales al tamaño: fijos, destruyen los
+        # contadores a 48dp.
+        def odd(value: float) -> int:
+            n = max(1, round(value))
+            return n if n % 2 == 1 else n + 1
+
         sil = gray.point(lambda v: max(0, min(255, (v - 4) * 10)))
-        sil = sil.filter(ImageFilter.GaussianBlur(radius=4))
-        sil = sil.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(7))
+        sil = sil.filter(ImageFilter.GaussianBlur(radius=max(1.0, size / 66)))
+        close = odd(size / 38)
+        sil = sil.filter(ImageFilter.MaxFilter(close)).filter(ImageFilter.MinFilter(close))
         sil = sil.point(lambda v: 255 if v > 80 else 0)
         grad = Image.new("RGBA", small.size, (0, 0, 0, 0))
         gd = ImageDraw.Draw(grad)
@@ -78,9 +85,10 @@ def main() -> None:
         rgba.putalpha(alpha.point(lambda v: v * 62 // 100))
         # Halo suave dilatado detras de la letra: mantiene la lectura
         # sobre wallpapers claros y oscuros por igual.
-        halo_alpha = alpha.filter(ImageFilter.MaxFilter(9))
-        halo_alpha = halo_alpha.filter(ImageFilter.GaussianBlur(radius=2))
-        halo_alpha = halo_alpha.point(lambda v: v * 45 // 100)
+        halo_alpha = alpha.filter(ImageFilter.MaxFilter(odd(size / 29)))
+        halo_alpha = halo_alpha.filter(ImageFilter.GaussianBlur(radius=max(0.5, size / 132)))
+        halo_strength = min(1.0, size / 160)
+        halo_alpha = halo_alpha.point(lambda v: int(v * 0.45 * halo_strength))
         halo = Image.new("RGBA", rgba.size, (255, 255, 255, 0))
         halo.putalpha(halo_alpha)
         canvas = Image.new("RGBA", rgba.size, (0, 0, 0, 0))
@@ -89,14 +97,14 @@ def main() -> None:
         canvas.alpha_composite(rgba)
         return canvas
 
-    # Legacy: logo transparente a pantalla completa (centrado al 78%
+    # Legacy: logo transparente a pantalla completa (centrado al 86%
     # para que la mascara del launcher no lo corte); el fondo lo aporta
     # el wallpaper del usuario a traves del adaptativo.
     for density, size in LEGACY.items():
         out_dir = RES / f"mipmap-{density}"
         out_dir.mkdir(parents=True, exist_ok=True)
         icon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        logo_size = round(size * 0.78)
+        logo_size = round(size * 0.86)
         logo_rgba = transparent_logo(logo_size)
         icon.alpha_composite(
             logo_rgba,
