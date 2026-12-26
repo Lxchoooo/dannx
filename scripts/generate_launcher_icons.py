@@ -49,10 +49,34 @@ def main() -> None:
 
     master = square_centered(Image.open(MASTER).convert("RGB"))
 
+    def transparent_logo(size: int) -> Image.Image:
+        """Logo con fondo transparente: el alpha sale de la luminancia.
+
+        El master es cuero casi negro sobre negro puro, asi que el negro
+        se vuelve transparente y el cuero/cromo quedan sólidos (rampa
+        pronunciada + leve blur solo sobre el alpha para no serruchar).
+        """
+        small = master.resize((size, size), Image.LANCZOS)
+        gray = ImageOps.grayscale(small)
+        alpha = gray.point(lambda v: max(0, min(255, (v - 4) * 24)))
+        alpha = alpha.filter(ImageFilter.GaussianBlur(radius=1.5))
+        rgba = small.convert("RGBA")
+        rgba.putalpha(alpha)
+        return rgba
+
+    # Legacy: logo transparente compuesto sobre el color de fondo a
+    # pantalla completa (centrado al 78% para que la mascara no lo corte).
     for density, size in LEGACY.items():
         out_dir = RES / f"mipmap-{density}"
         out_dir.mkdir(parents=True, exist_ok=True)
-        icon = master.resize((size, size), Image.LANCZOS)
+        icon = Image.new("RGB", (size, size), (255, 122, 26))
+        logo_size = round(size * 0.78)
+        logo_rgba = transparent_logo(logo_size)
+        icon.paste(
+            logo_rgba,
+            ((size - logo_size) // 2, (size - logo_size) // 2),
+            logo_rgba,
+        )
         icon.save(out_dir / "ic_launcher.png", optimize=True)
         icon.save(out_dir / "ic_launcher_round.png", optimize=True)
         print(f"legacy {density}: {size}px")
@@ -60,17 +84,21 @@ def main() -> None:
     drawable = RES / "drawable-xxxhdpi"
     drawable.mkdir(parents=True, exist_ok=True)
 
-    foreground = Image.new("RGB", (ADAPTIVE, ADAPTIVE), (0, 0, 0))
-    logo = master.resize((FOREGROUND_SIZE, FOREGROUND_SIZE), Image.LANCZOS)
+    # Adaptativo: foreground transparente (el fondo lo pone el color del
+    # recurso ic_launcher_background) con el logo en la zona segura.
+    logo = transparent_logo(FOREGROUND_SIZE)
+    foreground = Image.new("RGBA", (ADAPTIVE, ADAPTIVE), (0, 0, 0, 0))
     offset = (ADAPTIVE - FOREGROUND_SIZE) // 2
-    foreground.paste(logo, (offset, offset))
+    foreground.alpha_composite(logo, (offset, offset))
     foreground.save(drawable / "ic_launcher_foreground.png", optimize=True)
 
-    # Misma imagen como drawable común para usos dentro de la app
-    # (p. ej. Acerca de): el ícono adaptativo no carga en Robolectric.
+    # Misma imagen transparente como drawable común para usos dentro de
+    # la app (p. ej. Acerca de): el ícono adaptativo no carga en Robolectric.
     nodpi = RES / "drawable-nodpi"
     nodpi.mkdir(parents=True, exist_ok=True)
     foreground.save(nodpi / "logo_mark.png", optimize=True)
+    # La silueta monocromatica se deriva del logo RGB redimensionado.
+    logo = master.resize((FOREGROUND_SIZE, FOREGROUND_SIZE), Image.LANCZOS)
 
     # Silueta monocromatica: el cuero oscuro apenas se separa del fondo
     # negro, asi que el alpha sale del brillo del filo cromado, suavizado.
