@@ -11,8 +11,9 @@ licences are reproduced here as required by their terms.
 
 - **Licence:** SIL Open Font License 1.1. See [`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt).
 - **Source:** Google Fonts (`fonts.gstatic.com`).
-- **Modified:** no. The three static weights (regular, medium, bold) are the
-  original files served by the Google Fonts API.
+- **Modified:** yes. Static instances at expanded widths (display 118,
+  headline 114, title 110, body 104) instanced from the variable font and
+  subset to Latin by `scripts/generate_font_instances.py` (fonttools).
 
 ## Libraries
 
