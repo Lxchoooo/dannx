@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -547,7 +548,9 @@ fun HomeScreen(
                                             )
                                     },
                                     label = "homeGreeting",
-                                    modifier = Modifier.clickable {
+                                    modifier = Modifier
+                                        .heightIn(min = 52.dp)
+                                        .clickable {
                                         greetingIndex = onNextGreetingIndex(quoteTexts.size)
                                         homeHaptics.perform(DannXHaptic.Tick)
                                     },
@@ -557,7 +560,7 @@ fun HomeScreen(
                                         text = quoteTexts[safePos],
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
+                                        maxLines = 3,
                                         modifier = Modifier.semantics {
                                             contentDescription =
                                                 "${quoteTexts[safePos]}. ${quoteAuthors[safePos]}"

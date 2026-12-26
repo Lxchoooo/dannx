@@ -6,7 +6,7 @@ the repository history.
 
 ## Unreleased
 
-## v1.9.8
+## v2.0.0
 
 ### Detail and similar wallpapers
 
@@ -49,6 +49,18 @@ the repository history.
   confirm and reject instead of one buzz for everything).
 - Swipe sideways on the detail photo to move to the previous or next
   wallpaper, with resistance while dragging and a spring back.
+
+### First run and branding
+
+- The welcome is now five literary pages drawn at random from a pool of
+  twenty public-domain quotes per language; long-press a quote to reveal
+  its author in a sliding banner.
+- A sixth setup page asks for the notification permission inside the
+  welcome, so the system dialog no longer interrupts Home.
+- Home greeting: the line under the title rotates quotes by time of day
+  (tap it for the next one; toggle in Settings), Morphe-style.
+- New DX monogram logo across launcher (adaptive, legacy and monochrome
+  themed), splash, and About.
 
 ### Fixes
 

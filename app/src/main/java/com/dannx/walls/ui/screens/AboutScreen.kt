@@ -101,7 +101,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Image(
-                            painter = painterResource(R.mipmap.ic_launcher),
+                            painter = painterResource(R.drawable.logo_mark),
                             contentDescription = null,
                             modifier = Modifier
                                 .size(72.dp)

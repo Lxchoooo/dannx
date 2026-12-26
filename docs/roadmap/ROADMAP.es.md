@@ -13,7 +13,7 @@ están probados y cuando hay tiempo para mantenerlos.
 - **Planeado**: aceptado, pero sin empezar.
 - **Explorando**: necesita una decisión de diseño primero.
 
-## 1.9.8
+## 2.0.0
 
 - [x] **Fondos visualmente parecidos** en el detalle por hash perceptual,
       etiquetados «Similares» y completados por etiquetas o categoría.
@@ -25,10 +25,17 @@ están probados y cuando hay tiempo para mantenerlos.
 - [x] **El tema sigue al fondo aplicado** desde DannX a la pantalla de
       inicio al instante, y el desenfoque del editor sobre un núcleo Rust.
 - [x] Changelog, notas de release y la versión de respaldo de `main`
-      preparados para `v1.9.8`.
+      preparados para `v2.0.0`.
 - [x] **Pasada de motion expresivo**: vuelo compartido con resorte,
       spring y escala entre pestañas, morph de esquinas en tarjetas,
       háptica semántica y navegación por swipe en el detalle.
+- [x] **Bienvenida literaria**: pool aleatorio de citas clásicas por
+      instalación con autor oculto tras presión larga, más pantalla de
+      permiso de notificaciones dentro del setup.
+- [x] **Saludo en Inicio**: cita rotativa bajo el título según la hora
+      del día, con interruptor en Ajustes.
+- [x] **Logo DX nuevo**: íconos adaptativos/legacy/monocromáticos
+      temáticos, splash y Acerca de.
 
 ## 1.9.7
 

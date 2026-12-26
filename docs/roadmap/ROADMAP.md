@@ -13,7 +13,7 @@ maintain them.
 - **Planned**: accepted, but not started.
 - **Exploring**: needs a design decision first.
 
-## 1.9.8
+## 2.0.0
 
 - [x] **Visually similar wallpapers** on the detail screen by perceptual
       hash, labelled "Similar" and topped up by tags or category.
@@ -25,10 +25,17 @@ maintain them.
 - [x] **Theme follows an applied wallpaper** from DannX to the home
       screen immediately, and the editor blur on a native Rust core.
 - [x] Changelog, release notes and the `main` version fallback prepared
-      for `v1.9.8`.
+      for `v2.0.0`.
 - [x] **Expressive motion pass**: spring shared flight, tab spring and
       scale, card corner morph, semantic haptics, and swipe navigation
       on the detail photo.
+- [x] **Literary welcome**: random classic-quote pool per install with a
+      long-press author reveal, plus a notification-permission page
+      inside the setup.
+- [x] **Home greeting**: rotating quote under the title by time of day,
+      with a Settings toggle.
+- [x] **New DX logo**: adaptive/black, legacy and monochrome themed
+      icons, splash and About.
 
 ## 1.9.7
 

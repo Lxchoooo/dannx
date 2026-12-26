@@ -9,6 +9,7 @@ Salidas:
 - mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png (+ _round)
 - drawable-xxxhdpi/ic_launcher_foreground.png (adaptativo, zona segura)
 - drawable-xxxhdpi/ic_launcher_monochrome.png (silueta para temas)
+- drawable-nodpi/logo_mark.png (misma imagen para usos dentro de la app)
 
 Requiere Pillow: pip install pillow
 """
@@ -64,7 +65,12 @@ def main() -> None:
     offset = (ADAPTIVE - FOREGROUND_SIZE) // 2
     foreground.paste(logo, (offset, offset))
     foreground.save(drawable / "ic_launcher_foreground.png", optimize=True)
-    print("adaptive foreground: 432px, logo al 61%")
+
+    # Misma imagen como drawable común para usos dentro de la app
+    # (p. ej. Acerca de): el ícono adaptativo no carga en Robolectric.
+    nodpi = RES / "drawable-nodpi"
+    nodpi.mkdir(parents=True, exist_ok=True)
+    foreground.save(nodpi / "logo_mark.png", optimize=True)
 
     # Silueta monocromatica: el cuero oscuro apenas se separa del fondo
     # negro, asi que el alpha sale del brillo del filo cromado, suavizado.
