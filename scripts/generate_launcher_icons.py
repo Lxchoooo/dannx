@@ -16,7 +16,7 @@ Requiere Pillow: pip install pillow
 import argparse
 from pathlib import Path
 
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "app" / "src" / "main" / "res"
@@ -60,8 +60,22 @@ def main() -> None:
         gray = ImageOps.grayscale(small)
         alpha = gray.point(lambda v: max(0, min(255, (v - 4) * 24)))
         alpha = alpha.filter(ImageFilter.GaussianBlur(radius=1.5))
+        # Relleno cromado: la silueta cerrada lleva un gradiente claro y
+        # el cuero va encima al 62%, para que el DX se lea sobre
+        # cualquier wallpaper sin dejar de ser el logo original.
+        sil = gray.point(lambda v: max(0, min(255, (v - 4) * 10)))
+        sil = sil.filter(ImageFilter.GaussianBlur(radius=4))
+        sil = sil.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(7))
+        sil = sil.point(lambda v: 255 if v > 80 else 0)
+        grad = Image.new("RGBA", small.size, (0, 0, 0, 0))
+        gd = ImageDraw.Draw(grad)
+        for y in range(small.height):
+            t = y / max(1, small.height - 1)
+            c = tuple(int(a + (b - a) * t) for a, b in zip((248, 248, 250), (138, 138, 145)))
+            gd.line([(0, y), (small.width, y)], fill=c + (255,))
+        grad.putalpha(sil)
         rgba = small.convert("RGBA")
-        rgba.putalpha(alpha)
+        rgba.putalpha(alpha.point(lambda v: v * 62 // 100))
         # Halo suave dilatado detras de la letra: mantiene la lectura
         # sobre wallpapers claros y oscuros por igual.
         halo_alpha = alpha.filter(ImageFilter.MaxFilter(9))
@@ -71,6 +85,7 @@ def main() -> None:
         halo.putalpha(halo_alpha)
         canvas = Image.new("RGBA", rgba.size, (0, 0, 0, 0))
         canvas.alpha_composite(halo)
+        canvas.alpha_composite(grad)
         canvas.alpha_composite(rgba)
         return canvas
 
