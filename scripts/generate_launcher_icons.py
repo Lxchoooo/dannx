@@ -62,20 +62,30 @@ def main() -> None:
         alpha = alpha.filter(ImageFilter.GaussianBlur(radius=1.5))
         rgba = small.convert("RGBA")
         rgba.putalpha(alpha)
-        return rgba
+        # Halo suave dilatado detras de la letra: mantiene la lectura
+        # sobre wallpapers claros y oscuros por igual.
+        halo_alpha = alpha.filter(ImageFilter.MaxFilter(9))
+        halo_alpha = halo_alpha.filter(ImageFilter.GaussianBlur(radius=2))
+        halo_alpha = halo_alpha.point(lambda v: v * 45 // 100)
+        halo = Image.new("RGBA", rgba.size, (255, 255, 255, 0))
+        halo.putalpha(halo_alpha)
+        canvas = Image.new("RGBA", rgba.size, (0, 0, 0, 0))
+        canvas.alpha_composite(halo)
+        canvas.alpha_composite(rgba)
+        return canvas
 
-    # Legacy: logo transparente compuesto sobre el color de fondo a
-    # pantalla completa (centrado al 78% para que la mascara no lo corte).
+    # Legacy: logo transparente a pantalla completa (centrado al 78%
+    # para que la mascara del launcher no lo corte); el fondo lo aporta
+    # el wallpaper del usuario a traves del adaptativo.
     for density, size in LEGACY.items():
         out_dir = RES / f"mipmap-{density}"
         out_dir.mkdir(parents=True, exist_ok=True)
-        icon = Image.new("RGB", (size, size), (255, 122, 26))
+        icon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         logo_size = round(size * 0.78)
         logo_rgba = transparent_logo(logo_size)
-        icon.paste(
+        icon.alpha_composite(
             logo_rgba,
             ((size - logo_size) // 2, (size - logo_size) // 2),
-            logo_rgba,
         )
         icon.save(out_dir / "ic_launcher.png", optimize=True)
         icon.save(out_dir / "ic_launcher_round.png", optimize=True)
