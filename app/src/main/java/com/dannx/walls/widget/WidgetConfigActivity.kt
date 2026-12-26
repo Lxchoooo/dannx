@@ -444,7 +444,7 @@ private fun WidgetPreviewImage(
     val shapeLabel = stringResource(shape.labelRes())
     val description = stringResource(R.string.widget_preview_description, shapeLabel, title)
     val typeface = remember(context) {
-        ResourcesCompat.getFont(context, R.font.google_sans_flex_bold)
+        ResourcesCompat.getFont(context, R.font.google_sans_flex_body_bold)
     }
     val gradient = remember(scheme.primary, scheme.secondary, scheme.tertiary) {
         intArrayOf(

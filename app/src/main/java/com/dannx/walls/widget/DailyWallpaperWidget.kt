@@ -287,7 +287,7 @@ class DailyWallpaperWidget : AppWidgetProvider() {
             // Binder); escalar la densidad mantiene el texto del mismo
             // tamaño visual al estirarlo en el launcher.
             density = widthPx.toFloat() / widthDp.toFloat(),
-            titleTypeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_bold),
+            titleTypeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_body_bold),
         )
         val views = buildWidgetViews(context, art.fitWidgetBudget(), fullTitle, launch)
         // Si mientras se descargaba cambió la configuración, la actualización
