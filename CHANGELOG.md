@@ -70,6 +70,16 @@ the repository history.
 - The colour pill under the search bar scales with its label, the fake
   home dots are gone, and the category picker is virtualised so long
   lists stay smooth.
+- Pull-to-refresh on a remote collection now reloads it from the server,
+  updates the cached copy and the open list when a wallpaper is added.
+- Changing filters while offline re-filters the cached feed instead of
+  keeping the previous subset; the colour filter classifies wallpapers
+  added while a batch was still running.
+- The shared-image editor keeps its temporary image across rotation; the
+  backup export/import includes the theme-sync option and refreshes
+  recent searches and app settings in memory after import.
+- Pending spinners on Home, Collections and the share screen now use the
+  expressive loading indicator.
 
 ### Privacy and internal work
 
