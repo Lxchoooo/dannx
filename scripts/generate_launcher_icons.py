@@ -5,16 +5,17 @@ Fuente: assets/branding/logo-source.png (cuadrado, fondo negro).
 Con --source <png> y --write-source se regenera ese master a 1024 px
 desde un original de alta resolucion (p. ej. el render 4096x4096).
 
-Estilo de marca (Material Expressive minimalista): silueta plana en
-indigo profundo (#3A47BC) con el bisel interior en ambar Sol (#FFD166),
-sin textura ni gradientes, sobre fondo transparente. El monocromatico
-es la misma silueta plana para los iconos tematicos de Android 13+.
+Estilo de marca: el monograma DX original en negro (#000000) sobre fondo
+blanco (#FFFFFF), sin textura ni degradados. La silueta se obtiene
+inundando el fondo oscuro desde el borde del master; los huecos abiertos
+del monograma quedan en blanco.
 
 Salidas:
 - mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png (+ _round)
-- drawable-xxxhdpi/ic_launcher_foreground.png (adaptativo, zona segura)
+- drawable-xxxhdpi/ic_launcher_foreground.png (adaptativo, zona segura;
+  el fondo blanco lo aporta el color ic_launcher_background)
 - drawable-xxxhdpi/ic_launcher_monochrome.png (silueta para temas)
-- drawable-nodpi/logo_mark.png (uso in-app, p. ej. Acerca de)
+- drawable-nodpi/logo_mark.png (tile blanco con el DX negro para Acerca de)
 
 Requiere Pillow: pip install pillow
 """
@@ -29,29 +30,19 @@ MASTER = ROOT / "assets" / "branding" / "logo-source.png"
 
 LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 ADAPTIVE = 432
-FOREGROUND_SIZE = 264  # ~61% de 432: el contenido entra en la zona segura de 66dp
 MASTER_SIZE = 1024
-DARK_LEVEL = 8  # <= 3% de luminancia: fondo negro o pliegues del cuero
+DARK_LEVEL = 4  # fondo casi negro; con 8 la inundacion entra en un bisel del master y deja una rebaba
 
-BODY = (0x3A, 0x47, 0xBC)  # indigo profundo
-BEVEL = (0xFF, 0xD1, 0x66)  # ambar Sol de la paleta de la app
+BLACK = (0, 0, 0)
+WHITE = (255, 255, 255)
 
-
-def _clamp01(x: float) -> float:
-    return 0.0 if x < 0.0 else 1.0 if x > 1.0 else x
-
-
-def _smoothstep(x: float) -> float:
-    x = _clamp01(x)
-    return x * x * (3.0 - 2.0 * x)
-
-
-def _u8(x: float) -> int:
-    return max(0, min(255, int(round(x * 255.0))))
-
-
-def _lut(fn) -> list[int]:
-    return [_u8(fn(v / 255.0)) for v in range(256)]
+# El glifo ocupa ~49% del lienzo adaptativo (108dp): entra completo en la
+# zona segura de 66dp con margen y se ve grande dentro de la mascara visible.
+GLYPH_SAFE = 0.49
+# Legacy/Acerca de: tile blanco al 90% con esquinas redondeadas y glifo al
+# 60% del tile (~54% del lienzo).
+BADGE_SCALE = 0.90
+BADGE_GLYPH = 0.60
 
 
 def square_centered(image: Image.Image) -> Image.Image:
@@ -62,14 +53,8 @@ def square_centered(image: Image.Image) -> Image.Image:
     return image.crop((left, top, left + side, top + side))
 
 
-def build_mark(master: Image.Image) -> tuple[Image.Image, Image.Image]:
-    """Devuelve (logo RGBA con bisel, alpha de la silueta) al tamano master.
-
-    La silueta sale de inundar el fondo oscuro desde el borde: todo lo
-    que no es fondo (incluidos los pliegues oscuros internos del cuero)
-    forma el monograma. El bisel es una banda geometrica uniforme junto
-    al contorno, sin textura, que se sombrea con el ambar Sol.
-    """
+def build_silhouette(master: Image.Image) -> Image.Image:
+    """Alpha (L) de la silueta del monograma, recortada a su contorno."""
     scale = master.width / 1024.0
     gray = ImageOps.grayscale(master)
     dark = gray.point(lambda v: 255 if v <= DARK_LEVEL else 0)
@@ -77,24 +62,87 @@ def build_mark(master: Image.Image) -> tuple[Image.Image, Image.Image]:
     ImageDraw.floodfill(exterior, (0, 0), 128)
     inside = exterior.point(lambda v: 0 if v == 128 else 255)
 
-    # Borde suavizado para que el glyph escale limpio a cualquier tamano.
+    # Borde suavizado para que el glifo escale limpio a cualquier tamano.
     smooth = inside.filter(ImageFilter.GaussianBlur(radius=1.0 * scale))
-    alpha = smooth.point([max(0, min(255, int(round((v - 64) * 2.0)))) for v in range(256)])
+    alpha = smooth.point(
+        [max(0, min(255, int(round((v - 64) * 2.0)))) for v in range(256)]
+    )
+    bbox = alpha.getbbox()
+    if bbox is None:
+        raise SystemExit("No se encontro la silueta del logo en el master")
+    return alpha.crop(bbox)
 
-    # Bisel: banda junto al contorno (se apaga fuera de la silueta para
-    # que al reescalar no aparezca halo ambar en los pixeles transparentes).
-    near = inside.filter(ImageFilter.GaussianBlur(radius=13.0 * scale))
-    band = near.point([_u8((0.95 - v / 255.0) * 2.1) for v in range(256)])
-    band = band.point(_lut(_smoothstep))
-    band = ImageChops.multiply(band, inside)
-    rim = band.point([_u8(_smoothstep((_smoothstep(v / 255.0) - 0.20) / 0.55)) for v in range(256)])
 
-    channels = [
-        rim.point([round(b + (t - b) * v / 255.0) for v in range(256)])  # type: ignore[arg-type]
-        for b, t in zip(BODY, BEVEL)
-    ]
-    rgba = Image.merge("RGBA", (*channels, alpha))
-    return rgba, alpha
+def glyph_mask(silhouette: Image.Image, height: int) -> Image.Image:
+    width = max(1, round(silhouette.width * height / silhouette.height))
+    return silhouette.resize((width, height), Image.LANCZOS)
+
+
+def glyph_rgba(silhouette: Image.Image, height: int, color=BLACK) -> Image.Image:
+    mask = glyph_mask(silhouette, height)
+    glyph = Image.new("RGBA", mask.size, (*color, 0))
+    glyph.putalpha(mask)
+    return glyph
+
+
+def rounded_mask(size: int, radius_frac: float, work: int = 4) -> Image.Image:
+    s = size * work
+    mask = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, s - 1, s - 1], radius=round(s * radius_frac), fill=255
+    )
+    return mask.resize((size, size), Image.LANCZOS)
+
+
+def circle_mask(size: int, work: int = 4) -> Image.Image:
+    s = size * work
+    mask = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, s - 1, s - 1], fill=255)
+    return mask.resize((size, size), Image.LANCZOS)
+
+
+def badge_icon(
+    silhouette: Image.Image,
+    size: int,
+    shape: str = "rounded",
+    badge_scale: float = BADGE_SCALE,
+    glyph_frac: float = BADGE_GLYPH,
+) -> Image.Image:
+    """Tile blanco (redondeado o circular) con el DX negro centrado."""
+    work = 4
+    s = size * work
+    badge = round(s * badge_scale)
+    mask = (
+        circle_mask(badge, work)
+        if shape == "circle"
+        else rounded_mask(badge, 0.23, work)
+    )
+    tile = Image.new("RGBA", (badge, badge), (*WHITE, 255))
+    layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    off = (s - badge) // 2
+    layer.alpha_composite(tile, (off, off))
+    # Recortar el cuadrado blanco a la forma del badge.
+    alpha = Image.new("L", (s, s), 0)
+    alpha.paste(mask, (off, off))
+    layer.putalpha(ImageChops.multiply(layer.getchannel("A"), alpha))
+
+    glyph = glyph_rgba(silhouette, round(badge * glyph_frac))
+    layer.alpha_composite(
+        glyph,
+        ((s - glyph.width) // 2, (s - glyph.height) // 2),
+    )
+    return layer.resize((size, size), Image.LANCZOS)
+
+
+def white_square_logo(silhouette: Image.Image, size: int) -> Image.Image:
+    """Tile blanco completo (Acerca de lo recorta con esquinas redondeadas)."""
+    square = Image.new("RGBA", (size, size), (*WHITE, 255))
+    glyph = glyph_rgba(silhouette, round(size * 0.56))
+    square.alpha_composite(
+        glyph,
+        ((size - glyph.width) // 2, (size - glyph.height) // 2),
+    )
+    return square
 
 
 def main() -> None:
@@ -106,61 +154,55 @@ def main() -> None:
     source = square_centered(Image.open(args.source).convert("RGB"))
     if args.write_source:
         MASTER.parent.mkdir(parents=True, exist_ok=True)
-        source.resize((MASTER_SIZE, MASTER_SIZE), Image.LANCZOS).save(MASTER, optimize=True)
+        source.resize((MASTER_SIZE, MASTER_SIZE), Image.LANCZOS).save(
+            MASTER, optimize=True
+        )
         print(f"master -> {MASTER}")
 
     master = square_centered(Image.open(MASTER).convert("RGB")).resize(
         (MASTER_SIZE, MASTER_SIZE), Image.LANCZOS
     )
-    mark, silhouette = build_mark(master)
+    silhouette = build_silhouette(master)
 
-    def transparent_logo(size: int) -> Image.Image:
-        return mark.resize((size, size), Image.LANCZOS)
-
-    # Legacy: logo transparente a pantalla completa (centrado al 86%
-    # para que la mascara del launcher no lo corte); el fondo lo aporta
-    # el wallpaper del usuario a traves del adaptativo.
+    # Legacy: fondo blanco con esquinas redondeadas (y circular para _round).
     for density, size in LEGACY.items():
         out_dir = RES / f"mipmap-{density}"
         out_dir.mkdir(parents=True, exist_ok=True)
-        icon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        logo_size = round(size * 0.86)
-        logo = transparent_logo(logo_size)
-        icon.alpha_composite(
-            logo,
-            ((size - logo_size) // 2, (size - logo_size) // 2),
+        badge_icon(silhouette, size, "rounded").save(
+            out_dir / "ic_launcher.png", optimize=True
         )
-        icon.save(out_dir / "ic_launcher.png", optimize=True)
-        icon.save(out_dir / "ic_launcher_round.png", optimize=True)
+        badge_icon(silhouette, size, "circle").save(
+            out_dir / "ic_launcher_round.png", optimize=True
+        )
         print(f"legacy {density}: {size}px")
 
     drawable = RES / "drawable-xxxhdpi"
     drawable.mkdir(parents=True, exist_ok=True)
 
-    # Adaptativo: foreground transparente (el fondo lo pone el color del
-    # recurso ic_launcher_background) con el logo en la zona segura.
-    logo = transparent_logo(FOREGROUND_SIZE)
+    # Adaptativo: el fondo blanco lo aporta ic_launcher_background; el
+    # foreground es solo el DX negro dentro de la zona segura.
+    glyph_h = round(ADAPTIVE * GLYPH_SAFE)
+    glyph = glyph_rgba(silhouette, glyph_h)
     foreground = Image.new("RGBA", (ADAPTIVE, ADAPTIVE), (0, 0, 0, 0))
-    offset = (ADAPTIVE - FOREGROUND_SIZE) // 2
-    foreground.alpha_composite(logo, (offset, offset))
+    offset = ((ADAPTIVE - glyph.width) // 2, (ADAPTIVE - glyph.height) // 2)
+    foreground.alpha_composite(glyph, offset)
     foreground.save(drawable / "ic_launcher_foreground.png", optimize=True)
+    print(f"adaptive foreground: {ADAPTIVE}px, glifo {glyph_h}px")
 
-    # Misma imagen transparente como drawable comun para usos dentro de
-    # la app (p. ej. Acerca de): el icono adaptativo no carga en Robolectric.
+    # Monocromatico: misma silueta en blanco para que el tema la tinte.
+    mono = glyph_rgba(silhouette, glyph_h, WHITE)
+    monochrome = Image.new("RGBA", (ADAPTIVE, ADAPTIVE), (0, 0, 0, 0))
+    monochrome.alpha_composite(mono, offset)
+    monochrome.save(drawable / "ic_launcher_monochrome.png", optimize=True)
+    print(f"adaptive monochrome: {ADAPTIVE}px silhouette")
+
+    # Marca in-app (Acerca de): tile blanco con el DX negro.
     nodpi = RES / "drawable-nodpi"
     nodpi.mkdir(parents=True, exist_ok=True)
-    foreground.save(nodpi / "logo_mark.png", optimize=True)
-    print(f"adaptive foreground: {ADAPTIVE}px, logo al {round(FOREGROUND_SIZE / ADAPTIVE * 100)}%")
-
-    # Silueta monocromatica: la misma forma plana, blanca y opaca, para
-    # que el sistema la tinte segun el tema (iconos tematicos).
-    mono_alpha = silhouette.resize((FOREGROUND_SIZE, FOREGROUND_SIZE), Image.LANCZOS)
-    mono_logo = Image.new("RGBA", (FOREGROUND_SIZE, FOREGROUND_SIZE), (255, 255, 255, 0))
-    mono_logo.putalpha(mono_alpha)
-    monochrome = Image.new("RGBA", (ADAPTIVE, ADAPTIVE), (0, 0, 0, 0))
-    monochrome.alpha_composite(mono_logo, (offset, offset))
-    monochrome.save(drawable / "ic_launcher_monochrome.png", optimize=True)
-    print("adaptive monochrome: 432px silhouette")
+    white_square_logo(silhouette, ADAPTIVE).save(
+        nodpi / "logo_mark.png", optimize=True
+    )
+    print(f"logo mark: {ADAPTIVE}px white tile")
 
 
 if __name__ == "__main__":

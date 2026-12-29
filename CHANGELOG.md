@@ -60,8 +60,8 @@ the repository history.
 - Home greeting: the line under the title rotates quotes by time of day
   (tap it for the next one; always on, no toggle in Settings), Morphe-style.
 - New DX monogram logo across launcher (adaptive, legacy and monochrome
-  themed), splash, and About, redrawn as a flat Material Expressive mark:
-  indigo silhouette with an amber Sol bevel on a transparent background.
+  themed), splash, and About: the original monogram in black on a white
+  tile, with no texture or gradients.
 
 ### Fixes
 

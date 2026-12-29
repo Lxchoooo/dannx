@@ -34,9 +34,9 @@ están probados y cuando hay tiempo para mantenerlos.
       permiso de notificaciones dentro del setup.
 - [x] **Saludo en Inicio**: cita rotativa bajo el título según la hora
       del día, siempre activa.
-- [x] **Logo DX nuevo**: monograma plano estilo Material Expressive
-      (índigo con bisel ámbar Sol) en íconos adaptativos/legacy/
-      monocromáticos temáticos, splash y Acerca de.
+- [x] **Logo DX nuevo**: monograma DX original en negro sobre fondo
+      blanco para íconos adaptativos/legacy/monocromáticos temáticos,
+      splash y Acerca de.
 
 ## 1.9.7
 
