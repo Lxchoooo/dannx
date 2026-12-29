@@ -8,6 +8,8 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import androidx.core.content.edit
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Imagen que dibuja [DannXWallpaperService] y el aviso de que cambió.
@@ -35,8 +37,21 @@ internal class LiveWallpaperStore(private val context: Context) {
                     "No se pudo escribir el fondo animado"
                 }
             }
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
+            try {
+                Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: Exception) {
+                // Mismo reemplazo, sin garantía atómica si el sistema de
+                // archivos no la soporta.
+                Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             }
         } finally {
             temp.delete()

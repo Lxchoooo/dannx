@@ -38,6 +38,7 @@ class AppearanceController(
     private val appCache: AppCacheStore,
     private val strings: StringResolver,
     private val appContext: Application? = null,
+    private val onCacheCleared: suspend () -> Unit = {},
 ) {
     /** Cambia entre tema del sistema, claro u oscuro. */
     fun setThemeMode(mode: ThemeMode) {
@@ -179,6 +180,15 @@ class AppearanceController(
                 throw error
             } catch (_: Exception) {
                 // Si algo no se pudo borrar, el tamaño real se muestra abajo.
+            }
+            try {
+                // Los colores resueltos también son caché: si quedan en
+                // memoria, la próxima carga reutiliza datos viejos.
+                onCacheCleared()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // La caché de colores es opcional; no bloquea el aviso.
             }
             val size = readCacheSize()
             state.update {

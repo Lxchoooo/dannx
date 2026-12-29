@@ -17,6 +17,7 @@ import com.dannx.walls.util.staticWallpaperLayout
 import com.dannx.walls.util.wallpaperTargetSize
 import com.dannx.walls.wallpaper.LiveWallpaperStore
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,6 +68,7 @@ internal class WallpaperEditorViewModel(
     private var loadJob: Job? = null
     private var blurLevelsJob: Job? = null
     private var applyJob: Job? = null
+    private var applyToken = 0
     private var sourceFile: File? = null
     private var cleared = false
     /** Bitmap que el job de blur todavía puede estar leyendo. */
@@ -94,7 +96,9 @@ internal class WallpaperEditorViewModel(
                 val decoded = withContext(Dispatchers.Default) {
                     runCatching { EditorImage.decodePreview(file) }
                         .getOrElse {
-                            file.delete()
+                            // La copia compartida pertenece a quien abrió el
+                            // editor: un fallo de lectura no debe borrarla.
+                            if (file != preparedSource) file.delete()
                             throw it
                         }
                 }
@@ -202,6 +206,9 @@ internal class WallpaperEditorViewModel(
             canRedo = true,
             applyError = null,
         )
+        // Si el desenfoque anterior no llegó a calcularse, al volver a un
+        // ajuste con blur hay que reintentarlo.
+        ensureBlurLevels()
     }
 
     fun redo() {
@@ -216,6 +223,7 @@ internal class WallpaperEditorViewModel(
             canRedo = redoStack.isNotEmpty(),
             applyError = null,
         )
+        ensureBlurLevels()
     }
 
     fun reset() {
@@ -226,6 +234,7 @@ internal class WallpaperEditorViewModel(
                 applyError = null,
             )
         }
+        ensureBlurLevels()
     }
 
     /**
@@ -305,6 +314,7 @@ internal class WallpaperEditorViewModel(
         val current = _state.value
         if (current.preview == null || current.loading) return
         val settings = current.settings
+        val token = ++applyToken
         applyJob = viewModelScope.launch {
             _state.update {
                 it.copy(
@@ -328,8 +338,14 @@ internal class WallpaperEditorViewModel(
                         targetHeight = layout?.height ?: screen.y,
                         settings = settings,
                     ) { progress ->
-                        _state.update { it.copy(applyProgress = progress) }
+                        if (token == applyToken) {
+                            _state.update { it.copy(applyProgress = progress) }
+                        }
                     }
+                }
+                if (token != applyToken) {
+                    rendered.recycle()
+                    return@launch
                 }
                 finalBitmap = rendered
                 val color = if (live) {
@@ -338,6 +354,11 @@ internal class WallpaperEditorViewModel(
                     withContext(Dispatchers.Default) {
                         EditorImage.dominantColorHex(rendered)
                     }
+                }
+                if (token != applyToken) {
+                    rendered.recycle()
+                    finalBitmap = null
+                    return@launch
                 }
                 _state.update { it.copy(applyProgress = 96) }
                 finish(rendered, layout, color)
@@ -351,31 +372,38 @@ internal class WallpaperEditorViewModel(
                 }
             } catch (error: CancellationException) {
                 finalBitmap?.recycle()
-                _state.update { it.copy(applying = false, applyProgress = 0) }
+                if (token == applyToken) {
+                    _state.update { it.copy(applying = false, applyProgress = 0) }
+                }
                 throw error
             } catch (error: OutOfMemoryError) {
                 finalBitmap?.recycle()
-                _state.update {
-                    it.copy(
-                        applying = false,
-                        applyProgress = 0,
-                        applyError = appContext.getString(R.string.editor_error_memory),
-                    )
+                if (token == applyToken) {
+                    _state.update {
+                        it.copy(
+                            applying = false,
+                            applyProgress = 0,
+                            applyError = appContext.getString(R.string.editor_error_memory),
+                        )
+                    }
                 }
             } catch (error: Exception) {
                 finalBitmap?.recycle()
-                _state.update {
-                    it.copy(
-                        applying = false,
-                        applyProgress = 0,
-                        applyError = appContext.getString(R.string.editor_error_apply),
-                    )
+                if (token == applyToken) {
+                    _state.update {
+                        it.copy(
+                            applying = false,
+                            applyProgress = 0,
+                            applyError = appContext.getString(R.string.editor_error_apply),
+                        )
+                    }
                 }
             }
         }
     }
 
     fun cancelApply() {
+        applyToken += 1
         applyJob?.cancel()
         applyJob = null
         _state.update { it.copy(applying = false, applyProgress = 0, liveReady = false) }
@@ -397,6 +425,14 @@ internal class WallpaperEditorViewModel(
             file.setLastModified(System.currentTimeMillis())
             pruneSourceCache(folder, keep = file)
             return file
+        }
+        // Sin copia local preparada, la descarga solo tiene sentido para una
+        // URL http(s); un content:// de compartir no lo entiende OkHttp.
+        val imageUrl = wallpaper.imageUrl
+        if (!imageUrl.startsWith("http://", ignoreCase = true) &&
+            !imageUrl.startsWith("https://", ignoreCase = true)
+        ) {
+            throw IOException("No hay una imagen local disponible para editar.")
         }
         files.downloadToFile(wallpaper, file) { downloaded, total ->
             val progress = if (total > 0L) {

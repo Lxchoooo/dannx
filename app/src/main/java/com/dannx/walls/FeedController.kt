@@ -89,6 +89,8 @@ class FeedController(
     /** null = se intentó y no se pudo resolver; evita reintentos infinitos. */
     private val colorCache = LinkedHashMap<String, WallpaperColor?>()
     private var colorCacheLoaded = false
+    private var clearingColorCache = false
+    private var colorCacheGeneration = 0
     private var lastFeedRefreshAt: Long? = null
     /**
      * Filas del servidor ya consumidas por el feed actual. Se reinicia con cada
@@ -112,9 +114,52 @@ class FeedController(
      * lo lanza en segundo plano, igual que antes.
      */
     suspend fun loadColorCache() {
+        val generation = colorCacheGeneration
         val stored = withContext(ioDispatcher) { colorCacheStore.read() }
+        // Si mientras se leía se borró la caché, no revivir los colores viejos.
+        if (generation != colorCacheGeneration) return
         colorCache.putAll(stored)
         colorCacheLoaded = true
+        if (stored.isNotEmpty()) {
+            // El filtro por color lee el mapa publicado, no el interno: sin
+            // esto, tras reiniciar con el filtro activo todo quedaba oculto.
+            state.update { it.copy(wallpaperColors = resolvedColors()) }
+        }
+        if (state.value.color != null) classifyPendingColors()
+    }
+
+    /**
+     * Descarta los colores ya resueltos, en memoria y en disco. Se llama al
+     * borrar la caché local para que nada quede atado a fondos viejos.
+     */
+    suspend fun clearColorCache() {
+        colorCacheGeneration += 1
+        clearingColorCache = true
+        try {
+            val running = colorJob
+            colorJob = null
+            running?.cancel()
+            // Si el job cancelado escribe su última foto al disco, se espera a que
+            // termine antes de borrar para que no reviva entradas viejas.
+            running?.join()
+            colorCache.clear()
+            colorCacheLoaded = true
+            state.update {
+                it.copy(
+                    wallpaperColors = emptyMap(),
+                    classifyingColors = false,
+                )
+            }
+            try {
+                withContext(ioDispatcher) { colorCacheStore.write(emptyMap()) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // La caché de colores es una optimización: si falla, sigue vacía.
+            }
+        } finally {
+            clearingColorCache = false
+        }
         if (state.value.color != null) classifyPendingColors()
     }
 
@@ -426,7 +471,14 @@ class FeedController(
                 } else {
                     cachedCollections
                 }
-                val fallbackWallpapers = current.wallpapers.ifEmpty { cachedWallpapers }
+                // Al cambiar un filtro no se reutiliza el subconjunto viejo:
+                // se cae a la caché completa (el filtro nuevo se aplica en el
+                // teléfono) o, si no hay nada, a la pantalla de error.
+                val fallbackWallpapers = if (preserveFeed) {
+                    current.wallpapers.ifEmpty { cachedWallpapers }
+                } else {
+                    cachedWallpapers
+                }
                 val fallbackCollections = mergedWithLocal(
                     if (reloadMeta) {
                         currentCollections.ifEmpty { safeCachedCollections }
@@ -688,9 +740,9 @@ class FeedController(
 
     private fun classifyPendingColors() {
         val resolver = colorResolver ?: return
-        // Mientras se lee la caché de disco no se resuelve nada: al terminar
-        // se vuelve a intentar si el filtro por color sigue activo.
-        if (!colorCacheLoaded) return
+        // Mientras se borra la caché o se lee la de disco no se resuelve nada:
+        // al terminar se vuelve a intentar si el filtro por color sigue activo.
+        if (clearingColorCache || !colorCacheLoaded) return
         if (colorJob?.isActive == true) return
         val pending = state.value.wallpapers.filter { it.id !in colorCache }
         if (pending.isEmpty()) return

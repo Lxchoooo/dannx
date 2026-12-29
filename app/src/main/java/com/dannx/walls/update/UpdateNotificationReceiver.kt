@@ -12,6 +12,9 @@ class UpdateNotificationReceiver : BroadcastReceiver() {
         val version = intent.getStringExtra(EXTRA_VERSION) ?: return
         val prefs = UpdateCheckPrefs(context.applicationContext)
         prefs.postponeLaunchUntil(System.currentTimeMillis() + UPDATE_POSTPONE_MS, version)
+        // Sin esto, la versión ya figuraba como avisada y el “más tarde”
+        // quedaba bloqueado para siempre en lugar de repetirse a los 3 días.
+        prefs.clearNotified()
         UpdateNotifier.clear(context)
     }
 

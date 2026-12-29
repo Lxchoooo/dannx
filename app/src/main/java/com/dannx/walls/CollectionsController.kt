@@ -74,6 +74,45 @@ class CollectionsController(
     }
 
     /**
+     * La caché en disco guarda solo las colecciones remotas. Si falla la
+     * escritura, el respaldo queda viejo pero la sesión sigue funcionando.
+     */
+    private suspend fun addCachedCollection(collection: WallpaperCollection) {
+        try {
+            cache.writeCollections(
+                listOf(collection) + cache.readCollections().filterNot { it.id == collection.id },
+            )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // La caché es un respaldo: si falla, el estado igual se actualiza.
+        }
+    }
+
+    private suspend fun updateCachedCollection(
+        collectionId: String,
+        update: (WallpaperCollection) -> WallpaperCollection,
+    ) {
+        try {
+            val cached = cache.readCollections()
+            val next = if (cached.any { it.id == collectionId }) {
+                cached.map { collection ->
+                    if (collection.id == collectionId) update(collection) else collection
+                }
+            } else {
+                val fromState = state.value.collectionItems
+                    .firstOrNull { it.id == collectionId }
+                if (fromState == null) cached else cached + update(fromState)
+            }
+            cache.writeCollections(next)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // La caché es un respaldo: si falla, el estado igual se actualiza.
+        }
+    }
+
+    /**
      * Resuelve una colección y todos sus fondos. Si la colección o alguna de
      * sus imágenes no está en memoria, la busca en caché y luego en el
      * servidor, sin cerrar la pantalla si algo falla.
@@ -329,17 +368,7 @@ class CollectionsController(
                 if (token != mutationToken) return@launch
                 // La copia cacheada debe reflejar el cambio (p. ej. privada):
                 // si no, loadFromCache la sigue sirviendo como pública.
-                try {
-                    cache.writeCollections(
-                        cache.readCollections().map { cached ->
-                            if (cached.id == collectionId) updated else cached
-                        },
-                    )
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    // La caché es un respaldo: si falla, el estado igual se actualiza.
-                }
+                updateCachedCollection(collectionId) { updated }
                 if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
@@ -396,6 +425,10 @@ class CollectionsController(
             state.update { it.copy(collectionBusy = true) }
             try {
                 api.reorderCollection(collectionId, wallpaperIds)
+                if (token != mutationToken) return@launch
+                updateCachedCollection(collectionId) { collection ->
+                    collection.copy(wallpaperIds = wallpaperIds)
+                }
                 if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
@@ -461,6 +494,8 @@ class CollectionsController(
             try {
                 val created = api.createCollection(cleanName, cleanDescription, isPublic)
                 if (token != mutationToken) return@launch
+                addCachedCollection(created)
+                if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
                         collectionBusy = false,
@@ -514,6 +549,14 @@ class CollectionsController(
             state.update { it.copy(collectionBusy = true) }
             try {
                 api.addToCollection(collectionId, wallpaper.id)
+                if (token != mutationToken) return@launch
+                updateCachedCollection(collectionId) { collection ->
+                    if (wallpaper.id in collection.wallpaperIds) {
+                        collection
+                    } else {
+                        collection.copy(wallpaperIds = collection.wallpaperIds + wallpaper.id)
+                    }
+                }
                 if (token != mutationToken) return@launch
                 val updated = state.value.collectionItems.map { collection ->
                     if (collection.id == collectionId) {
@@ -571,6 +614,10 @@ class CollectionsController(
             try {
                 api.removeFromCollection(collectionId, wallpaperId)
                 if (token != mutationToken) return@launch
+                updateCachedCollection(collectionId) { collection ->
+                    collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
+                }
+                if (token != mutationToken) return@launch
                 val updated = state.value.collectionItems.map { collection ->
                     if (collection.id == collectionId) {
                         collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
@@ -618,7 +665,7 @@ class CollectionsController(
             state.update {
                 it.copy(
                     collectionItems = updated,
-                    message = strings.get(R.string.msg_collection_renamed, target.name),
+                    message = strings.get(R.string.msg_collection_updated),
                 ).collectionDetailWithWallpapers(collectionId, selected)
             }
             return
@@ -633,6 +680,10 @@ class CollectionsController(
             try {
                 api.setCollectionWallpapers(collectionId, selected)
                 if (token != mutationToken) return@launch
+                updateCachedCollection(collectionId) { collection ->
+                    collection.copy(wallpaperIds = selected)
+                }
+                if (token != mutationToken) return@launch
                 state.update {
                     it.copy(
                         collectionBusy = false,
@@ -643,7 +694,7 @@ class CollectionsController(
                                 collection
                             }
                         },
-                        message = strings.get(R.string.msg_collection_renamed, target.name),
+                        message = strings.get(R.string.msg_collection_updated),
                     ).collectionDetailWithWallpapers(collectionId, selected)
                 }
             } catch (error: CancellationException) {

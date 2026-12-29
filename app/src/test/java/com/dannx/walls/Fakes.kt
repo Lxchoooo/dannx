@@ -5,10 +5,12 @@ import com.dannx.walls.data.AppCacheStore
 import com.dannx.walls.data.AppSettings
 import com.dannx.walls.data.FeedCacheStore
 import com.dannx.walls.data.LocalStore
+import com.dannx.walls.data.ColorCacheStore
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperActions
 import com.dannx.walls.data.WallpaperCategory
 import com.dannx.walls.data.WallpaperCollection
+import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.WallpaperFilter
 import com.dannx.walls.data.WallpaperPage
 import com.dannx.walls.data.WallpapersRepository
@@ -28,8 +30,14 @@ class FakeRepository : WallpapersRepository {
     var failWith: Throwable? = null
     var failTimes: Int = 0
     var pageGate: CompletableDeferred<Unit>? = null
+    /** Gate para pedidos por id: simula una respuesta en vuelo. */
+    var idsGate: CompletableDeferred<Unit>? = null
+    /** Pedidos por id recibidos, en orden. */
+    val requestedByIds: MutableList<List<String>> = mutableListOf()
     /** Gate para mutaciones de colecciones: simula una respuesta en vuelo. */
     var collectionGate: CompletableDeferred<Unit>? = null
+    /** Id que devuelve createCollection (las pruebas existentes esperan c1). */
+    var createdCollectionId: String = "c1"
     /** Fondo del día: simula que el conteo falló (tarjeta oculta). */
     var dailyCountFails: Boolean = false
     /** Fondo del día: lista viva alternativa (simula total cambiado). */
@@ -86,6 +94,8 @@ class FakeRepository : WallpapersRepository {
     }
 
     override suspend fun loadWallpapersByIds(ids: List<String>): List<Wallpaper> {
+        requestedByIds += ids
+        idsGate?.await()
         val error = failWith
         if (error != null && failTimes > 0) {
             failTimes -= 1
@@ -146,7 +156,7 @@ class FakeRepository : WallpapersRepository {
         isPublic: Boolean,
     ): WallpaperCollection {
         collectionGate?.await()
-        return WallpaperCollection(id = "c1", name = name)
+        return WallpaperCollection(id = createdCollectionId, name = name)
     }
 
     override suspend fun updateCollection(
@@ -323,6 +333,18 @@ class FakeAppCache(private var bytes: Long = 0L) : AppCacheStore {
     override suspend fun clear() {
         cleared = true
         bytes = 0L
+    }
+}
+
+class FakeColorCacheStore(
+    initial: Map<String, WallpaperColor?> = emptyMap(),
+) : ColorCacheStore {
+    var stored: Map<String, WallpaperColor?> = initial.toMap()
+
+    override fun read(): Map<String, WallpaperColor?> = stored
+
+    override fun write(colors: Map<String, WallpaperColor?>) {
+        stored = colors.toMap()
     }
 }
 

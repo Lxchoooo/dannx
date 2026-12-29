@@ -34,6 +34,9 @@ interface UpdateCheckStore {
 
     fun postponedVersion(): String? = null
 
+    /** Olvida el “más tarde” ya vencido una vez enviado el aviso. */
+    fun clearPostponed() = Unit
+
     /** Aviso de versión nueva al abrir la app; activo por defecto. */
     fun launchPromptEnabled(): Boolean = true
 
@@ -48,6 +51,9 @@ interface UpdateCheckStore {
     fun lastNotifiedVersion(): String? = null
 
     fun markNotified(version: String) = Unit
+
+    /** Olvida el último aviso para que “Más tarde” pueda volver a mostrarlo. */
+    fun clearNotified() = Unit
 
     /** Si ya se pidió el permiso de notificaciones a la persona. */
     fun notificationPermissionAsked(): Boolean = false
@@ -96,6 +102,13 @@ class UpdateCheckPrefs(context: Context) : UpdateCheckStore {
 
     override fun postponedVersion(): String? = prefs.getString(KEY_POSTPONE_VERSION, null)
 
+    override fun clearPostponed() {
+        prefs.edit {
+            remove(KEY_POSTPONE_UNTIL)
+            remove(KEY_POSTPONE_VERSION)
+        }
+    }
+
     override fun launchPromptEnabled(): Boolean =
         prefs.getBoolean(KEY_LAUNCH_PROMPT_ENABLED, true)
 
@@ -115,6 +128,10 @@ class UpdateCheckPrefs(context: Context) : UpdateCheckStore {
 
     override fun markNotified(version: String) {
         prefs.edit { putString(KEY_LAST_NOTIFIED_VERSION, version) }
+    }
+
+    override fun clearNotified() {
+        prefs.edit { remove(KEY_LAST_NOTIFIED_VERSION) }
     }
 
     override fun notificationPermissionAsked(): Boolean =

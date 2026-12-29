@@ -359,6 +359,48 @@ class RotationBackupWidgetTest {
     }
 
     @Test
+    fun `backup import publishes local collections before reloading`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        runCatching {
+            androidx.work.WorkManager.initialize(
+                context,
+                androidx.work.Configuration.Builder().build(),
+            )
+        }
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val remote = WallpaperCollection(id = "remote-1", name = "Remota", isPublic = true)
+        val state = MutableStateFlow(UiState(collectionItems = listOf(remote)))
+        var reloads = 0
+        val controller = BackupController(
+            appContext = context,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            state = state,
+            prefs = prefs,
+            appearance = InMemoryAppearanceStore(),
+            rotationStore = InMemoryRotationStore(),
+            widgetStore = InMemoryWidgetConfigStore(),
+            strings = StringResolver { _, _ -> "x" },
+            ioDispatcher = Dispatchers.Unconfined,
+            reloadCollections = { reloads += 1 },
+        )
+        val imported = WallpaperCollection(
+            id = "local-imported",
+            name = "Importada",
+            ownerId = LOCAL_COLLECTION_OWNER,
+            wallpaperIds = listOf("w1"),
+        )
+        val json = BackupCodec.encode(validBackup(localCollections = listOf(imported)))
+
+        assertTrue(controller.importFrom(ByteArrayInputStream(json.toByteArray())))
+
+        assertEquals(
+            listOf("local-imported", "remote-1"),
+            state.value.collectionItems.map { it.id },
+        )
+        assertEquals(1, reloads)
+    }
+
+    @Test
     fun `backup import rejects oversized files`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)

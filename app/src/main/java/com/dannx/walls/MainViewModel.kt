@@ -108,6 +108,10 @@ class MainViewModel(
     private var relatedJob: Job? = null
     private var favoritesJob: Job? = null
     private var downloadsJob: Job? = null
+    /** Sube al cerrar sesión para descartar respuestas de carga ya obsoletas. */
+    private var dataToken = 0
+    /** Descargas que el servidor ya no devuelve: no se reintentan en cada apertura. */
+    private val unavailableDownloadIds = mutableSetOf<String>()
     /** Inicio de sesión y restauración: se cancelan al cerrar sesión. */
     private var authJob: Job? = null
     /** Recarga de colecciones públicas posterior a cerrar sesión. */
@@ -158,6 +162,7 @@ class MainViewModel(
         appCache = appCache,
         strings = strings,
         appContext = appContext,
+        onCacheCleared = { feedController.clearColorCache() },
     )
     private val rotationController = RotationController(
         appContext = appContext,
@@ -300,6 +305,7 @@ class MainViewModel(
         val current = _state.value
         val locals = current.collectionItems.filter { it.isLocal }
         if (locals.isEmpty()) return
+        val token = dataToken
         viewModelScope.launch {
             val known = (current.wallpapers + cache.readWallpapers()).map { it.id }.toSet()
             val missing = locals
@@ -315,9 +321,11 @@ class MainViewModel(
                 // Sin red no se borra nada: el próximo refresco lo reintenta.
                 return@launch
             }
+            if (token != dataToken) return@launch
             if (loaded.isNotEmpty()) {
                 feedController.cacheFeed(loaded)
             }
+            if (token != dataToken) return@launch
             val available = known + loaded.map { it.id }
             var changed = false
             val pruned = _state.value.collectionItems.map { collection ->
@@ -415,7 +423,13 @@ class MainViewModel(
                 }
             }
             try {
-                val cached = cache.readWallpapers().firstOrNull { it.id == wallpaperId }
+                // Una recarga forzada debe consultar al servidor: la copia en
+                // caché puede tener datos viejos aunque siga en memoria.
+                val cached = if (force) {
+                    null
+                } else {
+                    cache.readWallpapers().firstOrNull { it.id == wallpaperId }
+                }
                 if (detailToken != token) return@launch
                 if (cached != null) {
                     _state.update {
@@ -637,6 +651,11 @@ class MainViewModel(
     private fun UiState.wallpaperById(id: String): Wallpaper? =
         wallpapers.firstOrNull { it.id == id }
             ?: (detailWallpaper as? LoadState.Content<Wallpaper>)?.data?.takeIf { it.id == id }
+            ?: favoriteExtras.firstOrNull { it.id == id }
+            ?: downloadedExtras.firstOrNull { it.id == id }
+            ?: (detailCollection as? LoadState.Content<CollectionDetailData>)
+                ?.data?.wallpapers?.firstOrNull { it.id == id }
+            ?: dailyWallpaper?.takeIf { it.id == id }
 
 
     /**
@@ -655,6 +674,7 @@ class MainViewModel(
             .toSet()
         val missing = current.favorites.filterNot { it in inMemory }
         if (missing.isEmpty()) return
+        val token = dataToken
         favoritesJob = viewModelScope.launch {
             _state.update { it.copy(loadingFavorites = true) }
             try {
@@ -666,9 +686,14 @@ class MainViewModel(
                     // Sin red se reintenta la próxima vez que se abre Favoritos.
                     return@launch
                 }
+                if (token != dataToken) return@launch
                 if (loaded.isEmpty()) return@launch
                 feedController.cacheFeed(loaded)
+                if (token != dataToken) return@launch
                 _state.update { state ->
+                    // Si la sesión se cerró mientras viajaba la respuesta, los
+                    // favoritos ya no existen y no hay que resucitarlos.
+                    if (state.favorites.isEmpty()) return@update state
                     val known = (state.wallpapers + state.favoriteExtras)
                         .map { it.id }
                         .toSet()
@@ -679,7 +704,9 @@ class MainViewModel(
                     state.copy(favoriteExtras = extras)
                 }
             } finally {
-                _state.update { it.copy(loadingFavorites = false) }
+                if (token == dataToken) {
+                    _state.update { it.copy(loadingFavorites = false) }
+                }
             }
         }
     }
@@ -693,6 +720,7 @@ class MainViewModel(
      */
     fun loadMissingDownloads() {
         val current = _state.value
+        unavailableDownloadIds.retainAll(current.downloadedIds)
         if (current.downloadedIds.isEmpty()) return
         if (downloadsJob?.isActive == true) return
         // El conjunto conserva el orden en que se bajaron (el mapa de Prefs
@@ -701,7 +729,9 @@ class MainViewModel(
         val orderedIds = current.downloadedIds.toList().asReversed()
         val known = (current.wallpapers + current.downloadedExtras)
             .associateBy { it.id }
-        val missing = orderedIds.filterNot { it in known }
+        val missing = orderedIds.filterNot {
+            it in known || it in unavailableDownloadIds
+        }
         if (missing.isEmpty()) {
             val extras = orderedIds.mapNotNull { known[it] }
             if (extras != current.downloadedExtras) {
@@ -720,16 +750,26 @@ class MainViewModel(
             }
             return
         }
+        val token = dataToken
         downloadsJob = viewModelScope.launch {
+            var fetched = false
             val loaded = try {
-                api.loadWallpapersByIds(missing)
+                api.loadWallpapersByIds(missing).also { fetched = true }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
                 // Sin red se reintenta la próxima vez que se abre Inicio.
                 emptyList()
             }
+            if (token != dataToken) return@launch
+            if (fetched) {
+                // Los ids que el servidor ya no devuelve no se vuelven a pedir
+                // en cada apertura de Inicio; un fallo de red sí reintenta.
+                val returned = loaded.mapTo(HashSet()) { it.id }
+                unavailableDownloadIds += missing.filterNot { it in returned }
+            }
             if (loaded.isNotEmpty()) feedController.cacheFeed(loaded)
+            if (token != dataToken) return@launch
             _state.update { state ->
                 val resolved = (state.wallpapers + state.downloadedExtras + loaded)
                     .associateBy { it.id }
@@ -744,11 +784,18 @@ class MainViewModel(
     fun signOut() {
         authJob?.cancel()
         signOutJob?.cancel()
+        dataToken += 1
+        unavailableDownloadIds.clear()
         feedController.cancelFeedLoads()
         detailJob?.cancel()
+        relatedJob?.cancel()
+        relatedJob = null
         collectionsController.cancelDetailLoad()
         collectionsController.cancelCollectionMutations()
         favoritesJob?.cancel()
+        favoritesJob = null
+        downloadsJob?.cancel()
+        downloadsJob = null
         wallpaperActionsController.cancelAction()
         // Revocar en el servidor antes de borrar el token local: un token
         // copiado no debe seguir vivo tras cerrar sesión. El descifrado del
@@ -771,6 +818,8 @@ class MainViewModel(
                 sessionValidated = false,
                 sessionRestoring = false,
                 favorites = emptySet(),
+                favoriteExtras = emptyList(),
+                loadingFavorites = false,
                 recentSearches = emptyList(),
                 downloadedIds = emptySet(),
                 downloadedExtras = emptyList(),
@@ -799,7 +848,15 @@ class MainViewModel(
             // La caché puede contener colecciones privadas de la sesión que se
             // acaba de cerrar: se limpia antes de volver a cargar las públicas.
             cache.writeCollections(emptyList())
-            val collections = loadCollectionsOrEmpty(fallback)
+            val collections = try {
+                loadCollectionsOrEmpty(fallback)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // La sesión ya está cerrada localmente: si falla la lectura
+                // pública, quedan las colecciones que ya estaban en pantalla.
+                fallback
+            }
             // Si mientras viajaba la respuesta ya se abrió otra sesión, esta
             // lista de invitado no debe pisar la de la cuenta nueva.
             if (_state.value.session != null) return@launch
