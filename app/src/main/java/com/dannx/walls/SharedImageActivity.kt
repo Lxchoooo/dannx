@@ -1,6 +1,5 @@
 package com.dannx.walls
 
-import android.app.Activity
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
@@ -8,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -111,7 +111,7 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
     var editorSourcePath by rememberSaveable { mutableStateOf<String?>(null) }
     var preparingEdit by remember { mutableStateOf(false) }
     val sharedTitle = stringResource(R.string.shared_image_title)
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
 
     fun closeEditor(file: File) {
         editorSourcePath = null
