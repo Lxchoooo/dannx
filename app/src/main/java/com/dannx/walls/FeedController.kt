@@ -243,7 +243,7 @@ class FeedController(
                 emptyList()
             }
             state.update { current ->
-                val merged = mergeDistinctBy(current.wallpapers + cached) { it.id }
+                val merged = mergeDistinctBy(current.wallpapers, cached) { it.id }
                     .filterNot { it.isArchived || it.isDeleted }
                 current.copy(
                     feed = if (merged.isNotEmpty()) {
