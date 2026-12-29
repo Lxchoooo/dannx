@@ -31,18 +31,18 @@ MASTER = ROOT / "assets" / "branding" / "logo-source.png"
 LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 ADAPTIVE = 432
 MASTER_SIZE = 1024
-DARK_LEVEL = 8  # <= 3% de luminancia: fondo negro y huecos abiertos del master
+DARK_LEVEL = 4  # fondo casi negro; con 8 la inundacion entra en un bisel del master y deja una rebaba
 
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 
-# El glifo ocupa ~50% del lienzo adaptativo (108dp): entra completo en la
-# zona segura de 66dp y se ve grande dentro de la mascara visible de 72dp.
-GLYPH_SAFE = 0.505
+# El glifo ocupa ~49% del lienzo adaptativo (108dp): entra completo en la
+# zona segura de 66dp con margen y se ve grande dentro de la mascara visible.
+GLYPH_SAFE = 0.49
 # Legacy/Acerca de: tile blanco al 90% con esquinas redondeadas y glifo al
-# 56% del tile (~50% del lienzo).
+# 60% del tile (~54% del lienzo).
 BADGE_SCALE = 0.90
-BADGE_GLYPH = 0.56
+BADGE_GLYPH = 0.60
 
 
 def square_centered(image: Image.Image) -> Image.Image:
