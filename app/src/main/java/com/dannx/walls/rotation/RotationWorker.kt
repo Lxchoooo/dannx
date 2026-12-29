@@ -21,6 +21,7 @@ import com.dannx.walls.data.RotationPrefs
 import com.dannx.walls.data.RotationSettings
 import com.dannx.walls.data.RotationSource
 import com.dannx.walls.data.Wallpaper
+import com.dannx.walls.data.WallpaperFilter
 import com.dannx.walls.data.WallsApi
 import com.dannx.walls.data.currentSystemWallpaperId
 import com.dannx.walls.data.placeholderColorWith
@@ -70,6 +71,7 @@ class RotationWorker(
         val api = WallsApi(context, prefs as Prefs)
         val cache = FeedCache(context)
 
+        var feedPage: List<Wallpaper> = emptyList()
         val candidates = when (settings.source) {
             RotationSource.FAVORITES -> prefs.favorites().toList()
             RotationSource.COLLECTION -> {
@@ -96,14 +98,37 @@ class RotationWorker(
                         ?: emptyList()
                 }
             }
-            RotationSource.FEED -> cache.readWallpapers().map { it.id }
+            RotationSource.FEED -> {
+                val cached = cache.readWallpapers().map { it.id }
+                if (cached.isNotEmpty()) {
+                    cached
+                } else {
+                    // Sin caché del feed (primer uso), se pide una página a la
+                    // red en vez de dejar la rotación vacía para siempre.
+                    try {
+                        val page = api.loadWallpapersPage(WallpaperFilter(limit = 100))
+                        feedPage = page.items
+                            .filterNot { it.isArchived || it.isDeleted }
+                        feedPage.map { it.id }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Log.w(TAG, "Could not load the feed for rotation", error)
+                        emptyList()
+                    }
+                }
+            }
         }
-        if (candidates.isEmpty()) return
+        if (candidates.isEmpty()) {
+            Log.w(TAG, EMPTY_POOL_MESSAGE)
+            return
+        }
 
         val pickedId = RotationPicker.pick(candidates, settings.lastWallpaperId)
             ?: return
         val wallpaper: Wallpaper? =
             cache.readWallpapers().firstOrNull { it.id == pickedId }
+                ?: feedPage.firstOrNull { it.id == pickedId }
                 ?: api.loadWallpapersByIds(listOf(pickedId)).firstOrNull()
         if (wallpaper == null) return
 

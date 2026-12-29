@@ -85,6 +85,7 @@
     <string name="download_in_progress">Enregistrement… %1$d%%</string>
     <string name="download_action">Télécharger</string>
     <string name="msg_download_cancelled">Téléchargement annulé.</string>
+    <string name="msg_download_failed">Impossible de télécharger le fond d\'écran. Réessayez.</string>
     <string name="msg_apply_cancelled">Application annulée.</string>
     <string name="msg_action_cancelled">Action annulée.</string>
     <string name="download_duplicate_title">Vous l\'aviez déjà</string>

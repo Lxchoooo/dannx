@@ -85,6 +85,7 @@
     <string name="download_in_progress">Guardando… %1$d%%</string>
     <string name="download_action">Descargar</string>
     <string name="msg_download_cancelled">Descarga cancelada.</string>
+    <string name="msg_download_failed">No se pudo descargar el fondo. Inténtalo de nuevo.</string>
     <string name="msg_apply_cancelled">Aplicación cancelada.</string>
     <string name="msg_action_cancelled">Acción cancelada.</string>
     <string name="download_duplicate_title">Ya la tenías descargada</string>

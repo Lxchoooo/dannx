@@ -3,9 +3,11 @@ package com.dannx.walls
 import androidx.lifecycle.SavedStateHandle
 import com.dannx.walls.data.AdminSession
 import com.dannx.walls.data.AppearanceStore
+import com.dannx.walls.data.ColorCacheStore
 import com.dannx.walls.data.DannXError
 import com.dannx.walls.data.InMemoryAppearanceStore
 import com.dannx.walls.data.LiveMotion
+import com.dannx.walls.data.NoColorCacheStore
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperColor
 import com.dannx.walls.data.WallpaperColorResolver
@@ -63,6 +65,7 @@ class MainViewModelTest {
         appearance: AppearanceStore = InMemoryAppearanceStore(),
         colorResolver: WallpaperColorResolver? = null,
         today: () -> LocalDate = LocalDate::now,
+        colorCacheStore: ColorCacheStore = NoColorCacheStore,
     ): MainViewModel = MainViewModel(
         savedState = SavedStateHandle(),
         prefs = store,
@@ -75,6 +78,7 @@ class MainViewModelTest {
         now = now,
         today = today,
         colorResolver = colorResolver,
+        colorCacheStore = colorCacheStore,
         ioDispatcher = dispatcher,
     )
 
@@ -1449,6 +1453,310 @@ class MainViewModelTest {
             assertEquals(listOf("2"), model.state.value.filtered.map { it.id })
             assertTrue(model.state.value.offline)
         }
+
+    @Test
+    fun `a hard feed failure falls back to the cached wallpapers`() = runTest(dispatcher) {
+        cache.writeWallpapers(listOf(wallpaper("cached")))
+        repository.failWith = DannXError.Offline("sin red")
+        repository.failTimes = 50
+        val model = viewModel()
+        advanceUntilIdle()
+        assertEquals(listOf("cached"), model.state.value.wallpapers.map { it.id })
+
+        model.setCategory("Ciudad")
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertTrue(state.feed is LoadState.Content)
+        assertEquals(listOf("cached"), state.wallpapers.map { it.id })
+        assertTrue(state.offline)
+    }
+
+    @Test
+    fun `loading a cache publishes the stored colors for the active filter`() =
+        runTest(dispatcher) {
+            var resolves = 0
+            repository.wallpapers = listOf(wallpaper("1"))
+            val model = viewModel(
+                colorResolver = WallpaperColorResolver {
+                    resolves += 1
+                    WallpaperColor.BLUE
+                },
+                colorCacheStore = FakeColorCacheStore(mapOf("1" to WallpaperColor.RED)),
+            )
+            advanceUntilIdle()
+            assertEquals(WallpaperColor.RED, model.state.value.wallpaperColors["1"])
+
+            model.setColor(WallpaperColor.RED)
+            advanceUntilIdle()
+
+            assertEquals(listOf("1"), model.state.value.filtered.map { it.id })
+            assertEquals(0, resolves)
+        }
+
+    @Test
+    fun `clearing the cache drops the stored colors and reclassifies the active filter`() =
+        runTest(dispatcher) {
+            var resolves = 0
+            val colorStore = FakeColorCacheStore(mapOf("1" to WallpaperColor.RED))
+            repository.wallpapers = listOf(wallpaper("1"))
+            val model = viewModel(
+                colorResolver = WallpaperColorResolver {
+                    resolves += 1
+                    WallpaperColor.BLUE
+                },
+                colorCacheStore = colorStore,
+            )
+            advanceUntilIdle()
+            model.setColor(WallpaperColor.RED)
+            advanceUntilIdle()
+            assertEquals(listOf("1"), model.state.value.filtered.map { it.id })
+
+            model.clearCache()
+            advanceUntilIdle()
+
+            val state = model.state.value
+            assertEquals(1, resolves)
+            assertEquals(WallpaperColor.BLUE, state.wallpaperColors["1"])
+            assertTrue(state.filtered.isEmpty())
+            assertEquals(WallpaperColor.BLUE, colorStore.stored["1"])
+        }
+
+    @Test
+    fun `clearing the cache with no color filter leaves no stale colors`() =
+        runTest(dispatcher) {
+            var resolves = 0
+            val colorStore = FakeColorCacheStore(mapOf("1" to WallpaperColor.RED))
+            repository.wallpapers = listOf(wallpaper("1"))
+            val model = viewModel(
+                colorResolver = WallpaperColorResolver {
+                    resolves += 1
+                    WallpaperColor.BLUE
+                },
+                colorCacheStore = colorStore,
+            )
+            advanceUntilIdle()
+            assertEquals(WallpaperColor.RED, model.state.value.wallpaperColors["1"])
+
+            model.clearCache()
+            advanceUntilIdle()
+
+            assertTrue(model.state.value.wallpaperColors.isEmpty())
+            assertTrue(colorStore.stored.isEmpty())
+            assertEquals(0, resolves)
+        }
+
+    @Test
+    fun `remote collection mutations keep the cached copy up to date`() = runTest(dispatcher) {
+        store.saveSession("admin@test", "token", null, "u1")
+        repository.session = AdminSession("admin@test", "token", "u1")
+        repository.collections = listOf(
+            WallpaperCollection(
+                id = "c1",
+                name = "Vieja",
+                ownerId = "u1",
+                isPublic = true,
+                wallpaperIds = listOf("1"),
+            ),
+        )
+        repository.createdCollectionId = "c2"
+        val model = viewModel()
+        advanceUntilIdle()
+        assertEquals(listOf("c1"), cache.readCollections().map { it.id })
+
+        model.createCollection("Otra", "", isPublic = false)
+        advanceUntilIdle()
+        assertTrue(cache.readCollections().any { it.id == "c2" })
+
+        model.addToCollection("c1", wallpaper("2"))
+        advanceUntilIdle()
+        assertEquals(
+            listOf("1", "2"),
+            cache.readCollections().first { it.id == "c1" }.wallpaperIds,
+        )
+
+        model.removeFromCollection("c1", "1")
+        advanceUntilIdle()
+        assertEquals(
+            listOf("2"),
+            cache.readCollections().first { it.id == "c1" }.wallpaperIds,
+        )
+
+        model.reorderCollection("c1", listOf("2", "3"))
+        advanceUntilIdle()
+        assertEquals(
+            listOf("2", "3"),
+            cache.readCollections().first { it.id == "c1" }.wallpaperIds,
+        )
+
+        model.setCollectionWallpapers("c1", listOf("3"))
+        advanceUntilIdle()
+        assertEquals(
+            listOf("3"),
+            cache.readCollections().first { it.id == "c1" }.wallpaperIds,
+        )
+
+        model.updateCollection("c1", "Nueva", "Desc", isPublic = false)
+        advanceUntilIdle()
+        val cached = cache.readCollections().first { it.id == "c1" }
+        assertEquals("Nueva", cached.name)
+        assertFalse(cached.isPublic)
+    }
+
+    @Test
+    fun `forcing a detail reload ignores the cached copy`() = runTest(dispatcher) {
+        repository.wallpapers = listOf(wallpaper("1"))
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.requestedByIds.clear()
+
+        repository.wallpapers = listOf(wallpaper("1").copy(title = "Nueva"))
+        model.loadWallpaperDetail("1", force = true)
+        advanceUntilIdle()
+
+        val detail = model.state.value.detailWallpaper as LoadState.Content<Wallpaper>
+        assertEquals("Nueva", detail.data.title)
+        assertEquals(listOf(listOf("1")), repository.requestedByIds)
+    }
+
+    @Test
+    fun `missing downloads the server drops are not requested again`() = runTest(dispatcher) {
+        store.rememberDownload("gone", "uri-g")
+        store.rememberDownload("ok", "uri-o")
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.wallpapers = listOf(wallpaper("ok"))
+
+        model.loadMissingDownloads()
+        advanceUntilIdle()
+
+        assertEquals(listOf("ok"), model.state.value.downloadedExtras.map { it.id })
+        assertTrue(repository.requestedByIds.any { "gone" in it })
+
+        repository.requestedByIds.clear()
+        model.loadMissingDownloads()
+        advanceUntilIdle()
+
+        assertTrue(repository.requestedByIds.isEmpty())
+    }
+
+    @Test
+    fun `a failed missing downloads request retries on the next call`() = runTest(dispatcher) {
+        store.rememberDownload("later", "uri-l")
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.failWith = DannXError.Offline("sin red")
+        repository.failTimes = 1
+
+        model.loadMissingDownloads()
+        advanceUntilIdle()
+        assertTrue(model.state.value.downloadedExtras.isEmpty())
+
+        repository.wallpapers = listOf(wallpaper("later"))
+        model.loadMissingDownloads()
+        advanceUntilIdle()
+
+        assertEquals(listOf("later"), model.state.value.downloadedExtras.map { it.id })
+    }
+
+    @Test
+    fun `detail resolves a wallpaper kept only in favorite extras`() = runTest(dispatcher) {
+        store.toggleFavorite("fav")
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.wallpapers = listOf(wallpaper("fav"))
+        model.loadMissingFavorites()
+        advanceUntilIdle()
+        assertEquals(listOf("fav"), model.state.value.favoriteExtras.map { it.id })
+
+        repository.requestedByIds.clear()
+        repository.wallpapers = emptyList()
+        model.loadWallpaperDetail("fav")
+        advanceUntilIdle()
+
+        val detail = model.state.value.detailWallpaper as LoadState.Content<Wallpaper>
+        assertEquals("fav", detail.data.id)
+        assertTrue(repository.requestedByIds.isEmpty())
+    }
+
+    @Test
+    fun `detail resolves a wallpaper kept only in downloaded extras`() = runTest(dispatcher) {
+        store.rememberDownload("dl", "uri-d")
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.wallpapers = listOf(wallpaper("dl"))
+        model.loadMissingDownloads()
+        advanceUntilIdle()
+        assertEquals(listOf("dl"), model.state.value.downloadedExtras.map { it.id })
+
+        repository.requestedByIds.clear()
+        repository.wallpapers = emptyList()
+        model.loadWallpaperDetail("dl")
+        advanceUntilIdle()
+
+        val detail = model.state.value.detailWallpaper as LoadState.Content<Wallpaper>
+        assertEquals("dl", detail.data.id)
+        assertTrue(repository.requestedByIds.isEmpty())
+    }
+
+    @Test
+    fun `a favorites response arriving after sign out is discarded`() = runTest(dispatcher) {
+        store.toggleFavorite("late")
+        val model = viewModel()
+        advanceUntilIdle()
+        repository.wallpapers = listOf(wallpaper("late"))
+        val gate = CompletableDeferred<Unit>()
+        repository.idsGate = gate
+
+        model.loadMissingFavorites()
+        runCurrent()
+        assertTrue(model.state.value.loadingFavorites)
+
+        model.signOut()
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = model.state.value
+        assertTrue(state.favorites.isEmpty())
+        assertTrue(state.favoriteExtras.isEmpty())
+        assertFalse(state.loadingFavorites)
+    }
+
+    @Test
+    fun `a late collection prune does not touch data after sign out`() = runTest(dispatcher) {
+        store.saveSession("admin@test", "token", null, "u1")
+        repository.session = AdminSession("admin@test", "token", "u1")
+        store.saveLocalCollections(
+            listOf(
+                WallpaperCollection(
+                    id = "local-1",
+                    name = "Mía",
+                    ownerId = "local",
+                    wallpaperIds = listOf("missing", "keep"),
+                ),
+            ),
+        )
+        repository.wallpapers = listOf(wallpaper("keep"))
+        val gate = CompletableDeferred<Unit>()
+        repository.idsGate = gate
+        val model = viewModel()
+        advanceUntilIdle()
+
+        model.signOut()
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("missing", "keep"),
+            store.localCollections().single().wallpaperIds,
+        )
+        assertEquals(
+            listOf("missing", "keep"),
+            model.state.value.collectionItems.first { it.id == "local-1" }.wallpaperIds,
+        )
+    }
 
     private fun wallpaper(id: String) = Wallpaper(
         id = id,

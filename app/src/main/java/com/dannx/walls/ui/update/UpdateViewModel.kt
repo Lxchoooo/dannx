@@ -262,12 +262,13 @@ class UpdateViewModel(
 
     fun dismiss() {
         val current = _state.value
+        // Un error de descarga o instalación no es un descarte: cerrar el
+        // aviso no debe silenciar esa versión para siempre.
         val version = when (current) {
             is UpdateState.Available -> current.release.version
             is UpdateState.Downloading -> current.release.version
             is UpdateState.Ready -> current.release.version
             is UpdateState.Permission -> current.release.version
-            is UpdateState.Error -> current.release?.version
             else -> null
         }
         if (version != null) {

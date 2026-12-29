@@ -3,6 +3,7 @@ package com.dannx.walls.widget
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -57,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,11 +95,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.dannx.walls.R
 import com.dannx.walls.data.FeedCache
+import com.dannx.walls.data.Prefs
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.WidgetConfigPrefs
 import com.dannx.walls.data.WidgetSettings
 import com.dannx.walls.data.WidgetShape
 import com.dannx.walls.data.WidgetSource
+import com.dannx.walls.data.mergeDistinctBy
 import com.dannx.walls.ui.theme.DannXTheme
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
@@ -175,6 +179,34 @@ private sealed interface CollectionsUiState {
     data class Ready(val items: List<WallpaperCollection>) : CollectionsUiState
 }
 
+/**
+ * Colecciones elegibles para el widget: las locales guardadas en Prefs y las
+ * remotas de la caché del feed. Si la caché falla pero hay locales, se
+ * muestran igual; null indica que no se pudo leer ninguna de las dos.
+ */
+internal suspend fun loadWidgetCollections(context: Context): List<WallpaperCollection>? =
+    withContext(Dispatchers.IO) {
+        var failed = false
+        val cached = try {
+            FeedCache(context).readCollections()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            failed = true
+            emptyList()
+        }
+        val local = try {
+            Prefs(context).localCollections()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            failed = true
+            emptyList()
+        }
+        val merged = mergeDistinctBy(local, cached) { it.id }
+        if (merged.isEmpty() && failed) null else merged
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WidgetConfigScreen(
@@ -198,16 +230,9 @@ private fun WidgetConfigScreen(
     LaunchedEffect(source, collectionsReload) {
         if (source != WidgetSource.COLLECTION) return@LaunchedEffect
         collectionsState = CollectionsUiState.Loading
-        collectionsState = withContext(Dispatchers.IO) {
-            runCatching { FeedCache(context).readCollections() }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                }
-                .fold(
-                    onSuccess = { CollectionsUiState.Ready(it) },
-                    onFailure = { CollectionsUiState.Failed },
-                )
-        }
+        collectionsState = loadWidgetCollections(context)
+            ?.let { CollectionsUiState.Ready(it) }
+            ?: CollectionsUiState.Failed
     }
 
     LaunchedEffect(collectionsState, source) {
@@ -224,7 +249,7 @@ private fun WidgetConfigScreen(
         if (source == WidgetSource.COLLECTION && collectionId.isBlank()) {
             return@LaunchedEffect
         }
-        previewBase = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             runCatching {
                 loadWidgetWallpaper(
                     context,
@@ -234,6 +259,14 @@ private fun WidgetConfigScreen(
             }.onFailure { error ->
                 if (error is CancellationException) throw error
             }.getOrNull()
+        }
+        previewBase = loaded
+    }
+    // La foto base se reemplaza o se cierra la pantalla: soltarla.
+    DisposableEffect(previewBase) {
+        val held = previewBase
+        onDispose {
+            if (held != null && !held.isRecycled) held.recycle()
         }
     }
 
@@ -471,6 +504,12 @@ private fun WidgetPreviewImage(
             gradient = gradient,
             titleTypeface = typeface,
         )
+    }
+    DisposableEffect(bitmap) {
+        val held = bitmap
+        onDispose {
+            if (!held.isRecycled) held.recycle()
+        }
     }
     Image(
         bitmap = bitmap.asImageBitmap(),

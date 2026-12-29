@@ -183,8 +183,21 @@ class BackupController(
         // archivo puede venir de otro dispositivo (o ser mínimo a propósito).
         if (localCollections.isNotEmpty()) {
             prefs.saveLocalCollections(localCollections)
+            // Sin sesión remota no hay nada que relea las colecciones: se
+            // publican en el estado al instante para no esperar a reiniciar.
+            state.update { current ->
+                val remote = current.collectionItems.filterNot { it.isLocal }
+                val merged = localCollections + remote
+                current.copy(
+                    collectionItems = merged,
+                    collections = if (merged.isEmpty()) {
+                        LoadState.Empty
+                    } else {
+                        LoadState.Content(merged)
+                    },
+                )
+            }
         }
-        reloadCollections()
 
         val a = backup.appearance
         appearance.saveThemeMode(
@@ -262,6 +275,9 @@ class BackupController(
                 appSettings = prefs.appSettings(),
             )
         }
+        // Se relee al final para que una respuesta lenta no pise el resto del
+        // estado recién importado; con sesión, además, fusiona las locales.
+        reloadCollections()
     }
 }
 

@@ -116,7 +116,7 @@ class WallpaperActionsController(
                 if (token == actionToken) {
                     state.update {
                         it.copy(
-                            message = userMessage(error),
+                            message = strings.get(R.string.msg_download_failed),
                             messageAction = MessageAction.RetryDownload(
                                 label = strings.get(R.string.action_retry),
                                 wallpaperId = wallpaper.id,

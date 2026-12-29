@@ -148,6 +148,28 @@ class UpdateViewModelTest {
     }
 
     @Test
+    fun `dismissing a failed download does not dismiss the version`() = runTest(dispatcher) {
+        val store = FakeUpdateCheckStore()
+        model = UpdateViewModel(
+            repository = repository,
+            strings = StringResolver { _, _ -> "mensaje" },
+            checkStore = store,
+        )
+        model.check("1.5.0", 1)
+        advanceUntilIdle()
+        repository.downloadError = IllegalStateException("network")
+
+        model.download()
+        advanceUntilIdle()
+        assertTrue(model.state.value is UpdateState.Error)
+
+        model.dismiss()
+
+        assertTrue(model.state.value is UpdateState.Idle)
+        assertNull(store.dismissed)
+    }
+
+    @Test
     fun `launch check refreshes GitHub even with a fresh cached release`() = runTest(dispatcher) {
         val store = FakeUpdateCheckStore()
         var now = 1_000_000L

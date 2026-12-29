@@ -50,6 +50,7 @@ class UpdateNotificationWorker(
         }
         if (UpdateNotifier.showAvailable(context, release)) {
             store.markNotified(release.version)
+            store.clearPostponed()
         }
         Result.success()
     }

@@ -56,6 +56,23 @@ class UpdateNotificationPolicyTest {
         assertTrue(shouldNotify(store, release("1.6.0"), now = 5_000L))
     }
 
+    @Test
+    fun `re-notifies an expired postpone even if the version was already notified`() {
+        val store = FakeNotificationStore().apply {
+            notifiedVersion = "1.6.0"
+            postponedVersion = "1.6.0"
+            postponedUntilMs = 5_000L
+        }
+
+        assertFalse(shouldNotify(store, release("1.6.0"), now = 4_999L))
+        assertTrue(shouldNotify(store, release("1.6.0"), now = 5_000L))
+
+        // El worker marca la versión y consume el aplazamiento al publicar.
+        store.markNotified("1.6.0")
+        store.clearPostponed()
+        assertFalse(shouldNotify(store, release("1.6.0"), now = 6_000L))
+    }
+
     private fun shouldNotify(
         store: UpdateCheckStore,
         release: ReleaseInfo,
@@ -90,6 +107,11 @@ class UpdateNotificationPolicyTest {
         override fun lastNotifiedVersion(): String? = notifiedVersion
         override fun markNotified(version: String) {
             notifiedVersion = version
+        }
+
+        override fun clearPostponed() {
+            postponedVersion = null
+            postponedUntilMs = 0L
         }
     }
 }
