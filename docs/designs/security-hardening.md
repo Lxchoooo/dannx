@@ -1,7 +1,7 @@
 # Security hardening
 
 Status: implemented in the repository. The GitHub settings below were checked
-against the API on 2026-11-15; only the secret scanning extras are still
+against the API on 2026-12-29; only the secret scanning extras are still
 pending.
 
 ## In the repository
@@ -20,11 +20,11 @@ pending.
 - **Least privilege**: the Android workflow starts with `contents: read`; the
   release job requests only the scopes it uses.
 - **Pull requests never see the signing key**: the release keystore is only
-  restored for `main` and tag builds, so a PR checks out code that cannot read
-  it. Debug builds use the standard debug signature in every environment;
-  only release builds receive the release key.
-- **Release integrity**: every tag and rolling release publishes
-  `DannX.apk.sha256` and generates a build provenance attestation.
+  restored for `main`, tag builds and manual dispatches, so a PR checks out
+  code that cannot read it. Debug builds use the standard debug signature in
+  every environment; only release builds receive the release key.
+- **Release integrity**: every tag release publishes `DannX.apk.sha256` and
+  generates a build provenance attestation.
 - **Private reporting**: `SECURITY.md` points to GitHub Security Advisories.
 - **No secrets in the repository**: signing material lives in GitHub secrets;
   stored session values are encrypted at rest with a device-held key and
@@ -33,7 +33,7 @@ pending.
 ## GitHub settings
 
 These are repository settings, not files, so they are applied once from the
-GitHub UI or API. Verified with the API on 2026-11-15:
+GitHub UI or API. Verified with the API on 2026-12-29:
 
 - **Secret scanning** and **push protection**: enabled, with no open alerts.
 - **Private vulnerability reporting**: enabled.
@@ -50,6 +50,8 @@ GitHub UI or API. Verified with the API on 2026-11-15:
 - **Ruleset for `main`**: requires pull requests and the Android CI
   `lint` and `tests` jobs, blocks force-pushes and deletions, with an `always`
   bypass for the Admin role.
+- **Repository hygiene**: wiki and projects disabled, automatic branch update
+  and auto-merge enabled, and squash merges use the PR title with no body.
 
 Still pending:
 

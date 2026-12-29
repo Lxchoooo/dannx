@@ -6,6 +6,12 @@ the repository history.
 
 ## Unreleased
 
+### Fixes
+
+- Collections, offline feed and wallpaper colours stay consistent after edits, imports and cache clears.
+- Update reminders, wallpaper rotation and widget collections handle empty or offline results better.
+- The editor keeps its image when a preview fails and validates local copies before applying.
+
 ## v2.0.1
 
 ### Detail and similar wallpapers

@@ -21,8 +21,8 @@ that wants a release version must set both.
 
 ## 3. Validate on `main`
 
-Push the changes and wait for the Android CI run to go green (lint, unit tests,
-instrumented tests and the release build).
+Push the changes and wait for the Android CI run to go green (lint, unit tests
+and the release build; instrumented tests run on tags and manual dispatches).
 
 ## 4. Publish
 
@@ -45,5 +45,6 @@ from step 1.
 
 ## After the release
 
-Move the fallback version in `app/build.gradle.kts` to the next one, so builds
-from `main` never offer an update they already include.
+Move the fallback version in `app/build.gradle.kts` to the next patch (for
+example, `2.0.2` after `v2.0.1`), so builds from `main` never offer an update
+they already include.

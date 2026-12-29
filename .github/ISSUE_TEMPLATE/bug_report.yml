@@ -12,12 +12,9 @@ body:
     attributes:
       label: Versión de la app
       options:
-        - "1.7.0"
-        - "1.6.0"
-        - "1.5.0"
-        - "1.3.0"
-        - "1.2.0"
-        - "1.1.0"
+        - "2.0.1"
+        - "2.0.0"
+        - "1.9.x o anterior"
         - "Otra / no sé"
     validations:
       required: true
@@ -36,7 +33,8 @@ body:
         - "Android 12"
         - "Android 13"
         - "Android 14"
-        - "Android 15 o superior"
+        - "Android 15"
+        - "Android 16 o superior"
     validations:
       required: true
   - type: textarea
