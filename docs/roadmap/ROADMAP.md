@@ -34,9 +34,8 @@ maintain them.
       inside the setup.
 - [x] **Home greeting**: rotating quote under the title by time of day,
       always on.
-- [x] **New DX logo**: flat Material Expressive monogram (indigo with an
-      amber Sol bevel) for adaptive/legacy/monochrome themed icons,
-      splash and About.
+- [x] **New DX logo**: the original DX monogram in black on a white
+      tile for adaptive/legacy/monochrome themed icons, splash and About.
 
 ## 1.9.7
 
