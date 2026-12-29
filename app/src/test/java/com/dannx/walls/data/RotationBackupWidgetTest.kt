@@ -6,6 +6,7 @@ import com.dannx.walls.UiState
 import com.dannx.walls.util.StringResolver
 import com.dannx.walls.util.WallpaperTarget
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -373,6 +374,60 @@ class RotationBackupWidgetTest {
         )
         val huge = ByteArrayInputStream(ByteArray(MAX_BACKUP_IMPORT_BYTES + 1))
         assertFalse(controller.importFrom(huge))
+    }
+
+    @Test
+    fun `backup round-trips the appearance sync flag and recent searches`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        runCatching {
+            androidx.work.WorkManager.initialize(
+                context,
+                androidx.work.Configuration.Builder().build(),
+            )
+        }
+        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        prefs.rememberSearch("playa")
+        val sourceAppearance = InMemoryAppearanceStore()
+        sourceAppearance.saveSyncWithWallpaper(false)
+        sourceAppearance.savePaletteStyle(ColorPaletteStyle.VIBRANT)
+        val exported = MutableStateFlow(UiState())
+
+        val exporter = BackupController(
+            appContext = context,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            state = exported,
+            prefs = prefs,
+            appearance = sourceAppearance,
+            rotationStore = InMemoryRotationStore(),
+            widgetStore = InMemoryWidgetConfigStore(),
+            strings = StringResolver { _, _ -> "x" },
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+        val out = ByteArrayOutputStream()
+        exporter.exportTo(out)
+        val decoded = BackupCodec.decode(out.toString("UTF-8")).getOrThrow()
+        assertFalse(decoded.appearance.syncWithWallpaper)
+        assertEquals(ColorPaletteStyle.VIBRANT.name, decoded.appearance.paletteStyle)
+        assertEquals(listOf("playa"), decoded.recentSearches)
+
+        val targetPrefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        targetPrefs.clearRecentSearches()
+        val targetAppearance = InMemoryAppearanceStore()
+        val importer = BackupController(
+            appContext = context,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            state = MutableStateFlow(UiState()),
+            prefs = targetPrefs,
+            appearance = targetAppearance,
+            rotationStore = InMemoryRotationStore(),
+            widgetStore = InMemoryWidgetConfigStore(),
+            strings = StringResolver { _, _ -> "x" },
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+
+        assertTrue(importer.importFrom(ByteArrayInputStream(out.toByteArray())))
+        assertFalse(targetAppearance.syncWithWallpaper())
+        assertEquals(ColorPaletteStyle.VIBRANT, targetAppearance.paletteStyle())
     }
 
     private fun validBackup(

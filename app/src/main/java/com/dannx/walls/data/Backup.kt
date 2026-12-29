@@ -30,6 +30,7 @@ data class BackupAppearance(
     val paletteStyle: String = ColorPaletteStyle.TONAL_SPOT.name,
     val contrastLevel: String = ColorContrast.STANDARD.name,
     val amoled: Boolean = false,
+    val syncWithWallpaper: Boolean = true,
 )
 
 @Serializable

@@ -215,8 +215,57 @@ class FeedController(
      * pedir colecciones, categorías ni ajustes.
      */
     private fun reloadFeed() {
-        if (!isOnline()) return
+        if (!isOnline()) {
+            // Sin red no se puede pedir la página filtrada al servidor: se
+            // vuelve a filtrar en el teléfono sobre la caché completa para que
+            // cambiar de filtro no deje la grilla con los resultados viejos.
+            reloadFeedOffline()
+            return
+        }
         loadFeed(reloadMeta = false, preserveFeed = false)
+    }
+
+    /**
+     * Sin red, la caché conserva el feed sin filtrar de la última carga
+     * completa. Se une con lo que ya está en memoria y la pantalla aplica los
+     * filtros localmente, igual que hace [UiState.filtered] con el color.
+     */
+    private fun reloadFeedOffline() {
+        loadMoreToken += 1
+        refreshJob?.cancel()
+        loadMoreJob?.cancel()
+        refreshJob = scope.launch {
+            val cached = try {
+                cache.readWallpapers()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+            state.update { current ->
+                val merged = mergeDistinctBy(current.wallpapers + cached) { it.id }
+                    .filterNot { it.isArchived || it.isDeleted }
+                current.copy(
+                    feed = if (merged.isNotEmpty()) {
+                        LoadState.Content(merged)
+                    } else {
+                        current.feed
+                    },
+                    wallpapers = merged,
+                    tagCatalog = if (merged.isEmpty()) {
+                        current.tagCatalog
+                    } else {
+                        mergeTagCatalog(current.tagCatalog, merged)
+                    },
+                    offline = true,
+                    refreshing = false,
+                    loadingMore = false,
+                    loadMoreError = null,
+                    hasMore = false,
+                )
+            }
+            if (state.value.color != null) classifyPendingColors()
+        }
     }
 
     fun loadFeed(
@@ -697,7 +746,17 @@ class FeedController(
                 withContext(NonCancellable + ioDispatcher) {
                     runCatching { colorCacheStore.write(snapshot) }
                 }
-                state.update { it.copy(classifyingColors = false) }
+                // Solo el job vigente limpia el estado: si el filtro cambió y
+                // ya hay otro job clasificando, este (cancelado) no debe
+                // pisarlo ni lanzar uno extra.
+                if (colorJob === coroutineContext[Job]) {
+                    state.update { it.copy(classifyingColors = false) }
+                    colorJob = null
+                    // Pudieron llegar fondos nuevos mientras el lote anterior
+                    // estaba en curso: sus intentos de clasificar se descartaron
+                    // porque este job seguía activo. Ahora se retoman.
+                    if (state.value.color != null) classifyPendingColors()
+                }
             }
         }
     }
