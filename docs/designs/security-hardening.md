@@ -38,13 +38,16 @@ GitHub UI or API. Verified with the API on 2026-12-29:
 - **Secret scanning** and **push protection**: enabled, with no open alerts.
 - **Private vulnerability reporting**: enabled.
 - **Dependabot alerts** and **Dependabot security updates**: enabled, with no
-  open alerts.
+  open alerts. Monthly dependency PRs cover Gradle, Cargo and GitHub Actions.
+- **Fork pull requests**: workflows require approval for all external
+  contributors before running.
 - **SHA pinning**: required for every action; Actions are enabled.
 - **Allowed actions**: only actions owned by GitHub or by a verified creator,
   plus two explicit patterns for the only third parties in use:
   `gradle/actions/*@*` and `reactivecircus/android-emulator-runner@*`.
 - **Release immutability**: enabled; a published tag cannot be deleted or have
-  its assets replaced.
+  its assets replaced. A tag ruleset also blocks updates and deletions of `v*`
+  tags for non-admins.
 - **Default `GITHUB_TOKEN`**: read-only, and workflows cannot approve pull
   requests.
 - **Ruleset for `main`**: requires pull requests and the Android CI
