@@ -33,9 +33,10 @@ maintain them.
       long-press author reveal, plus a notification-permission page
       inside the setup.
 - [x] **Home greeting**: rotating quote under the title by time of day,
-      with a Settings toggle.
-- [x] **New DX logo**: adaptive/black, legacy and monochrome themed
-      icons, splash and About.
+      always on.
+- [x] **New DX logo**: flat Material Expressive monogram (indigo with an
+      amber Sol bevel) for adaptive/legacy/monochrome themed icons,
+      splash and About.
 
 ## 1.9.7
 

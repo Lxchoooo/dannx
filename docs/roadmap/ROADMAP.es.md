@@ -33,9 +33,10 @@ están probados y cuando hay tiempo para mantenerlos.
       instalación con autor oculto tras presión larga, más pantalla de
       permiso de notificaciones dentro del setup.
 - [x] **Saludo en Inicio**: cita rotativa bajo el título según la hora
-      del día, con interruptor en Ajustes.
-- [x] **Logo DX nuevo**: íconos adaptativos/legacy/monocromáticos
-      temáticos, splash y Acerca de.
+      del día, siempre activa.
+- [x] **Logo DX nuevo**: monograma plano estilo Material Expressive
+      (índigo con bisel ámbar Sol) en íconos adaptativos/legacy/
+      monocromáticos temáticos, splash y Acerca de.
 
 ## 1.9.7
 

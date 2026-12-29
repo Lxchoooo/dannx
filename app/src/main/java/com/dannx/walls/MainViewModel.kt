@@ -141,7 +141,6 @@ class MainViewModel(
             rotation = rotationStore.rotationSettings(),
             widgetSettings = widgetConfigStore.widgetSettings(0),
             syncWithWallpaper = appearance.syncWithWallpaper(),
-            greetingPhrasesEnabled = appearance.greetingPhrasesEnabled(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -865,8 +864,6 @@ class MainViewModel(
     fun resetAppearance() = appearanceController.resetAppearance()
     fun setSyncWithWallpaper(enabled: Boolean) =
         appearanceController.setSyncWithWallpaper(enabled)
-    fun setGreetingPhrasesEnabled(enabled: Boolean) =
-        appearanceController.setGreetingPhrasesEnabled(enabled)
     fun nextGreetingIndex(poolSize: Int): Int =
         appearanceController.nextGreetingIndex(poolSize)
     fun setRotationEnabled(enabled: Boolean) = rotationController.setRotationEnabled(enabled)
