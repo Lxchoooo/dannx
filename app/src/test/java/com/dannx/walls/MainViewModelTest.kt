@@ -13,6 +13,7 @@ import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.isLocal
 import com.dannx.walls.util.StringResolver
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -57,6 +58,7 @@ class MainViewModelTest {
 
     private fun viewModel(
         online: Boolean = true,
+        onlineCheck: (() -> Boolean)? = null,
         now: () -> Long = System::currentTimeMillis,
         appearance: AppearanceStore = InMemoryAppearanceStore(),
         colorResolver: WallpaperColorResolver? = null,
@@ -67,7 +69,7 @@ class MainViewModelTest {
         api = repository,
         cache = cache,
         actions = actions,
-        isOnline = { online },
+        isOnline = onlineCheck ?: { online },
         appearance = appearance,
         strings = strings,
         now = now,
@@ -1358,6 +1360,94 @@ class MainViewModelTest {
             assertNull(state.color)
             assertFalse(state.similarColors)
             assertEquals(colors.size, state.filtered.size)
+        }
+
+    @Test
+    fun `forcing a remote collection detail reloads it from the api`() =
+        runTest(dispatcher) {
+            repository.wallpapers = listOf(wallpaper("1"), wallpaper("2"))
+            repository.collections = listOf(
+                WallpaperCollection(
+                    id = "c1",
+                    name = "Vieja",
+                    isPublic = true,
+                    wallpaperIds = listOf("1"),
+                ),
+            )
+            val model = viewModel()
+            advanceUntilIdle()
+            assertEquals("Vieja", model.state.value.collectionItems.single().name)
+
+            repository.collections = listOf(
+                WallpaperCollection(
+                    id = "c1",
+                    name = "Nueva",
+                    isPublic = true,
+                    wallpaperIds = listOf("1", "2"),
+                ),
+            )
+            model.loadCollectionDetail("c1", force = true)
+            advanceUntilIdle()
+
+            val state = model.state.value
+            assertEquals("Nueva", state.collectionItems.single().name)
+            val detail = state.detailCollection as LoadState.Content<CollectionDetailData>
+            assertEquals("Nueva", detail.data.collection.name)
+            assertEquals(listOf("1", "2"), detail.data.wallpapers.map { it.id })
+            assertEquals("Nueva", cache.readCollections().single { it.id == "c1" }.name)
+        }
+
+    @Test
+    fun `wallpapers added while colors are classifying get classified too`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val resolved = mutableListOf<String>()
+            val resolver = WallpaperColorResolver { item ->
+                if (item.id == "1") gate.await()
+                resolved += item.id
+                WallpaperColor.BLUE
+            }
+            repository.wallpapers = (1..45).map { wallpaper("$it") }
+            val model = viewModel(colorResolver = resolver)
+            advanceUntilIdle()
+
+            model.setColor(WallpaperColor.BLUE)
+            runCurrent()
+            assertTrue(model.state.value.classifyingColors)
+
+            model.loadMore()
+            runCurrent()
+            assertFalse("45" in resolved)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue("1" in resolved)
+            assertTrue("45" in resolved)
+            assertFalse(model.state.value.classifyingColors)
+        }
+
+    @Test
+    fun `changing filters offline re-filters the cached feed instead of the old subset`() =
+        runTest(dispatcher) {
+            val ciudad = wallpaper("1").copy(category = "Ciudad")
+            val abstracto = wallpaper("2").copy(category = "Abstracto")
+            repository.wallpapers = listOf(ciudad, abstracto)
+            cache.writeWallpapers(listOf(ciudad, abstracto))
+            var online = true
+            val model = viewModel(onlineCheck = { online })
+            advanceUntilIdle()
+
+            model.setCategory("Ciudad")
+            advanceUntilIdle()
+            assertEquals(listOf("1"), model.state.value.filtered.map { it.id })
+
+            online = false
+            model.setCategory("Abstracto")
+            advanceUntilIdle()
+
+            assertEquals(listOf("2"), model.state.value.filtered.map { it.id })
+            assertTrue(model.state.value.offline)
         }
 
     private fun wallpaper(id: String) = Wallpaper(

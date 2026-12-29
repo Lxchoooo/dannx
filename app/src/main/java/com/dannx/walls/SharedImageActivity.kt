@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,10 +28,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -86,7 +88,11 @@ private sealed interface ApplyResult {
     data object Failed : ApplyResult
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -100,20 +106,27 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
     // debe pegarle al servidor de un tercero sin un toque explícito.
     var externalConfirmed by remember { mutableStateOf(false) }
     val hasExternal = imageUris.any { it.scheme == "https" }
-    var editorSource by remember { mutableStateOf<File?>(null) }
+    // Se guarda la ruta (String) y no el File: así el editor sobrevive a una
+    // rotación o a que el sistema rehaga la Activity sin perder el temporal.
+    var editorSourcePath by rememberSaveable { mutableStateOf<String?>(null) }
     var preparingEdit by remember { mutableStateOf(false) }
     val sharedTitle = stringResource(R.string.shared_image_title)
+    val activity = LocalActivity.current
 
     fun closeEditor(file: File) {
-        editorSource = null
+        editorSourcePath = null
         scope.launch(Dispatchers.IO) { runCatching { file.delete() } }
     }
 
-    val editingFile = editorSource
+    val editingFile = editorSourcePath?.let(::File)
     if (editingFile != null && imageUris.isNotEmpty()) {
         DisposableEffect(editingFile) {
             onDispose {
-                scope.launch(Dispatchers.IO) { runCatching { editingFile.delete() } }
+                // En una rotación el editor vuelve a montarse con la misma
+                // ruta: borrar acá dejaría el editor sin imagen.
+                if (activity?.isChangingConfigurations != true) {
+                    scope.launch(Dispatchers.IO) { runCatching { editingFile.delete() } }
+                }
             }
         }
         val uri = imageUris.first()
@@ -221,7 +234,7 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
                             preparingEdit = true
                             scope.launch {
                                 try {
-                                    editorSource = files.copySharedImage(imageUris.first())
+                                    editorSourcePath = files.copySharedImage(imageUris.first()).absolutePath
                                 } catch (error: CancellationException) {
                                     throw error
                                 } catch (_: Exception) {
@@ -235,10 +248,7 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         if (preparingEdit) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
+                            LoadingIndicator(Modifier.size(18.dp))
                             Text(
                                 text = stringResource(R.string.shared_image_edit_preparing),
                                 modifier = Modifier.padding(start = 10.dp),
@@ -269,10 +279,7 @@ private fun SharedImageScreen(imageUris: List<Uri>, onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (applying) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
+                        LoadingIndicator(Modifier.size(18.dp))
                         Text(
                             text = stringResource(R.string.shared_image_applying),
                             modifier = Modifier.padding(start = 10.dp),

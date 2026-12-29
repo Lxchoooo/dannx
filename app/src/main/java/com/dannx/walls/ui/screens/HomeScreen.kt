@@ -66,11 +66,11 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -1094,7 +1094,7 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            CircularProgressIndicator(Modifier.size(20.dp))
+                            LoadingIndicator(Modifier.size(20.dp))
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 text = stringResource(R.string.home_color_filtering),
@@ -1158,7 +1158,7 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                CircularProgressIndicator(Modifier.size(20.dp))
+                                LoadingIndicator(Modifier.size(20.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     text = stringResource(R.string.feed_loading_more),

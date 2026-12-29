@@ -51,4 +51,15 @@ class ApiHttpTest {
             // correcto
         }
     }
+
+    @Test
+    fun `daily index stays inside the list for negative seeds`() {
+        assertEquals(0, dailyIndex(0L, 5))
+        assertEquals(1, dailyIndex(1L, 5))
+        assertEquals(4, dailyIndex(-1L, 5))
+        assertEquals(3, dailyIndex(-7L, 5))
+        assertEquals(0, dailyIndex(Long.MIN_VALUE, 1))
+        val negatives = (-30L..-1L).map { dailyIndex(it, 7) }
+        assertTrue(negatives.all { it in 0 until 7 })
+    }
 }

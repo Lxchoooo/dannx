@@ -369,18 +369,18 @@ class WallsApi(
             if (!isConfigured) {
                 val items = DemoWallpapers.items.filter { !it.isArchived && !it.isDeleted }
                 if (items.isEmpty()) return@withContext null
-                return@withContext items[(positionSeed % items.size).toInt()]
+                return@withContext items[dailyIndex(positionSeed, items.size)]
             }
             try {
                 val total = dailyCount() ?: return@withContext null
                 if (total <= 0) return@withContext null
-                val first = dailyWallpaperAt((positionSeed % total).toInt())
+                val first = dailyWallpaperAt(dailyIndex(positionSeed, total))
                 if (first != null) return@withContext first
                 // El total ya no es el del conteo: una sola vez se vuelve a
                 // contar y se vuelve a pedir la posición.
                 val fresh = dailyCount() ?: return@withContext null
                 if (fresh <= 0) return@withContext null
-                dailyWallpaperAt((positionSeed % fresh).toInt())
+                dailyWallpaperAt(dailyIndex(positionSeed, fresh))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -886,3 +886,11 @@ class WallsApi(
         fun defaultClient(): OkHttpClient = sharedClient
     }
 }
+
+/**
+ * Posición del fondo del día dentro de una lista de [size] elementos.
+ * [Math.floorMod] evita índices negativos si la fecha del equipo es anterior a
+ * 1970 (o el seed llega negativo desde el widget).
+ */
+internal fun dailyIndex(seed: Long, size: Int): Int =
+    Math.floorMod(seed, size.toLong()).toInt()

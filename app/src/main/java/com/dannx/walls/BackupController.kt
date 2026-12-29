@@ -69,6 +69,7 @@ class BackupController(
                     paletteStyle = appearance.paletteStyle().name,
                     contrastLevel = appearance.contrastLevel().name,
                     amoled = appearance.amoled(),
+                    syncWithWallpaper = appearance.syncWithWallpaper(),
                 ),
                 rotation = rotationStore.rotationSettings().let {
                     com.dannx.walls.data.BackupRotation(
@@ -198,6 +199,7 @@ class BackupController(
         appearance.savePaletteStyle(ColorPaletteStyle.fromName(a.paletteStyle))
         appearance.saveContrastLevel(ColorContrast.fromName(a.contrastLevel))
         appearance.saveAmoled(a.amoled)
+        appearance.saveSyncWithWallpaper(a.syncWithWallpaper)
 
         val r = backup.rotation
         val rotationSettings = RotationSettings(
@@ -253,8 +255,11 @@ class BackupController(
                 paletteStyle = appearance.paletteStyle(),
                 contrastLevel = appearance.contrastLevel(),
                 amoled = appearance.amoled(),
+                syncWithWallpaper = appearance.syncWithWallpaper(),
                 rotation = rotationSettings,
                 widgetSettings = widgetStore.widgetSettings(0),
+                recentSearches = prefs.recentSearches(),
+                appSettings = prefs.appSettings(),
             )
         }
     }

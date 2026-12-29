@@ -146,19 +146,53 @@ class CollectionsController(
             }
             try {
                 val hasSession = state.value.sessionValidated && state.value.session != null
-                val collection = state.value.collectionItems
+                val localOrCached = state.value.collectionItems
                     .firstOrNull { it.id == collectionId }
                     ?: prefs.localCollections().firstOrNull { it.id == collectionId }
                     ?: cache.readCollections().firstOrNull {
                         it.id == collectionId && (it.isLocal || it.isPublic || hasSession)
                     }
-                    ?: api.loadCollection(collectionId)
-                    ?: throw CollectionNotFound()
+                // Al actualizar a mano una colección remota no alcanza con la
+                // copia en memoria: hay que volver a pedirla para traer la
+                // membresía y la metadata vigentes en el servidor.
+                val localOnly = localOrCached?.isLocal == true || isLocalCollection(collectionId)
+                val collection = if (force && !localOnly) {
+                    api.loadCollection(collectionId) ?: throw CollectionNotFound()
+                } else {
+                    localOrCached
+                        ?: api.loadCollection(collectionId)
+                        ?: throw CollectionNotFound()
+                }
                 if (detailToken != token) return@launch
-                if (state.value.collectionItems.none { it.id == collection.id }) {
-                    state.update {
-                        it.copy(collectionItems = listOf(collection) + it.collectionItems)
+                if (!localOnly) {
+                    // La copia de arranque también se mantiene al día para que
+                    // sin red se vea la colección recién actualizada.
+                    try {
+                        val cachedCollections = cache.readCollections()
+                        val next = if (cachedCollections.any { it.id == collection.id }) {
+                            cachedCollections.map { if (it.id == collection.id) collection else it }
+                        } else {
+                            listOf(collection) + cachedCollections
+                        }
+                        cache.writeCollections(next)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // La caché es un respaldo: si falla, el estado igual se actualiza.
                     }
+                }
+                if (detailToken != token) return@launch
+                state.update { current ->
+                    val exists = current.collectionItems.any { it.id == collection.id }
+                    current.copy(
+                        collectionItems = if (exists) {
+                            current.collectionItems.map {
+                                if (it.id == collection.id) collection else it
+                            }
+                        } else {
+                            listOf(collection) + current.collectionItems
+                        },
+                    )
                 }
                 val known = state.value.wallpapersFor(collection).associateBy { it.id }
                 val cached = if (collection.wallpaperIds.any { it !in known }) {
@@ -467,7 +501,7 @@ class CollectionsController(
                 it.copy(
                     collectionItems = updated,
                     message = strings.get(R.string.msg_saved_in_collection, target.name),
-                )
+                ).collectionDetailAdded(collectionId, wallpaper)
             }
             return
         }
@@ -493,7 +527,7 @@ class CollectionsController(
                         collectionBusy = false,
                         collectionItems = updated,
                         message = strings.get(R.string.msg_saved_in_collection, target.name),
-                    )
+                    ).collectionDetailAdded(collectionId, wallpaper)
                 }
             } catch (error: CancellationException) {
                 if (token == mutationToken) {
@@ -707,6 +741,29 @@ private fun UiState.collectionDetailUpdated(
                     description = description,
                     isPublic = isPublic,
                 ),
+            ),
+        ),
+    )
+}
+
+private fun UiState.collectionDetailAdded(
+    collectionId: String,
+    wallpaper: Wallpaper,
+): UiState {
+    val detail = detailCollection as? LoadState.Content<CollectionDetailData> ?: return this
+    if (detail.data.collection.id != collectionId) return this
+    if (wallpaper.id in detail.data.collection.wallpaperIds) return this
+    return copy(
+        detailCollection = LoadState.Content(
+            detail.data.copy(
+                collection = detail.data.collection.copy(
+                    wallpaperIds = detail.data.collection.wallpaperIds + wallpaper.id,
+                ),
+                wallpapers = if (detail.data.wallpapers.any { it.id == wallpaper.id }) {
+                    detail.data.wallpapers
+                } else {
+                    detail.data.wallpapers + wallpaper
+                },
             ),
         ),
     )

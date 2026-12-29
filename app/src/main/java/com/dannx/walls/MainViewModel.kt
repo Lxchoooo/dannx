@@ -110,6 +110,8 @@ class MainViewModel(
     private var downloadsJob: Job? = null
     /** Inicio de sesión y restauración: se cancelan al cerrar sesión. */
     private var authJob: Job? = null
+    /** Recarga de colecciones públicas posterior a cerrar sesión. */
+    private var signOutJob: Job? = null
     private val _state = MutableStateFlow(
         UiState(
             favorites = prefs.favorites(),
@@ -741,6 +743,7 @@ class MainViewModel(
 
     fun signOut() {
         authJob?.cancel()
+        signOutJob?.cancel()
         feedController.cancelFeedLoads()
         detailJob?.cancel()
         collectionsController.cancelDetailLoad()
@@ -792,11 +795,14 @@ class MainViewModel(
                 detailCollection = null,
             )
         }
-        viewModelScope.launch {
+        signOutJob = viewModelScope.launch {
             // La caché puede contener colecciones privadas de la sesión que se
             // acaba de cerrar: se limpia antes de volver a cargar las públicas.
             cache.writeCollections(emptyList())
             val collections = loadCollectionsOrEmpty(fallback)
+            // Si mientras viajaba la respuesta ya se abrió otra sesión, esta
+            // lista de invitado no debe pisar la de la cuenta nueva.
+            if (_state.value.session != null) return@launch
             cache.writeCollections(collections.filter { it.isPublic && !it.isLocal })
             _state.update {
                 it.copy(
