@@ -8,12 +8,10 @@ on:
       - "**.md"
       - "docs/**"
       - "LICENSE"
+  # Sin paths-ignore en PRs: lint y tests son checks obligatorios del ruleset,
+  # así que un PR solo de docs quedaría trabado sin ellos.
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "LICENSE"
   workflow_dispatch:
   # Nightly: solo corre el emulador; lint, tests y build ya corren en cada push.
   schedule:

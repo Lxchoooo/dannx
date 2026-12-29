@@ -76,7 +76,7 @@ android {
         }
         // Fallback para builds locales y de `main`: apunta a la próxima
         // versión (ver RELEASING.md).
-        versionName = configValue("VERSION_NAME").ifBlank { "2.0.0" }
+        versionName = configValue("VERSION_NAME").ifBlank { "2.0.2" }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

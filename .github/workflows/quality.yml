@@ -73,4 +73,6 @@ jobs:
         run: zizmor .github/workflows
 
       - name: Lint scripts
-        run: shellcheck -x scripts/*.sh
+        run: |
+          shellcheck -x scripts/*.sh
+          python3 -m py_compile scripts/*.py
