@@ -58,9 +58,10 @@ the repository history.
 - A sixth setup page asks for the notification permission inside the
   welcome, so the system dialog no longer interrupts Home.
 - Home greeting: the line under the title rotates quotes by time of day
-  (tap it for the next one; toggle in Settings), Morphe-style.
+  (tap it for the next one; always on, no toggle in Settings), Morphe-style.
 - New DX monogram logo across launcher (adaptive, legacy and monochrome
-  themed), splash, and About.
+  themed), splash, and About, redrawn as a flat Material Expressive mark:
+  indigo silhouette with an amber Sol bevel on a transparent background.
 
 ### Fixes
 

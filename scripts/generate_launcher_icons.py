@@ -5,18 +5,23 @@ Fuente: assets/branding/logo-source.png (cuadrado, fondo negro).
 Con --source <png> y --write-source se regenera ese master a 1024 px
 desde un original de alta resolucion (p. ej. el render 4096x4096).
 
+Estilo de marca (Material Expressive minimalista): silueta plana en
+indigo profundo (#3A47BC) con el bisel interior en ambar Sol (#FFD166),
+sin textura ni gradientes, sobre fondo transparente. El monocromatico
+es la misma silueta plana para los iconos tematicos de Android 13+.
+
 Salidas:
 - mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png (+ _round)
 - drawable-xxxhdpi/ic_launcher_foreground.png (adaptativo, zona segura)
 - drawable-xxxhdpi/ic_launcher_monochrome.png (silueta para temas)
-- drawable-nodpi/logo_mark.png (misma imagen para usos dentro de la app)
+- drawable-nodpi/logo_mark.png (uso in-app, p. ej. Acerca de)
 
 Requiere Pillow: pip install pillow
 """
 import argparse
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "app" / "src" / "main" / "res"
@@ -25,6 +30,28 @@ MASTER = ROOT / "assets" / "branding" / "logo-source.png"
 LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 ADAPTIVE = 432
 FOREGROUND_SIZE = 264  # ~61% de 432: el contenido entra en la zona segura de 66dp
+MASTER_SIZE = 1024
+DARK_LEVEL = 8  # <= 3% de luminancia: fondo negro o pliegues del cuero
+
+BODY = (0x3A, 0x47, 0xBC)  # indigo profundo
+BEVEL = (0xFF, 0xD1, 0x66)  # ambar Sol de la paleta de la app
+
+
+def _clamp01(x: float) -> float:
+    return 0.0 if x < 0.0 else 1.0 if x > 1.0 else x
+
+
+def _smoothstep(x: float) -> float:
+    x = _clamp01(x)
+    return x * x * (3.0 - 2.0 * x)
+
+
+def _u8(x: float) -> int:
+    return max(0, min(255, int(round(x * 255.0))))
+
+
+def _lut(fn) -> list[int]:
+    return [_u8(fn(v / 255.0)) for v in range(256)]
 
 
 def square_centered(image: Image.Image) -> Image.Image:
@@ -33,6 +60,41 @@ def square_centered(image: Image.Image) -> Image.Image:
     left = (w - side) // 2
     top = (h - side) // 2
     return image.crop((left, top, left + side, top + side))
+
+
+def build_mark(master: Image.Image) -> tuple[Image.Image, Image.Image]:
+    """Devuelve (logo RGBA con bisel, alpha de la silueta) al tamano master.
+
+    La silueta sale de inundar el fondo oscuro desde el borde: todo lo
+    que no es fondo (incluidos los pliegues oscuros internos del cuero)
+    forma el monograma. El bisel es una banda geometrica uniforme junto
+    al contorno, sin textura, que se sombrea con el ambar Sol.
+    """
+    scale = master.width / 1024.0
+    gray = ImageOps.grayscale(master)
+    dark = gray.point(lambda v: 255 if v <= DARK_LEVEL else 0)
+    exterior = dark.copy()
+    ImageDraw.floodfill(exterior, (0, 0), 128)
+    inside = exterior.point(lambda v: 0 if v == 128 else 255)
+
+    # Borde suavizado para que el glyph escale limpio a cualquier tamano.
+    smooth = inside.filter(ImageFilter.GaussianBlur(radius=1.0 * scale))
+    alpha = smooth.point([max(0, min(255, int(round((v - 64) * 2.0)))) for v in range(256)])
+
+    # Bisel: banda junto al contorno (se apaga fuera de la silueta para
+    # que al reescalar no aparezca halo ambar en los pixeles transparentes).
+    near = inside.filter(ImageFilter.GaussianBlur(radius=13.0 * scale))
+    band = near.point([_u8((0.95 - v / 255.0) * 2.1) for v in range(256)])
+    band = band.point(_lut(_smoothstep))
+    band = ImageChops.multiply(band, inside)
+    rim = band.point([_u8(_smoothstep((_smoothstep(v / 255.0) - 0.20) / 0.55)) for v in range(256)])
+
+    channels = [
+        rim.point([round(b + (t - b) * v / 255.0) for v in range(256)])  # type: ignore[arg-type]
+        for b, t in zip(BODY, BEVEL)
+    ]
+    rgba = Image.merge("RGBA", (*channels, alpha))
+    return rgba, alpha
 
 
 def main() -> None:
@@ -44,58 +106,16 @@ def main() -> None:
     source = square_centered(Image.open(args.source).convert("RGB"))
     if args.write_source:
         MASTER.parent.mkdir(parents=True, exist_ok=True)
-        source.resize((1024, 1024), Image.LANCZOS).save(MASTER, optimize=True)
+        source.resize((MASTER_SIZE, MASTER_SIZE), Image.LANCZOS).save(MASTER, optimize=True)
         print(f"master -> {MASTER}")
 
-    master = square_centered(Image.open(MASTER).convert("RGB"))
+    master = square_centered(Image.open(MASTER).convert("RGB")).resize(
+        (MASTER_SIZE, MASTER_SIZE), Image.LANCZOS
+    )
+    mark, silhouette = build_mark(master)
 
     def transparent_logo(size: int) -> Image.Image:
-        """Logo con fondo transparente: el alpha sale de la luminancia.
-
-        El master es cuero casi negro sobre negro puro, asi que el negro
-        se vuelve transparente y el cuero/cromo quedan sólidos (rampa
-        pronunciada + leve blur solo sobre el alpha para no serruchar).
-        """
-        small = master.resize((size, size), Image.LANCZOS)
-        gray = ImageOps.grayscale(small)
-        alpha = gray.point(lambda v: max(0, min(255, (v - 4) * 24)))
-        alpha = alpha.filter(ImageFilter.GaussianBlur(radius=max(0.6, size / 176)))
-        # Relleno cromado: la silueta cerrada lleva un gradiente claro y
-        # el cuero va encima al 62%, para que el DX se lea sobre
-        # cualquier wallpaper sin dejar de ser el logo original.
-        # Radios proporcionales al tamaño: fijos, destruyen los
-        # contadores a 48dp.
-        def odd(value: float) -> int:
-            n = max(1, round(value))
-            return n if n % 2 == 1 else n + 1
-
-        sil = gray.point(lambda v: max(0, min(255, (v - 4) * 10)))
-        sil = sil.filter(ImageFilter.GaussianBlur(radius=max(1.0, size / 66)))
-        close = odd(size / 38)
-        sil = sil.filter(ImageFilter.MaxFilter(close)).filter(ImageFilter.MinFilter(close))
-        sil = sil.point(lambda v: 255 if v > 80 else 0)
-        grad = Image.new("RGBA", small.size, (0, 0, 0, 0))
-        gd = ImageDraw.Draw(grad)
-        for y in range(small.height):
-            t = y / max(1, small.height - 1)
-            c = tuple(int(a + (b - a) * t) for a, b in zip((248, 248, 250), (138, 138, 145)))
-            gd.line([(0, y), (small.width, y)], fill=c + (255,))
-        grad.putalpha(sil)
-        rgba = small.convert("RGBA")
-        rgba.putalpha(alpha.point(lambda v: v * 62 // 100))
-        # Halo suave dilatado detras de la letra: mantiene la lectura
-        # sobre wallpapers claros y oscuros por igual.
-        halo_alpha = alpha.filter(ImageFilter.MaxFilter(odd(size / 29)))
-        halo_alpha = halo_alpha.filter(ImageFilter.GaussianBlur(radius=max(0.5, size / 132)))
-        halo_strength = min(1.0, size / 160)
-        halo_alpha = halo_alpha.point(lambda v: int(v * 0.45 * halo_strength))
-        halo = Image.new("RGBA", rgba.size, (255, 255, 255, 0))
-        halo.putalpha(halo_alpha)
-        canvas = Image.new("RGBA", rgba.size, (0, 0, 0, 0))
-        canvas.alpha_composite(halo)
-        canvas.alpha_composite(grad)
-        canvas.alpha_composite(rgba)
-        return canvas
+        return mark.resize((size, size), Image.LANCZOS)
 
     # Legacy: logo transparente a pantalla completa (centrado al 86%
     # para que la mascara del launcher no lo corte); el fondo lo aporta
@@ -105,9 +125,9 @@ def main() -> None:
         out_dir.mkdir(parents=True, exist_ok=True)
         icon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         logo_size = round(size * 0.86)
-        logo_rgba = transparent_logo(logo_size)
+        logo = transparent_logo(logo_size)
         icon.alpha_composite(
-            logo_rgba,
+            logo,
             ((size - logo_size) // 2, (size - logo_size) // 2),
         )
         icon.save(out_dir / "ic_launcher.png", optimize=True)
@@ -125,24 +145,18 @@ def main() -> None:
     foreground.alpha_composite(logo, (offset, offset))
     foreground.save(drawable / "ic_launcher_foreground.png", optimize=True)
 
-    # Misma imagen transparente como drawable común para usos dentro de
-    # la app (p. ej. Acerca de): el ícono adaptativo no carga en Robolectric.
+    # Misma imagen transparente como drawable comun para usos dentro de
+    # la app (p. ej. Acerca de): el icono adaptativo no carga en Robolectric.
     nodpi = RES / "drawable-nodpi"
     nodpi.mkdir(parents=True, exist_ok=True)
     foreground.save(nodpi / "logo_mark.png", optimize=True)
-    # La silueta monocromatica se deriva del logo RGB redimensionado.
-    logo = master.resize((FOREGROUND_SIZE, FOREGROUND_SIZE), Image.LANCZOS)
+    print(f"adaptive foreground: {ADAPTIVE}px, logo al {round(FOREGROUND_SIZE / ADAPTIVE * 100)}%")
 
-    # Silueta monocromatica: el cuero oscuro apenas se separa del fondo
-    # negro, asi que el alpha sale del brillo del filo cromado, suavizado.
-    gray = ImageOps.grayscale(logo)
-    alpha = gray.point(lambda v: max(0, min(255, (v - 4) * 10)))
-    alpha = alpha.filter(ImageFilter.GaussianBlur(radius=4))
-    # Cierre morfológico: rellena los huecos de la textura del cuero.
-    alpha = alpha.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(7))
-    alpha = alpha.point(lambda v: 255 if v > 80 else 0)
-    mono_logo = Image.new("RGBA", logo.size, (255, 255, 255, 0))
-    mono_logo.putalpha(alpha)
+    # Silueta monocromatica: la misma forma plana, blanca y opaca, para
+    # que el sistema la tinte segun el tema (iconos tematicos).
+    mono_alpha = silhouette.resize((FOREGROUND_SIZE, FOREGROUND_SIZE), Image.LANCZOS)
+    mono_logo = Image.new("RGBA", (FOREGROUND_SIZE, FOREGROUND_SIZE), (255, 255, 255, 0))
+    mono_logo.putalpha(mono_alpha)
     monochrome = Image.new("RGBA", (ADAPTIVE, ADAPTIVE), (0, 0, 0, 0))
     monochrome.alpha_composite(mono_logo, (offset, offset))
     monochrome.save(drawable / "ic_launcher_monochrome.png", optimize=True)

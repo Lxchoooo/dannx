@@ -56,6 +56,5 @@ internal class AppActions(viewModel: MainViewModel) {
     val setWidgetSource = viewModel::setWidgetSource
     val setWidgetCollectionId = viewModel::setWidgetCollectionId
     val setSyncWithWallpaper = viewModel::setSyncWithWallpaper
-    val setGreetingPhrasesEnabled = viewModel::setGreetingPhrasesEnabled
     val nextGreetingIndex = viewModel::nextGreetingIndex
 }

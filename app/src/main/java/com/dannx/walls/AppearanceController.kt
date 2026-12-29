@@ -95,11 +95,6 @@ class AppearanceController(
         state.update { it.copy(syncWithWallpaper = enabled) }
     }
 
-    fun setGreetingPhrasesEnabled(enabled: Boolean) {
-        appearance.saveGreetingPhrasesEnabled(enabled)
-        state.update { it.copy(greetingPhrasesEnabled = enabled) }
-    }
-
     /**
      * Siguiente índice del pool de frases para la franja actual. Bolsa
      * barajada persistente: no repite hasta agotar la franja, y al abrir

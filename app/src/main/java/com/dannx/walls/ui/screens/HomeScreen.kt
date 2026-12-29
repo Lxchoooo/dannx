@@ -313,15 +313,15 @@ fun HomeScreen(
     val homeHaptics = LocalHapticFeedback.current
     var greetingIndex by remember {
         mutableIntStateOf(
-            if (state.greetingPhrasesEnabled && quoteTexts.isNotEmpty()) {
+            if (quoteTexts.isNotEmpty()) {
                 onNextGreetingIndex(quoteTexts.size)
             } else {
                 0
             },
         )
     }
-    LaunchedEffect(state.greetingPhrasesEnabled, liteMode, reduceMotion) {
-        if (state.greetingPhrasesEnabled && !liteMode && !reduceMotion) {
+    LaunchedEffect(liteMode, reduceMotion) {
+        if (!liteMode && !reduceMotion) {
             while (true) {
                 delay(GREETING_ROTATION_MS)
                 greetingIndex = onNextGreetingIndex(quoteTexts.size)
@@ -532,7 +532,7 @@ fun HomeScreen(
                                         )
                                     },
                             )
-                            if (state.greetingPhrasesEnabled && quoteTexts.isNotEmpty()) {
+                            if (quoteTexts.isNotEmpty()) {
                                 AnimatedContent(
                                     targetState = greetingIndex,
                                     transitionSpec = {

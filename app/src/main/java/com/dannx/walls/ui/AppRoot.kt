@@ -939,7 +939,6 @@ private fun MainApp(
                                 navController.popBackStack()
                             },
                             onSyncWithWallpaperChange = actions.setSyncWithWallpaper,
-                            onGreetingPhrasesChange = actions.setGreetingPhrasesEnabled,
                             rotation = state.rotation,
                             onRotationEnabledChange = actions.setRotationEnabled,
                             onRotationIntervalChange = actions.setRotationInterval,
