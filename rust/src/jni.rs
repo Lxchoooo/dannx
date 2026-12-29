@@ -1,8 +1,7 @@
 use crate::blur::{box_blur, BlurError};
 use jni::objects::{JClass, JIntArray};
 use jni::sys::{jboolean, jint, JNI_FALSE, JNI_TRUE};
-use jni::JNIEnv;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use jni::{Env, EnvUnowned, Outcome};
 
 fn box_blur_vec(
     mut pixels: Vec<i32>,
@@ -22,7 +21,7 @@ fn box_blur_vec(
 }
 
 fn jni_box_blur_impl(
-    env: &mut JNIEnv,
+    env: &mut Env<'_>,
     pixels: &JIntArray,
     width: jint,
     height: jint,
@@ -33,13 +32,13 @@ fn jni_box_blur_impl(
         return Ok(true);
     }
     let count = (width as i64) * (height as i64);
-    let length = env.get_array_length(pixels)? as i64;
+    let length = pixels.len(env)? as i64;
     if count > length || count > i32::MAX as i64 {
         return Ok(false);
     }
     let count = count as usize;
     let mut buffer = vec![0i32; count];
-    env.get_int_array_region(pixels, 0, &mut buffer)?;
+    pixels.get_region(env, 0, &mut buffer)?;
     let Some(result) = box_blur_vec(
         buffer,
         width as usize,
@@ -49,13 +48,13 @@ fn jni_box_blur_impl(
     ) else {
         return Ok(false);
     };
-    env.set_int_array_region(pixels, 0, &result)?;
+    pixels.set_region(env, 0, &result)?;
     Ok(true)
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_dannx_walls_ui_editor_NativeBlur_boxBlur<'local>(
-    mut env: JNIEnv<'local>,
+    mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     pixels: JIntArray<'local>,
     width: jint,
@@ -63,12 +62,11 @@ pub extern "system" fn Java_com_dannx_walls_ui_editor_NativeBlur_boxBlur<'local>
     radius: jint,
     passes: jint,
 ) -> jboolean {
-    let handled = catch_unwind(AssertUnwindSafe(|| {
-        jni_box_blur_impl(&mut env, &pixels, width, height, radius, passes)
-    }))
-    .ok()
-    .and_then(Result::ok)
-    .unwrap_or(false);
+    let handled = matches!(
+        env.with_env(|env| jni_box_blur_impl(env, &pixels, width, height, radius, passes))
+            .into_outcome(),
+        Outcome::Ok(true)
+    );
     if handled {
         JNI_TRUE
     } else {
