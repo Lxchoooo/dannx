@@ -189,14 +189,41 @@ class DailyWallpaperWidget : AppWidgetProvider() {
             isOwnWidget(context, appWidgetManager, id)
         }
         if (ownedIds.isEmpty()) return
+        updateWidgets(context, appWidgetManager, ownedIds.toIntArray(), optionsOverride = null)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        if (!isOwnWidget(context, appWidgetManager, appWidgetId)) return
+        // Al cambiar el tamaño o la orientación se recalcula la silueta y el
+        // título para el nuevo rectángulo. Se usan las opciones nuevas tal
+        // como llegan para no esperar a que el host las persista.
+        updateWidgets(
+            context,
+            appWidgetManager,
+            intArrayOf(appWidgetId),
+            optionsOverride = newOptions,
+        )
+    }
+
+    private fun updateWidgets(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        widgetIds: IntArray,
+        optionsOverride: Bundle?,
+    ) {
         val pending = goAsync()
-        val pendingJobs = ownedIds.map { widgetId ->
+        val pendingJobs = widgetIds.map { widgetId ->
             // Si llega otra actualización para este widget, la anterior se
             // cancela y no puede pisar el resultado con una fuente vieja.
             updateJobs.remove(widgetId)?.cancel()
             val job = scope.launch {
                 try {
-                    updateWidget(context, appWidgetManager, widgetId)
+                    updateWidget(context, appWidgetManager, widgetId, optionsOverride)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -216,22 +243,11 @@ class DailyWallpaperWidget : AppWidgetProvider() {
         }
     }
 
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: Bundle,
-    ) {
-        if (!isOwnWidget(context, appWidgetManager, appWidgetId)) return
-        // Al cambiar el tamaño o la orientación se recalcula la silueta y el
-        // título para el nuevo rectángulo.
-        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
-    }
-
     private suspend fun updateWidget(
         context: Context,
         manager: AppWidgetManager,
         widgetId: Int,
+        optionsOverride: Bundle?,
     ) {
         val store = WidgetConfigPrefs(context)
         val settings = store.widgetSettings(widgetId)
@@ -261,7 +277,9 @@ class DailyWallpaperWidget : AppWidgetProvider() {
             dailyWallpaperIntent(context, wallpaper?.id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val options = manager.getAppWidgetOptions(widgetId)
+        val options = optionsOverride
+            ?.takeIf { !it.isEmpty }
+            ?: manager.getAppWidgetOptions(widgetId)
         val portrait = context.resources.configuration.orientation !=
             Configuration.ORIENTATION_LANDSCAPE
         val (widthDp, heightDp) = currentWidgetSizeDp(options, portrait)
