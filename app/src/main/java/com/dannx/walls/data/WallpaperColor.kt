@@ -20,8 +20,12 @@ enum class WallpaperColor(val key: String) {
     ;
 
     companion object {
+        // Lookup O(1) en lugar de recorrer la lista de entries en cada tarjeta
+        // filtrada o cada entrada de la caché de colores.
+        private val byKey: Map<String, WallpaperColor> = entries.associateBy { it.key }
+
         fun fromKey(value: String?): WallpaperColor? =
-            entries.firstOrNull { it.key == value }
+            if (value == null) null else byKey[value]
     }
 }
 
@@ -174,24 +178,49 @@ fun colorBucketFor(argb: Int): WallpaperColor {
  */
 fun dominantColorBucket(pixels: IntArray): WallpaperColor? {
     if (pixels.isEmpty()) return null
-    val bins = HashMap<Int, LongArray>(256)
+    // 4 bits por canal = 4096 cubos. Un IntArray fijo evita un HashMap con
+    // claves boxeadas y un LongArray por cubo en cada análisis.
+    val counts = IntArray(BUCKET_COUNT)
+    var visible = 0
     for (pixel in pixels) {
         if ((pixel ushr 24) < 128) continue
-        val red = pixel shr 16 and 0xFF
-        val green = pixel shr 8 and 0xFF
-        val blue = pixel and 0xFF
-        val key = (red shr 4 shl 8) or (green shr 4 shl 4) or (blue shr 4)
-        val bin = bins.getOrPut(key) { LongArray(4) }
-        bin[0]++
-        bin[1] += red
-        bin[2] += green
-        bin[3] += blue
+        counts[bucketKey(pixel)]++
+        visible++
     }
-    val best = bins.values.maxByOrNull { it[0] } ?: return null
-    val count = best[0].coerceAtLeast(1)
+    if (visible == 0) return null
+    // Empate determinista: gana el cubo de menor clave.
+    var bestKey = 0
+    var bestCount = 0
+    for (key in counts.indices) {
+        val count = counts[key]
+        if (count > bestCount) {
+            bestCount = count
+            bestKey = key
+        }
+    }
+    // Segunda pasada: suma solo el cubo ganador, así no hacen falta tres
+    // acumuladores más (ni riesgo de desbordar Int en imágenes grandes).
+    var count = 0L
+    var redSum = 0L
+    var greenSum = 0L
+    var blueSum = 0L
+    for (pixel in pixels) {
+        if ((pixel ushr 24) < 128 || bucketKey(pixel) != bestKey) continue
+        count++
+        redSum += pixel shr 16 and 0xFF
+        greenSum += pixel shr 8 and 0xFF
+        blueSum += pixel and 0xFF
+    }
     val average = (0xFF shl 24) or
-        ((best[1] / count).toInt() shl 16) or
-        ((best[2] / count).toInt() shl 8) or
-        (best[3] / count).toInt()
+        ((redSum / count).toInt() shl 16) or
+        ((greenSum / count).toInt() shl 8) or
+        (blueSum / count).toInt()
     return colorBucketFor(average)
 }
+
+private const val BUCKET_COUNT = 4096
+
+private fun bucketKey(pixel: Int): Int =
+    ((pixel ushr 12) and 0xF00) or
+        ((pixel shr 8) and 0xF0) or
+        ((pixel ushr 4) and 0x0F)

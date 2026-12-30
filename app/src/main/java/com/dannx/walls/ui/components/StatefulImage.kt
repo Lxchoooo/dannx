@@ -34,12 +34,22 @@ import com.dannx.walls.R
 import com.dannx.walls.ui.theme.LocalLiteMode
 import kotlinx.coroutines.flow.collect
 
-private val PlaceholderHex = Regex("^#[0-9a-fA-F]{6}$")
-
 private fun parsePlaceholderColor(value: String?): Color? {
     val clean = value?.trim() ?: return null
-    if (!clean.matches(PlaceholderHex)) return null
-    return Color(0xFF000000.toInt() or clean.substring(1).toLong(16).toInt())
+    if (clean.length != 7 || clean[0] != '#') return null
+    // Parseo manual sin Regex ni substring por cada tarjeta compuesta.
+    var rgb = 0
+    for (index in 1..6) {
+        val char = clean[index]
+        val digit = when (char) {
+            in '0'..'9' -> char - '0'
+            in 'a'..'f' -> char - 'a' + 10
+            in 'A'..'F' -> char - 'A' + 10
+            else -> return null
+        }
+        rgb = (rgb shl 4) or digit
+    }
+    return Color(0xFF000000.toInt() or rgb)
 }
 
 /**
