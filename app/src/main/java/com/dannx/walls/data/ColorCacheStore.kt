@@ -46,9 +46,16 @@ internal fun encodeColorCache(
     colors: Map<String, WallpaperColor?>,
     limit: Int = COLOR_CACHE_LIMIT,
 ): String {
-    val payload = LinkedHashMap<String, String>()
-    colors.entries.toList().takeLast(limit).forEach { (id, color) ->
+    val payload = LinkedHashMap<String, String>(minOf(colors.size, limit.coerceAtLeast(0)))
+    // Recorre una sola vez sin copiar todo el mapa a una lista intermedia.
+    var skip = (colors.size - limit).coerceAtLeast(0)
+    for ((id, color) in colors) {
+        if (skip > 0) {
+            skip--
+            continue
+        }
         payload[id] = color?.key ?: COLOR_CACHE_NONE
+        if (payload.size == limit) break
     }
     return colorCacheJson.encodeToString(payload)
 }
@@ -56,12 +63,14 @@ internal fun encodeColorCache(
 internal fun decodeColorCache(raw: String?): Map<String, WallpaperColor?> {
     if (raw == null) return emptyMap()
     return runCatching {
-        colorCacheJson.decodeFromString<Map<String, String>>(raw).mapNotNull { (id, value) ->
-            if (value == COLOR_CACHE_NONE) {
-                id to null
-            } else {
-                WallpaperColor.fromKey(value)?.let { id to it }
+        buildMap<String, WallpaperColor?> {
+            colorCacheJson.decodeFromString<Map<String, String>>(raw).forEach { (id, value) ->
+                if (value == COLOR_CACHE_NONE) {
+                    put(id, null)
+                } else {
+                    WallpaperColor.fromKey(value)?.let { put(id, it) }
+                }
             }
-        }.toMap()
+        }
     }.getOrDefault(emptyMap())
 }

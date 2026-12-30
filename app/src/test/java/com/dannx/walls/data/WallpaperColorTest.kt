@@ -53,6 +53,14 @@ class WallpaperColorTest {
     }
 
     @Test
+    fun `el color dominante promedia solo el cubo ganador`() {
+        val pixels = IntArray(20) { index ->
+            if (index % 5 != 0) 0xFFF44336.toInt() else 0xFF2196F3.toInt()
+        }
+        assertEquals(WallpaperColor.RED, dominantColorBucket(pixels))
+    }
+
+    @Test
     fun `restaura el color guardado por su clave`() {
         assertEquals(WallpaperColor.PINK, WallpaperColor.fromKey("pink"))
         assertNull(WallpaperColor.fromKey("turquesa"))
