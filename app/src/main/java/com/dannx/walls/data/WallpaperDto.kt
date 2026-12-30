@@ -98,14 +98,29 @@ fun WallpaperDto.toWallpaper(baseUrl: String): Wallpaper = Wallpaper(
     updatedAt = updatedAt,
     archivedAt = archivedAt.orEmpty(),
     deletedAt = deletedAt.orEmpty(),
-    placeholderColor = placeholderColor
-        .trim()
-        .lowercase()
-        .takeIf { it.matches(PLACEHOLDER_COLOR_REGEX) }
-        .orEmpty(),
+    placeholderColor = normalizePlaceholderColor(placeholderColor),
 )
 
-private val PLACEHOLDER_COLOR_REGEX = Regex("^#[0-9a-f]{6}$")
+/**
+ * Deja un color del servidor en el formato canónico `#rrggbb` o vacío si no
+ * es válido. Evita una Regex y una copia intermedia de minúsculas por fila.
+ */
+private fun normalizePlaceholderColor(value: String): String {
+    val trimmed = value.trim()
+    if (trimmed.length != 7 || trimmed[0] != '#') return ""
+    val out = CharArray(7)
+    out[0] = '#'
+    for (index in 1..6) {
+        val char = trimmed[index]
+        out[index] = when (char) {
+            in '0'..'9' -> char
+            in 'a'..'f' -> char
+            in 'A'..'F' -> (char.code + 32).toChar()
+            else -> return ""
+        }
+    }
+    return String(out)
+}
 
 /**
  * URL pública de un objeto del bucket. Un storage_path con segmentos vacíos,
@@ -113,13 +128,16 @@ private val PLACEHOLDER_COLOR_REGEX = Regex("^#[0-9a-f]{6}$")
  * ese caso la imagen queda vacía en vez de apuntar a otro objeto.
  */
 private fun publicObjectUrl(baseUrl: String, storagePath: String): String {
-    val valid = storagePath.isNotBlank() &&
-        storagePath.split('/').none { segment ->
-            segment.isEmpty() || segment == "." || segment == ".." ||
-                segment.any { it == '\\' || it == '?' || it == '#' || it == '%' }
+    if (storagePath.isBlank()) return ""
+    val segments = storagePath.split('/')
+    for (segment in segments) {
+        if (segment.isEmpty() || segment == "." || segment == ".." ||
+            segment.any { it == '\\' || it == '?' || it == '#' || it == '%' }
+        ) {
+            return ""
         }
-    if (!valid) return ""
-    val encoded = storagePath.split('/').joinToString("/") { segment ->
+    }
+    val encoded = segments.joinToString("/") { segment ->
         java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
     }
     return "$baseUrl/storage/v1/object/public/wallpapers/$encoded"
