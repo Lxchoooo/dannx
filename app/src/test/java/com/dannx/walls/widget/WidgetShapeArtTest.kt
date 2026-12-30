@@ -1,14 +1,22 @@
 package com.dannx.walls.widget
 
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.widget.ImageView
+import com.dannx.walls.R
 import com.dannx.walls.data.WidgetShape
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -98,6 +106,52 @@ class WidgetShapeArtTest {
         val scrimmed = bitmap.getPixel(w * 3 / 4, h - 6)
         assertTrue("Bottom should be darkened, got $scrimmed", Color.red(scrimmed) < 120)
         assertTrue(Color.alpha(bitmap.getPixel(w / 2, h / 2)) > 200)
+    }
+
+    @Test
+    fun `widget layout never stretches the bitmap`() {
+        val root = LayoutInflater.from(RuntimeEnvironment.getApplication())
+            .inflate(R.layout.widget_daily, null)
+        val image = root.findViewById<ImageView>(R.id.widget_image)
+        assertEquals(ImageView.ScaleType.CENTER_CROP, image.scaleType)
+    }
+
+    @Test
+    fun `sizePx keeps the requested aspect ratio`() {
+        val sizes = listOf(383f to 282f, 746f to 124f, 250f to 500f)
+        for ((widthDp, heightDp) in sizes) {
+            val (w, h) = WidgetShapeArt.sizePx(widthDp, heightDp, 1.75f)
+            val expected = widthDp / heightDp
+            val actual = w.toFloat() / h.toFloat()
+            assertTrue(
+                "Aspect drifted for ${widthDp}x$heightDp -> ${w}x$h",
+                abs(actual - expected) / expected < 0.02f,
+            )
+        }
+    }
+
+    @Test
+    fun `render center crops the photo instead of distorting it`() {
+        // Cuadrado rojo de 20x20 en una base 60x60; al recortar a 2:1 y
+        // escalar a 200x100 debe seguir siendo cuadrado (~67x67), no 67x33.
+        val base = Bitmap.createBitmap(60, 60, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.BLACK)
+            val paint = Paint().apply { color = Color.RED }
+            Canvas(this).drawRect(20f, 20f, 40f, 40f, paint)
+        }
+        val bitmap = WidgetShapeArt.render(
+            shape = WidgetShape.ROUNDED,
+            widthPx = 200,
+            heightPx = 100,
+            base = base,
+            title = "",
+            density = 1f,
+        )
+        assertTrue(Color.red(bitmap.getPixel(100, 25)) > 100)
+        assertTrue(Color.red(bitmap.getPixel(100, 75)) > 30)
+        assertTrue(Color.red(bitmap.getPixel(100, 93)) < 20)
+        assertTrue(Color.red(bitmap.getPixel(50, 50)) < 20)
+        assertTrue(Color.red(bitmap.getPixel(150, 50)) < 20)
     }
 
     @Test

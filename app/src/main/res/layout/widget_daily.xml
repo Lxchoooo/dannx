@@ -5,12 +5,15 @@
     android:layout_height="match_parent">
 
     <!-- El bitmap ya trae la silueta, el velo y el título: RemoteViews no
-         recorta por forma ni compone texto sobre una imagen recortada. -->
+         recorta por forma ni compone texto sobre una imagen recortada.
+         centerCrop (y no fitXY) evita deformar la imagen si el tamaño del
+         host todavía no coincide con el último render (redimensionado,
+         rotación o actualización en curso). -->
     <ImageView
         android:id="@+id/widget_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@null"
-        android:scaleType="fitXY"
+        android:scaleType="centerCrop"
         android:src="@drawable/widget_placeholder" />
 </FrameLayout>
