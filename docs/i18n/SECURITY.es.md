@@ -26,11 +26,12 @@ otras apps.
 ## Buenas prácticas que ya aplica el proyecto
 
 - La clave de servicio del backend nunca se usa en la app ni en el repo.
-- Las escrituras en la base están limitadas por reglas del servidor a una sola
-  cuenta de administrador.
+- Las escrituras en la base están limitadas por reglas del servidor a la cuenta
+  del mantenedor; la app solo lee el catálogo público con la anon key pública.
 - La firma de release vive como secreto de GitHub, no en el repositorio.
-- El registro público en el backend está deshabilitado: la app solo inicia sesión
-  con la cuenta administradora.
+- El registro público en el backend está deshabilitado. La app no crea cuentas,
+  no inicia sesión ni escribe en el servidor; las colecciones editadas en la app
+  viven solo en el teléfono.
 - El esquema y las políticas viven en `docs/migraciones/`. El workflow de
   migraciones verifica que `collections.is_public` exista, que RLS esté activo en
   colecciones e ítems y que las políticas usen esa columna.
@@ -39,8 +40,8 @@ otras apps.
   cambios y borrados. Las actions están fijadas a SHA y el repo exige SHA
   pinning.
 - No hay deploy keys con escritura; los push usan tokens de GitHub.
-- Los tokens de sesión viven en preferencias privadas excluidas de los backups
-  del dispositivo.
+- Las preferencias de sesión heredadas de versiones anteriores a 2.0.2 se
+  borran al iniciar y quedan excluidas de los backups del dispositivo.
 - El APK de release no incluye logs de depuración.
 - CI corre dependency review y validación del wrapper de Gradle, y CodeQL
   analiza las fuentes Kotlin en `main` y semanalmente. Su extractor todavía

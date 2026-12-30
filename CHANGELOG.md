@@ -6,6 +6,10 @@ the repository history.
 
 ## Unreleased
 
+### Changes
+
+- Removed the legacy admin session and remote collection editing: editable collections now live only on the device, and server collections are read-only.
+
 ### Fixes
 
 - Collections, offline feed and wallpaper colours stay consistent after edits, imports and cache clears.

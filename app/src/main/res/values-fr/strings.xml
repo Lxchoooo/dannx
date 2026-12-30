@@ -206,19 +206,8 @@
     <string name="collections_subtitle">Regroupez les fonds d\'écran par édition, série ou tout ce que vous imaginez.</string>
     <string name="collections_pane_placeholder">Choisissez une collection pour voir ses fonds d\'écran</string>
     <string name="collections_create">Créer une collection</string>
-    <string name="collection_private_badge">Privée</string>
-    <string name="collection_yours_badge">La vôtre</string>
-    <string name="collection_private_label">Collection privée</string>
     <string name="collection_new">Nouvelle collection</string>
     <string name="collection_name_hint">Ex. : Édition Immortelle</string>
-    <string name="collection_public">Publique</string>
-    <string name="collection_public_hint">Visible par tous dans l\'application.</string>
-    <string name="collection_private_hint">Seul vous pouvez la voir.</string>
-    <string name="collection_destination">Enregistrer dans</string>
-    <string name="collection_destination_device">Sur cet appareil</string>
-    <string name="collection_destination_device_hint">Enregistré uniquement sur ce téléphone, sans synchronisation.</string>
-    <string name="collection_destination_account">Dans mon compte</string>
-    <string name="collection_destination_account_hint">Se synchronise avec votre compte et apparaît sur vos autres appareils.</string>
     <string name="collection_create_new">Créer une nouvelle collection</string>
     <string name="collection_delete">Supprimer la collection</string>
     <string name="collection_delete_body">« %1$s » sera retirée de votre profil. Les fonds d\'écran resteront disponibles dans le flux.</string>
@@ -327,9 +316,6 @@
     <string name="settings_crash_share">Partager</string>
     <string name="settings_reset">Réinitialiser les paramètres</string>
     <string name="settings_reset_body">Le thème, les couleurs et le mouvement reviennent aux valeurs d\'origine. Vos favoris et collections ne sont pas touchés.</string>
-    <string name="settings_sign_out">Se déconnecter</string>
-    <string name="settings_sign_out_title">Se déconnecter ?</string>
-    <string name="settings_sign_out_body">Vous aurez à nouveau besoin de ce compte pour publier ou gérer vos fonds d\'écran.</string>
     <string name="settings_about">À propos</string>
     <string name="settings_privacy">Confidentialité</string>
 
@@ -467,12 +453,9 @@
     <!-- App-generated messages -->
     <string name="error_offline">Pas de signal pour le moment. Vérifiez votre connexion et réessayez.</string>
     <string name="error_server">Le serveur a des problèmes. Réessayez dans un instant.</string>
-    <string name="error_session">Votre session a expiré. Connectez-vous à nouveau.</string>
-    <string name="error_permission">Vous n\'avez pas la permission pour cette action.</string>
     <string name="error_unexpected">Une erreur inattendue a interrompu l\'action. Réessayez.</string>
     <string name="msg_enter_credentials">Saisissez votre e-mail et votre mot de passe.</string>
     <string name="msg_signed_in">Connecté en tant que %1$s.</string>
-    <string name="msg_signed_out">Déconnecté.</string>
     <string name="msg_wallpaper_published">Fond d\'écran publié.</string>
     <string name="msg_wallpaper_exists">Cette image est déjà publiée.</string>
     <string name="msg_uploaded_without_collection">Le fond d\'écran a été publié, mais il n\'a pas pu être ajouté à la collection.</string>
@@ -500,11 +483,8 @@
     <string name="msg_collection_created">Collection « %1$s » créée.</string>
     <string name="msg_already_in_collection">Déjà dans %1$s.</string>
     <string name="msg_saved_in_collection">Enregistré dans %1$s.</string>
-    <string name="msg_login_to_save">Connectez-vous au Studio pour enregistrer dans des collections.</string>
     <string name="msg_removed_from_collection">Fond d\'écran retiré de la collection.</string>
-    <string name="msg_login_to_edit_collections">Connectez-vous au Studio pour modifier les collections.</string>
     <string name="msg_collection_renamed">Collection « %1$s » mise à jour.</string>
-    <string name="msg_login_to_delete_collections">Connectez-vous au Studio pour supprimer les collections.</string>
     <string name="msg_collection_deleted">Collection « %1$s » supprimée.</string>
     <string name="msg_saved_gallery">Enregistré dans la Galerie, dossier Pictures/DannX.</string>
     <string name="msg_apply_failed">Impossible d\'appliquer le fond d\'écran. Réessayez.</string>

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,24 +22,18 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CollectionsBookmark
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
@@ -78,7 +71,6 @@ import com.dannx.walls.UiState
 import com.dannx.walls.data.Wallpaper
 import com.dannx.walls.data.WallpaperCollection
 import com.dannx.walls.data.placeholderColorWith
-import com.dannx.walls.data.isLocal
 import com.dannx.walls.ui.LocalDockBottomSpace
 import com.dannx.walls.ui.LocalTabScroll
 import com.dannx.walls.ui.LocalWindowSizeClass
@@ -108,7 +100,7 @@ private val CollectionCardScrim = Brush.verticalGradient(
 fun CollectionsScreen(
     state: UiState,
     onOpenCollection: (WallpaperCollection) -> Unit,
-    onCreateCollection: (String, String, Boolean, Boolean) -> Unit,
+    onCreateCollection: (String, String) -> Unit,
     onRefresh: () -> Unit = {},
     /** Una sola columna cuando la lista vive en el panel izquierdo de una tablet. */
     columnsOverride: Int? = null,
@@ -118,7 +110,7 @@ fun CollectionsScreen(
     // feed completo con `associateBy`, y con muchas colecciones eso se pagaba
     // una vez por tarjeta en cada cambio de fondos. También se sacan de la
     // lambda los datos que no cambian seguido, para que una emisión de estado
-    // ajena (avisos, progreso, sesión) no recomponga cada tarjeta visible.
+    // ajena (avisos, progreso) no recomponga cada tarjeta visible.
     val wallpapersById = remember(state.wallpapers) {
         // Índice pre-dimensionado y sin orden: solo se consulta por id, y con
         // HashMap se evita el LinkedHashMap que `associateBy` reserva por si
@@ -127,8 +119,6 @@ fun CollectionsScreen(
         state.wallpapers.forEach { index[it.id] = it }
         index
     }
-    val isDemo = state.isDemo
-    val sessionUserId = state.session?.userId
     val haptics = LocalHapticFeedback.current
     // Confirma con un toque suave cuando la colección quedó creada de verdad.
     var seenCreatedTick by remember { mutableIntStateOf(state.collectionCreatedTick) }
@@ -200,7 +190,6 @@ fun CollectionsScreen(
                     Button(
                         onClick = { showCreate = true },
                         shape = CircleShape,
-                        enabled = !state.collectionBusy,
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -255,8 +244,6 @@ fun CollectionsScreen(
                         CollectionCard(
                             collection = collection,
                             wallpapersById = wallpapersById,
-                            isDemo = isDemo,
-                            sessionUserId = sessionUserId,
                             onClick = { onOpenCollection(collection) },
                         )
                     }
@@ -267,11 +254,9 @@ fun CollectionsScreen(
 
     if (showCreate) {
         CreateCollectionDialog(
-            busy = state.collectionBusy,
-            canChooseDestination = state.session != null,
             onDismiss = { showCreate = false },
-            onCreate = { name, description, isPublic, onDevice ->
-                onCreateCollection(name, description, isPublic, onDevice)
+            onCreate = { name, description ->
+                onCreateCollection(name, description)
                 showCreate = false
             },
         )
@@ -282,8 +267,6 @@ fun CollectionsScreen(
 private fun CollectionCard(
     collection: WallpaperCollection,
     wallpapersById: Map<String, Wallpaper>,
-    isDemo: Boolean,
-    sessionUserId: String?,
     onClick: () -> Unit,
 ) {
     // La tarjeta solo necesita la portada y cuántos fondos siguen visibles.
@@ -304,9 +287,6 @@ private fun CollectionCard(
         }
         first to visible
     }
-    // Misma condición que `UiState.canEdit`, sin arrastrar todo el estado.
-    val mine = !isDemo &&
-        (collection.isLocal || sessionUserId == collection.ownerId)
     val reduceMotion = LocalReduceMotion.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -383,19 +363,6 @@ private fun CollectionCard(
                     .fillMaxSize()
                     .background(CollectionCardScrim),
             )
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (!collection.isPublic) {
-                    Badge(icon = Icons.Rounded.Lock, label = stringResource(R.string.collection_private_badge))
-                }
-                if (mine) {
-                    Badge(icon = null, label = stringResource(R.string.collection_yours_badge))
-                }
-            }
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -435,48 +402,14 @@ private fun CollectionCard(
     }
 }
 
-@Composable
-private fun Badge(icon: androidx.compose.ui.graphics.vector.ImageVector?, label: String) {
-    Surface(
-        shape = CircleShape,
-        color = Color.White.copy(alpha = 0.22f),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = Color.White,
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMediumEmphasized,
-                color = Color.White,
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateCollectionDialog(
-    busy: Boolean,
-    canChooseDestination: Boolean,
     onDismiss: () -> Unit,
-    onCreate: (String, String, Boolean, Boolean) -> Unit,
+    onCreate: (String, String) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
-    var isPublic by rememberSaveable { mutableStateOf(false) }
-    var onDevice by rememberSaveable { mutableStateOf(!canChooseDestination) }
-    // Una colección local no puede ser pública: no existe en el servidor.
-    val accountDestination = canChooseDestination && !onDevice
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -500,108 +433,14 @@ private fun CreateCollectionDialog(
                     placeholder = { Text(stringResource(R.string.field_optional)) },
                     minLines = 2,
                 )
-                if (canChooseDestination) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.collection_destination),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = onDevice,
-                                role = Role.RadioButton,
-                                onClick = { onDevice = true },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = onDevice, onClick = null)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.collection_destination_device),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.collection_destination_device_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = !onDevice,
-                                role = Role.RadioButton,
-                                onClick = { onDevice = false },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = !onDevice, onClick = null)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.collection_destination_account),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.collection_destination_account_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                } else {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.collection_destination_device_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (accountDestination) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                if (isPublic) {
-                                    stringResource(R.string.collection_public)
-                                } else {
-                                    stringResource(R.string.collection_private_badge)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = if (isPublic) {
-                                    stringResource(R.string.collection_public_hint)
-                                } else {
-                                    stringResource(R.string.collection_private_hint)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(checked = isPublic, onCheckedChange = { isPublic = it })
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onCreate(name, description, accountDestination && isPublic, onDevice) },
-                enabled = name.isNotBlank() && !busy,
+                onClick = { onCreate(name, description) },
+                enabled = name.isNotBlank(),
             ) {
-                if (busy) {
-                    LoadingIndicator(Modifier.size(18.dp))
-                } else {
-                    Text(stringResource(R.string.action_create))
-                }
+                Text(stringResource(R.string.action_create))
             }
         },
         dismissButton = {

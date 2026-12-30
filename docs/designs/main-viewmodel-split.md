@@ -1,18 +1,18 @@
 # MainViewModel Split
 
-*   **Status:** in progress — slices 1 (appearance), 2 (favorites),
-    3 (wallpaper actions), 4 (collections) and 5 (feed) merged; only the
-    studio remains
-*   **Date:** 2026-11-16 (last updated 2026-12-20)
+*   **Status:** slices 1 (appearance), 2 (favorites), 3 (wallpaper actions),
+    4 (collections) and 5 (feed) merged; the studio/admin subsystem was
+    removed in 2.0.2
+*   **Date:** 2026-11-16 (last updated 2026-12-30)
 
 ---
 
 ## Why
 
-`MainViewModel` is still the largest class in the project (thousands of lines
-and over a hundred functions) even after five slices. It owns the feed, detail, collections, favorites, wallpaper
-actions, studio/admin and appearance concerns at once, which makes every
-change riskier than it should be and slows down reviews.
+`MainViewModel` is still the largest class in the project even after five
+slices. It owns the feed, detail, collections, favorites, wallpaper actions
+and appearance concerns at once, which makes every change riskier than it
+should be and slows down reviews.
 
 The class also drives the whole UI state, so an abrupt rewrite would risk
 visual regressions everywhere. The plan is therefore gradual: extract one
@@ -43,7 +43,6 @@ visible surface.
 | Collections | ~15 | local collections CRUD, collection detail |
 | Favorites | 2 | toggle and remove favorites |
 | Feed | ~15 | refresh, pagination, filters, search, daily |
-| Studio / admin | ~30 | sign-in, upload, categories CRUD, wallpaper edit, bulk tags |
 
 ## Slices
 
@@ -55,18 +54,19 @@ visible surface.
     share, apply, live wallpaper and cancellation, with the action token.
     The error-message map and the by-id lookup stay in the ViewModel and are
     passed in as lambdas.
-4.  **Collections** → `CollectionsController` (merged): detail loading and
-    CRUD mutations, with the detail-state `UiState` extensions. Shared
-    helpers (feed cache writes, local save, quiet reload, error mapping)
-    stay in the ViewModel and are passed as lambdas.
+4.  **Collections** → `CollectionsController` (merged): public detail loading
+    and local CRUD mutations, with the detail-state `UiState` extensions.
+    Shared helpers (feed cache writes, local save, error mapping) stay in the
+    ViewModel and are passed as lambdas.
 5.  **Feed** → `FeedController` (merged): first page, pagination, filters,
     search, color classification, daily wallpaper and the feed cache. Shared
     helpers (local-collections merge and prune, the reload metadata loaders,
     the tag-catalogue store and error mapping) stay in the ViewModel and are
     passed as lambdas; wallpaper detail and related wallpapers also stay.
-6.  Studio → `StudioController` (largest cluster).
 
-Each slice lands as its own PR with CI green before the next starts.
+The studio/admin slice was removed instead of extracted: the app no longer
+signs in or writes to the server. Each slice lands as its own PR with CI green
+before the next starts.
 
 ## Outcome so far
 
@@ -77,9 +77,8 @@ Each slice lands as its own PR with CI green before the next starts.
     `favoriteExtras` cleanup and the single removal message in the controller.
 *   `WallpaperActionsController` extracted (~290 lines): download/share/apply
     flows with their progress state and cancellation token.
-*   `CollectionsController` extracted (~590 lines): collection detail
-    resolution (memory → cache → network) and all mutations, local and
-    remote.
+*   `CollectionsController` extracted: public collection detail resolution
+    (memory → cache → network) and local collection mutations.
 *   `FeedController` extracted (~640 lines): cache hydration, first-page
     loads with their metadata, pagination, search/category/tag/color
     filters, lazy color classification and the daily wallpaper, with their
@@ -87,7 +86,7 @@ Each slice lands as its own PR with CI green before the next starts.
 
 ## When to stop
 
-Once every cluster is extracted, `MainViewModel` should be a thin shell of
-delegates plus the state definition. If the remaining shell is small enough,
-the delegates may move to the screens later — but that is optional and out of
-scope for this plan.
+With the studio/admin subsystem removed and all five clusters extracted,
+`MainViewModel` is a thin shell of delegates plus the state definition. If the
+remaining shell is small enough, the delegates may move to the screens later —
+but that is optional and out of scope for this plan.

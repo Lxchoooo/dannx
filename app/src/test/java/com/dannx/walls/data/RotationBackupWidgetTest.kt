@@ -219,11 +219,7 @@ class RotationBackupWidgetTest {
     @Test
     fun `daily wallpaper round-trips through prefs`() {
         val context = RuntimeEnvironment.getApplication()
-        val prefs = Prefs(
-            context,
-            cipher = FakeSessionCipher(),
-            migrationDispatcher = Dispatchers.Unconfined,
-        )
+        val prefs = Prefs(context)
         prefs.clearDailyWallpaper()
         val wallpaper = Wallpaper(
             id = "diario-1",
@@ -234,11 +230,7 @@ class RotationBackupWidgetTest {
         )
         prefs.rememberDailyWallpaper("2026-12-21", wallpaper)
 
-        val fresh = Prefs(
-            context,
-            cipher = FakeSessionCipher(),
-            migrationDispatcher = Dispatchers.Unconfined,
-        )
+        val fresh = Prefs(context)
         assertEquals("diario-1", fresh.dailyWallpaper("2026-12-21")?.id)
         assertEquals("Fondo del día", fresh.dailyWallpaper("2026-12-21")?.title)
         assertEquals(listOf("sol", "mar"), fresh.dailyWallpaper("2026-12-21")?.tags)
@@ -300,7 +292,7 @@ class RotationBackupWidgetTest {
                 androidx.work.Configuration.Builder().build(),
             )
         }
-        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val prefs = Prefs(context)
         val controller = BackupController(
             appContext = context,
             scope = CoroutineScope(Dispatchers.Unconfined),
@@ -329,7 +321,7 @@ class RotationBackupWidgetTest {
                 androidx.work.Configuration.Builder().build(),
             )
         }
-        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val prefs = Prefs(context)
         val existing = WallpaperCollection(
             id = "local-1", name = "Mine", ownerId = LOCAL_COLLECTION_OWNER,
         )
@@ -367,7 +359,7 @@ class RotationBackupWidgetTest {
                 androidx.work.Configuration.Builder().build(),
             )
         }
-        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val prefs = Prefs(context)
         val remote = WallpaperCollection(id = "remote-1", name = "Remota", isPublic = true)
         val state = MutableStateFlow(UiState(collectionItems = listOf(remote)))
         var reloads = 0
@@ -403,7 +395,7 @@ class RotationBackupWidgetTest {
     @Test
     fun `backup import rejects oversized files`() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
-        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val prefs = Prefs(context)
         val controller = BackupController(
             appContext = context,
             scope = CoroutineScope(Dispatchers.Unconfined),
@@ -427,7 +419,7 @@ class RotationBackupWidgetTest {
                 androidx.work.Configuration.Builder().build(),
             )
         }
-        val prefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val prefs = Prefs(context)
         prefs.rememberSearch("playa")
         val sourceAppearance = InMemoryAppearanceStore()
         sourceAppearance.saveSyncWithWallpaper(false)
@@ -452,7 +444,7 @@ class RotationBackupWidgetTest {
         assertEquals(ColorPaletteStyle.VIBRANT.name, decoded.appearance.paletteStyle)
         assertEquals(listOf("playa"), decoded.recentSearches)
 
-        val targetPrefs = Prefs(context, cipher = FakeSessionCipher(), migrationDispatcher = Dispatchers.Unconfined)
+        val targetPrefs = Prefs(context)
         targetPrefs.clearRecentSearches()
         val targetAppearance = InMemoryAppearanceStore()
         val importer = BackupController(

@@ -36,9 +36,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Export/import of a portable JSON backup. Session tokens are never
- * included. Import is additive for favorites (union) and replaces local
- * collections, appearance, rotation and widget settings.
+ * Export/import of a portable JSON backup. Credentials are never included.
+ * Import is additive for favorites (union) and replaces local collections,
+ * appearance, rotation and widget settings.
  */
 class BackupController(
     private val appContext: Context,
@@ -183,8 +183,8 @@ class BackupController(
         // archivo puede venir de otro dispositivo (o ser mínimo a propósito).
         if (localCollections.isNotEmpty()) {
             prefs.saveLocalCollections(localCollections)
-            // Sin sesión remota no hay nada que relea las colecciones: se
-            // publican en el estado al instante para no esperar a reiniciar.
+            // Las colecciones locales se publican en el estado al instante
+            // para no esperar a reiniciar.
             state.update { current ->
                 val remote = current.collectionItems.filterNot { it.isLocal }
                 val merged = localCollections + remote

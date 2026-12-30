@@ -37,44 +37,9 @@ data class SimilarWallpapersPayload(
 )
 
 @Serializable
-data class NewWallpaper(
-    val title: String,
-    val category: String,
-    @SerialName("category_id") val categoryId: String? = null,
-    @SerialName("storage_path") val storagePath: String,
-    val author: String,
-    val width: Int,
-    val height: Int,
-    val tags: List<String> = emptyList(),
-    val featured: Boolean = false,
-)
-
-@Serializable
-data class WallpaperUpdate(
-    val title: String,
-    val category: String,
-    @SerialName("category_id") val categoryId: String? = null,
-    val author: String,
-    val tags: List<String> = emptyList(),
-    val featured: Boolean = false,
-    @SerialName("featured_position") val featuredPosition: Int = 0,
-)
-
-@Serializable
-data class FeaturedPositionUpdate(
-    @SerialName("featured_position") val featuredPosition: Int,
-)
-
-@Serializable
 data class AppSettingDto(
     val key: String,
     val value: String = "",
-)
-
-@Serializable
-data class AppSettingUpdate(
-    val key: String,
-    val value: String,
 )
 
 @Serializable
@@ -87,155 +52,11 @@ data class CategoryDto(
 )
 
 @Serializable
-data class NewCategory(
-    val name: String,
-    val position: Int = 0,
-)
-
-@Serializable
 data class TagCategoryDto(
     val tag: String = "",
     @SerialName("display_tag") val displayTag: String = "",
     @SerialName("category_id") val categoryId: String = "",
     val categories: CategoryRefDto? = null,
-)
-
-@Serializable
-data class SetTagCategoryPayload(
-    @SerialName("p_tags") val tags: List<String>,
-    @SerialName("p_category_id") val categoryId: String,
-)
-
-@Serializable
-data class DeleteTagCategoryPayload(
-    @SerialName("p_tag") val tag: String,
-)
-
-@Serializable
-data class CollectionUpdate(
-    val name: String,
-    val description: String,
-    @SerialName("is_public") val isPublic: Boolean,
-)
-
-@Serializable
-data class WallpaperImageUpdate(
-    @SerialName("storage_path") val storagePath: String,
-    val width: Int,
-    val height: Int,
-)
-
-@Serializable
-data class CategoryUpdate(
-    val name: String,
-    val position: Int,
-)
-
-@Serializable
-data class CategoryNameUpdate(
-    val category: String,
-)
-
-@Serializable
-data class CategoryAssignmentUpdate(
-    @SerialName("category_id") val categoryId: String,
-    val category: String,
-)
-
-@Serializable
-data class PositionUpdate(
-    val position: Int,
-)
-
-@Serializable
-data class TagsUpdate(
-    val tags: List<String>,
-)
-
-@Serializable
-data class AddTagPayload(
-    @SerialName("p_tag") val tag: String,
-    @SerialName("p_wallpaper_ids") val wallpaperIds: List<String>,
-)
-
-@Serializable
-data class RenameTagPayload(
-    @SerialName("p_old_tag") val oldTag: String,
-    @SerialName("p_new_tag") val newTag: String,
-)
-
-@Serializable
-data class DeleteTagPayload(
-    @SerialName("p_tag") val tag: String,
-)
-
-@Serializable
-data class ReorderCollectionPayload(
-    @SerialName("p_collection_id") val collectionId: String,
-    @SerialName("p_wallpaper_ids") val wallpaperIds: List<String>,
-)
-
-@Serializable
-data class UpdateCategoryPayload(
-    @SerialName("p_id") val id: String,
-    @SerialName("p_name") val name: String,
-    @SerialName("p_position") val position: Int,
-)
-
-@Serializable
-data class DeleteCategoryPayload(
-    @SerialName("p_category_id") val categoryId: String,
-    @SerialName("p_target_id") val targetId: String? = null,
-)
-
-@Serializable
-data class BulkFeaturedPayload(
-    @SerialName("p_ids") val ids: List<String>,
-    @SerialName("p_featured") val featured: Boolean,
-)
-
-@Serializable
-data class BulkArchivedPayload(
-    @SerialName("p_ids") val ids: List<String>,
-    @SerialName("p_archived") val archived: Boolean,
-)
-
-@Serializable
-data class BulkCategoryPayload(
-    @SerialName("p_ids") val ids: List<String>,
-    @SerialName("p_category_id") val categoryId: String,
-)
-
-@Serializable
-data class BulkIdsPayload(
-    @SerialName("p_ids") val ids: List<String>,
-)
-
-@Serializable
-data class ReorderFeaturedPayload(
-    @SerialName("p_ids") val ids: List<String>,
-)
-
-@Serializable
-data class FeaturedPatch(
-    val featured: Boolean,
-    @SerialName("featured_position") val featuredPosition: Int,
-)
-
-@Serializable
-data class ArchivedPatch(
-    @SerialName("archived_at") val archivedAt: String?,
-)
-
-@Serializable
-data class DeletedPatch(
-    @SerialName("deleted_at") val deletedAt: String?,
-    @SerialName("deleted_by") val deletedBy: String?,
-)
-
-@Serializable
-data class CategoryPatch(
-    @SerialName("category_id") val categoryId: String,
 )
 
 @Serializable
@@ -254,51 +75,6 @@ data class CollectionItemDto(
     @SerialName("collection_id") val collectionId: String,
     @SerialName("wallpaper_id") val wallpaperId: String,
     val position: Int = 0,
-)
-
-@Serializable
-data class NewCollection(
-    val name: String,
-    val description: String = "",
-    @SerialName("owner_name") val ownerName: String,
-    @SerialName("is_public") val isPublic: Boolean = false,
-)
-
-@Serializable
-data class NewCollectionItem(
-    @SerialName("collection_id") val collectionId: String,
-    @SerialName("wallpaper_id") val wallpaperId: String,
-    val position: Int = 0,
-)
-
-@Serializable
-data class CollectionItemRef(
-    @SerialName("wallpaper_id") val wallpaperId: String,
-)
-
-@Serializable
-data class LoginRequest(
-    val email: String,
-    val password: String,
-)
-
-@Serializable
-data class RefreshRequest(
-    @SerialName("refresh_token") val refreshToken: String,
-)
-
-@Serializable
-data class AuthUser(
-    val id: String = "",
-    val email: String? = null,
-)
-
-@Serializable
-data class AuthResponse(
-    @SerialName("access_token") val accessToken: String,
-    @SerialName("refresh_token") val refreshToken: String? = null,
-    @SerialName("expires_in") val expiresIn: Long = 0,
-    val user: AuthUser? = null,
 )
 
 fun WallpaperDto.toWallpaper(baseUrl: String): Wallpaper = Wallpaper(
@@ -357,12 +133,6 @@ fun List<AppSettingDto>.toAppSettings(): AppSettings {
         bannerEnabled = values[AppSettingsKeyBannerEnabled].toBoolean(),
     )
 }
-
-fun AppSettings.toAppSettingRows(): List<AppSettingUpdate> = listOf(
-    AppSettingUpdate(AppSettingsKeyTagline, tagline),
-    AppSettingUpdate(AppSettingsKeyBannerText, bannerText),
-    AppSettingUpdate(AppSettingsKeyBannerEnabled, bannerEnabled.toString()),
-)
 
 const val AppSettingsKeyTagline = "home_tagline"
 const val AppSettingsKeyBannerText = "home_banner_text"

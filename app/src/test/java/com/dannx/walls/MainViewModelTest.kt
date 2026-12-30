@@ -1,7 +1,6 @@
 package com.dannx.walls
 
 import androidx.lifecycle.SavedStateHandle
-import com.dannx.walls.data.AdminSession
 import com.dannx.walls.data.AppearanceStore
 import com.dannx.walls.data.ColorCacheStore
 import com.dannx.walls.data.DannXError
@@ -135,23 +134,20 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `a stale session does not hydrate private collections from the cache`() =
+    fun `private remote collections are not hydrated from the cache`() =
         runTest(dispatcher) {
-            store.saveSession("admin@test", "token", null, "u1")
             cache.writeCollections(
                 listOf(
                     WallpaperCollection(id = "private", name = "Privada", isPublic = false),
                     WallpaperCollection(id = "public", name = "Pública", isPublic = true),
                 ),
             )
-            // repository.session stays null: refreshSession rejects the token.
             val model = viewModel(online = false)
 
             advanceUntilIdle()
 
             val state = model.state.value
             assertEquals(listOf("public"), state.collectionItems.map { it.id })
-            assertFalse(state.sessionValidated)
         }
 
     @Test
@@ -335,25 +331,6 @@ class MainViewModelTest {
 
         assertEquals(60, repository.pageFilters.last().offset)
         assertEquals(75, model.state.value.wallpapers.size)
-    }
-
-    @Test
-    fun `signing out clears an in flight load more`() = runTest(dispatcher) {
-        repository.wallpapers = (1..45).map { wallpaper("$it") }
-        val model = viewModel()
-        advanceUntilIdle()
-        repository.pageGate = kotlinx.coroutines.CompletableDeferred()
-        model.loadMore()
-        runCurrent()
-        assertTrue(model.state.value.loadingMore)
-
-        model.signOut()
-        advanceUntilIdle()
-
-        val state = model.state.value
-        assertFalse(state.loadingMore)
-        assertNull(state.loadMoreError)
-        assertNull(state.session)
     }
 
     @Test
@@ -720,130 +697,33 @@ class MainViewModelTest {
         }
 
     @Test
-    fun `an expired session hides private collections but keeps the feed`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-            repository.session = AdminSession("admin@test", "token", "u1")
-            repository.wallpapers = listOf(wallpaper("1"))
-            repository.collections = listOf(
-                WallpaperCollection(id = "private", name = "Privada", isPublic = false),
-                WallpaperCollection(id = "public", name = "Pública", isPublic = true),
-            )
-            val model = viewModel()
-            advanceUntilIdle()
-
-            assertEquals(2, model.state.value.collectionItems.size)
-
-            repository.failWith = DannXError.SessionExpired
-            repository.failTimes = 5
-            model.refresh()
-            advanceUntilIdle()
-
-            val state = model.state.value
-            assertEquals(null, state.session)
-            assertTrue(state.collectionItems.none { !it.isPublic })
-            assertTrue(state.feed is LoadState.Content)
-            assertEquals("1", state.wallpapers.single().id)
-        }
-
-    @Test
-    fun `sign out removes private collections from the state and the cache`() =
-        runTest(dispatcher) {
-            store.saveSession("admin@test", "token", null, "u1")
-            repository.session = AdminSession("admin@test", "token", "u1")
-            repository.collections = listOf(
-                WallpaperCollection(id = "private", name = "Privada", isPublic = false),
-                WallpaperCollection(id = "public", name = "Pública", isPublic = true),
-            )
-            val model = viewModel()
-            advanceUntilIdle()
-            assertEquals(2, model.state.value.collectionItems.size)
-
-            repository.collections = listOf(
-                WallpaperCollection(id = "public", name = "Pública", isPublic = true),
-            )
-            model.signOut()
-            advanceUntilIdle()
-
-            val state = model.state.value
-            assertEquals(null, state.session)
-            assertEquals(listOf("public"), state.collectionItems.map { it.id })
-            assertEquals(listOf("public"), cache.readCollections().map { it.id })
-        }
-
-    @Test
     fun `collection walls are replaced in one bulk operation`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
-        repository.collections = listOf(
-            WallpaperCollection(
-                id = "c1",
-                name = "Colección",
-                ownerId = "u1",
-                wallpaperIds = listOf("1", "2"),
-            ),
+        val local = WallpaperCollection(
+            id = "local-c1",
+            name = "Colección",
+            ownerId = "local",
+            wallpaperIds = listOf("1", "2"),
         )
-        val model = viewModel()
+        store.saveLocalCollections(listOf(local))
+        val model = viewModel(online = false)
         advanceUntilIdle()
 
-        model.setCollectionWallpapers("c1", listOf("2", "3"))
+        model.setCollectionWallpapers("local-c1", listOf("2", "3"))
         advanceUntilIdle()
 
-        assertEquals("c1" to listOf("2", "3"), repository.lastCollectionWallpapers)
+        assertEquals(listOf("2", "3"), store.localCollections().single().wallpaperIds)
         assertEquals(
             listOf("2", "3"),
-            model.state.value.collectionItems.first { it.id == "c1" }.wallpaperIds,
+            model.state.value.collectionItems.first { it.id == "local-c1" }.wallpaperIds,
         )
     }
 
     @Test
-    fun `signing out drops an in-flight collection create`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
-        val model = viewModel()
-        advanceUntilIdle()
-        repository.collectionGate = kotlinx.coroutines.CompletableDeferred()
-
-        model.createCollection("Nueva", "", isPublic = false)
-        runCurrent()
-        assertTrue(model.state.value.collectionBusy)
-
-        model.signOut()
-        advanceUntilIdle()
-
-        val state = model.state.value
-        assertNull(state.session)
-        assertFalse(state.collectionBusy)
-        assertTrue(state.collectionItems.none { it.id == "c1" })
-    }
-
-    @Test
-    fun `a stale collection mutation does not overwrite a newer one`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
-        repository.collections = listOf(
-            WallpaperCollection(id = "c1", name = "Vieja", ownerId = "u1"),
-        )
-        val model = viewModel()
-        advanceUntilIdle()
-        repository.collectionGate = kotlinx.coroutines.CompletableDeferred()
-
-        model.updateCollection("c1", "Primera", "", isPublic = false)
-        runCurrent()
-        repository.collectionGate = null
-        model.updateCollection("c1", "Segunda", "", isPublic = false)
-        advanceUntilIdle()
-
-        val state = model.state.value
-        assertEquals("Segunda", state.collectionItems.first { it.id == "c1" }.name)
-        assertFalse(state.collectionBusy)
-    }
-
-    @Test
-    fun `without a session a collection is created only on the device`() = runTest(dispatcher) {
+    fun `a collection is created on the device`() = runTest(dispatcher) {
         val model = viewModel()
         advanceUntilIdle()
 
-        model.createCollection("Local", "Solo acá", isPublic = true)
+        model.createCollection("Local", "Solo acá")
         advanceUntilIdle()
 
         val collection = model.state.value.collectionItems.single()
@@ -1080,8 +960,6 @@ class MainViewModelTest {
 
     @Test
     fun `the daily card keeps the phone choice for the whole day`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
         repository.wallpapers = listOf(
             wallpaper("1"),
             wallpaper("2"),
@@ -1108,8 +986,6 @@ class MainViewModelTest {
 
     @Test
     fun `the daily card reloads when the date changes in a long lived process`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
         repository.wallpapers = listOf(wallpaper("1"), wallpaper("2"))
         var today = LocalDate.of(2026, 12, 21)
         val model = viewModel(today = { today })
@@ -1130,8 +1006,6 @@ class MainViewModelTest {
 
     @Test
     fun `when the daily count fails the card stays hidden in silence`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
         repository.wallpapers = listOf(wallpaper("1"), wallpaper("2"))
         repository.dailyCountFails = true
         val model = viewModel()
@@ -1142,8 +1016,6 @@ class MainViewModelTest {
 
     @Test
     fun `a date change during an active daily load queues the new day`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
         repository.wallpapers = listOf(wallpaper("1"), wallpaper("2"))
         val firstGate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val secondGate = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -1180,8 +1052,6 @@ class MainViewModelTest {
 
     @Test
     fun `the daily card is not asked again after being resolved`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
         repository.wallpapers = listOf(wallpaper("1"), wallpaper("2"))
         val model = viewModel()
         advanceUntilIdle()
@@ -1295,32 +1165,6 @@ class MainViewModelTest {
         advanceUntilIdle()
         assertEquals(emptySet<String>(), model.state.value.tags)
     }
-
-    @Test
-    fun `the saved session is published while the server validation is pending`() =
-        runTest(dispatcher) {
-            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-            repository.refreshGate = gate
-            repository.session = AdminSession("admin@test", "token", "u1")
-            store.saveSession("admin@test", "token", null, "u1")
-
-            val model = viewModel()
-
-            assertNull(model.state.value.session)
-            assertTrue(model.state.value.sessionRestoring)
-
-            runCurrent()
-            assertEquals("admin@test", model.state.value.session?.email)
-            assertTrue(model.state.value.sessionRestoring)
-
-            gate.complete(Unit)
-            advanceUntilIdle()
-
-            val state = model.state.value
-            assertFalse(state.sessionRestoring)
-            assertTrue(state.sessionValidated)
-            assertEquals("admin@test", state.session?.email)
-        }
 
     @Test
     fun `similar color filter includes neighbours without resolving new colors`() =
@@ -1547,60 +1391,28 @@ class MainViewModelTest {
         }
 
     @Test
-    fun `remote collection mutations keep the cached copy up to date`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
-        repository.collections = listOf(
-            WallpaperCollection(
-                id = "c1",
-                name = "Vieja",
-                ownerId = "u1",
-                isPublic = true,
-                wallpaperIds = listOf("1"),
-            ),
+    fun `local collection mutations persist to the store`() = runTest(dispatcher) {
+        val local = WallpaperCollection(
+            id = "local-c1",
+            name = "Vieja",
+            ownerId = "local",
+            wallpaperIds = listOf("1"),
         )
-        repository.createdCollectionId = "c2"
-        val model = viewModel()
+        store.saveLocalCollections(listOf(local))
+        val model = viewModel(online = false)
         advanceUntilIdle()
-        assertEquals(listOf("c1"), cache.readCollections().map { it.id })
 
-        model.createCollection("Otra", "", isPublic = false)
+        model.addToCollection("local-c1", wallpaper("2"))
+        model.removeFromCollection("local-c1", "1")
+        model.reorderCollection("local-c1", listOf("2", "3"))
+        model.setCollectionWallpapers("local-c1", listOf("3"))
+        model.updateCollection("local-c1", "Nueva", "Desc")
         advanceUntilIdle()
-        assertTrue(cache.readCollections().any { it.id == "c2" })
 
-        model.addToCollection("c1", wallpaper("2"))
-        advanceUntilIdle()
-        assertEquals(
-            listOf("1", "2"),
-            cache.readCollections().first { it.id == "c1" }.wallpaperIds,
-        )
-
-        model.removeFromCollection("c1", "1")
-        advanceUntilIdle()
-        assertEquals(
-            listOf("2"),
-            cache.readCollections().first { it.id == "c1" }.wallpaperIds,
-        )
-
-        model.reorderCollection("c1", listOf("2", "3"))
-        advanceUntilIdle()
-        assertEquals(
-            listOf("2", "3"),
-            cache.readCollections().first { it.id == "c1" }.wallpaperIds,
-        )
-
-        model.setCollectionWallpapers("c1", listOf("3"))
-        advanceUntilIdle()
-        assertEquals(
-            listOf("3"),
-            cache.readCollections().first { it.id == "c1" }.wallpaperIds,
-        )
-
-        model.updateCollection("c1", "Nueva", "Desc", isPublic = false)
-        advanceUntilIdle()
-        val cached = cache.readCollections().first { it.id == "c1" }
-        assertEquals("Nueva", cached.name)
-        assertFalse(cached.isPublic)
+        val saved = store.localCollections().first { it.id == "local-c1" }
+        assertEquals("Nueva", saved.name)
+        assertEquals("Desc", saved.description)
+        assertEquals(listOf("3"), saved.wallpaperIds)
     }
 
     @Test
@@ -1700,63 +1512,29 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `a favorites response arriving after sign out is discarded`() = runTest(dispatcher) {
-        store.toggleFavorite("late")
-        val model = viewModel()
-        advanceUntilIdle()
-        repository.wallpapers = listOf(wallpaper("late"))
-        val gate = CompletableDeferred<Unit>()
-        repository.idsGate = gate
+    fun `a favorites response arriving after all favorites were removed is discarded`() =
+        runTest(dispatcher) {
+            store.toggleFavorite("late")
+            val model = viewModel()
+            advanceUntilIdle()
+            repository.wallpapers = listOf(wallpaper("late"))
+            val gate = CompletableDeferred<Unit>()
+            repository.idsGate = gate
 
-        model.loadMissingFavorites()
-        runCurrent()
-        assertTrue(model.state.value.loadingFavorites)
+            model.loadMissingFavorites()
+            runCurrent()
+            assertTrue(model.state.value.loadingFavorites)
 
-        model.signOut()
-        advanceUntilIdle()
-        gate.complete(Unit)
-        advanceUntilIdle()
+            model.removeFavorites(setOf("late"))
+            advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
 
-        val state = model.state.value
-        assertTrue(state.favorites.isEmpty())
-        assertTrue(state.favoriteExtras.isEmpty())
-        assertFalse(state.loadingFavorites)
-    }
-
-    @Test
-    fun `a late collection prune does not touch data after sign out`() = runTest(dispatcher) {
-        store.saveSession("admin@test", "token", null, "u1")
-        repository.session = AdminSession("admin@test", "token", "u1")
-        store.saveLocalCollections(
-            listOf(
-                WallpaperCollection(
-                    id = "local-1",
-                    name = "Mía",
-                    ownerId = "local",
-                    wallpaperIds = listOf("missing", "keep"),
-                ),
-            ),
-        )
-        repository.wallpapers = listOf(wallpaper("keep"))
-        val gate = CompletableDeferred<Unit>()
-        repository.idsGate = gate
-        val model = viewModel()
-        advanceUntilIdle()
-
-        model.signOut()
-        advanceUntilIdle()
-        gate.complete(Unit)
-        advanceUntilIdle()
-
-        assertEquals(
-            listOf("missing", "keep"),
-            store.localCollections().single().wallpaperIds,
-        )
-        assertEquals(
-            listOf("missing", "keep"),
-            model.state.value.collectionItems.first { it.id == "local-1" }.wallpaperIds,
-        )
-    }
+            val state = model.state.value
+            assertTrue(state.favorites.isEmpty())
+            assertTrue(state.favoriteExtras.isEmpty())
+            assertFalse(state.loadingFavorites)
+        }
 
     private fun wallpaper(id: String) = Wallpaper(
         id = id,

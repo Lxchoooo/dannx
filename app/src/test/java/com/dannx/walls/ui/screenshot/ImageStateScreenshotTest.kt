@@ -166,8 +166,6 @@ class ImageStateScreenshotTest : ScreenshotTestBase() {
                 isFavorite = false,
                 collections = emptyList(),
                 canManageCollections = false,
-                canChooseCollectionDestination = false,
-                collectionBusy = false,
                 onBack = {},
                 onToggleFavorite = {},
                 onDownload = {},
@@ -179,7 +177,7 @@ class ImageStateScreenshotTest : ScreenshotTestBase() {
                 onDownloadAgain = {},
                 onDismissDownloadPrompt = {},
                 onAddToCollection = {},
-                onCreateCollection = { _, _, _, _ -> },
+                onCreateCollection = { _, _ -> },
             )
         }
     }

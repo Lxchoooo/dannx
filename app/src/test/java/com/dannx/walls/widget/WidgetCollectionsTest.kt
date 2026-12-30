@@ -4,8 +4,6 @@ import com.dannx.walls.data.FeedCache
 import com.dannx.walls.data.LOCAL_COLLECTION_OWNER
 import com.dannx.walls.data.Prefs
 import com.dannx.walls.data.WallpaperCollection
-import com.dannx.walls.data.FakeSessionCipher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,11 +26,7 @@ class WidgetCollectionsTest {
             ownerId = LOCAL_COLLECTION_OWNER,
         )
         val remote = WallpaperCollection(id = "remote-1", name = "Remota", isPublic = true)
-        Prefs(
-            context,
-            cipher = FakeSessionCipher(),
-            migrationDispatcher = Dispatchers.Unconfined,
-        ).saveLocalCollections(listOf(local))
+        Prefs(context).saveLocalCollections(listOf(local))
         FeedCache(context).writeCollections(listOf(remote))
 
         val loaded = loadWidgetCollections(context)
@@ -48,11 +42,7 @@ class WidgetCollectionsTest {
             ownerId = LOCAL_COLLECTION_OWNER,
         )
         val cached = WallpaperCollection(id = "local-dup", name = "Vieja")
-        Prefs(
-            context,
-            cipher = FakeSessionCipher(),
-            migrationDispatcher = Dispatchers.Unconfined,
-        ).saveLocalCollections(listOf(local))
+        Prefs(context).saveLocalCollections(listOf(local))
         FeedCache(context).writeCollections(listOf(cached))
 
         val loaded = loadWidgetCollections(context)

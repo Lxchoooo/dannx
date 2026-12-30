@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.dannx.walls.data.AppSettings
 import com.dannx.walls.data.ColorCacheStore
-import com.dannx.walls.data.DannXError
 import com.dannx.walls.data.FeedCache
 import com.dannx.walls.data.FeedCacheStore
 import com.dannx.walls.data.LocalStore
@@ -99,15 +98,6 @@ class FeedController(
      */
     private var feedOffset = 0
 
-    /** Cancela la recarga, la página siguiente y el filtro en curso (al cerrar sesión). */
-    fun cancelFeedLoads() {
-        loadMoreToken += 1
-        refreshJob?.cancel()
-        loadMoreJob?.cancel()
-        filterJob?.cancel()
-        state.update { it.copy(loadingMore = false, loadMoreError = null) }
-    }
-
     /**
      * Lee la caché de colores guardada en disco. El archivo puede tener
      * cientos de entradas y no debe retrasar el primer frame; el ViewModel
@@ -165,17 +155,13 @@ class FeedController(
 
     /**
      * Pinta lo guardado en disco. Sin red es lo único que se muestra; con red
-     * sirve de contenido provisional mientras llega la primera página. Sin
-     * sesión nunca se muestran colecciones privadas cacheadas.
+     * sirve de contenido provisional mientras llega la primera página. Solo
+     * se muestran colecciones locales o públicas.
      *
      * @return true si había algo guardado para mostrar.
      */
     suspend fun loadFromCache(): Boolean {
         val online = isOnline()
-        // `session` viene de prefs para no parpadear la UI, pero solo es
-        // confiable después de refreshSession(): hasta entonces el cache
-        // privado podría pertenecer a un token ya rechazado.
-        val hasSession = state.value.sessionValidated && state.value.session != null
         // Los dos archivos del caché se leen y decodifican en paralelo: antes
         // el segundo esperaba a que terminara el primero y el arranque pagaba
         // dos accesos a disco y dos parseos de JSON en serie.
@@ -185,7 +171,7 @@ class FeedController(
             wallpapers.await() to collections.await()
         }
         val cachedCollections = mergedWithLocal(cachedRemoteCollections)
-            .filter { it.isLocal || hasSession || it.isPublic }
+            .filter { it.isLocal || it.isPublic }
         if (online && cachedWallpapers.isEmpty() && cachedCollections.isEmpty()) {
             return false
         }
@@ -447,7 +433,6 @@ class FeedController(
                 throw error
             } catch (error: Exception) {
                 val kind = error.kind()
-                val expired = error is DannXError.SessionExpired
                 val current = state.value
                 // También en el camino de error: el feed y las colecciones
                 // guardadas se recuperan a la vez cuando hacen falta los dos.
@@ -459,17 +444,11 @@ class FeedController(
                 }
                 val cachedWallpapers = cachedWallpapersDeferred.await()
                 val cachedCollections = cachedCollectionsDeferred?.await() ?: emptyList()
-                val currentCollections = if (expired) {
-                    current.collectionItems.filter { it.isLocal || it.isPublic }
-                } else {
-                    current.collectionItems
+                val currentCollections = current.collectionItems.filter {
+                    it.isLocal || it.isPublic
                 }
-                val safeCachedCollections = if (
-                    expired || !current.sessionValidated || current.session == null
-                ) {
-                    cachedCollections.filter { it.isPublic }
-                } else {
-                    cachedCollections
+                val safeCachedCollections = cachedCollections.filter {
+                    it.isLocal || it.isPublic
                 }
                 // Al cambiar un filtro no se reutiliza el subconjunto viejo:
                 // se cae a la caché completa (el filtro nuevo se aplica en el
@@ -490,8 +469,9 @@ class FeedController(
                 // avisa por snackbar para que un gesto de actualizar no parezca
                 // que no hizo nada. Las recargas silenciosas (al reanudar la
                 // app) y el caso offline ya tienen su propio aviso.
-                val notify = expired ||
-                    (!silent && fallbackWallpapers.isNotEmpty() && kind != ErrorKind.OFFLINE)
+                val notify = !silent &&
+                    fallbackWallpapers.isNotEmpty() &&
+                    kind != ErrorKind.OFFLINE
                 val restoredOffset = if (preserveFeed) previousOffset else 0
                 feedOffset = restoredOffset
                 state.update {
@@ -517,8 +497,6 @@ class FeedController(
                         } else {
                             it.tagCatalog
                         },
-                        session = if (expired) null else it.session,
-                        sessionValidated = if (expired) false else it.sessionValidated,
                         message = if (notify) userMessage(error) else it.message,
                         offline = fallbackWallpapers.isNotEmpty() && kind == ErrorKind.OFFLINE,
                         refreshing = false,
@@ -528,11 +506,6 @@ class FeedController(
                             current.hasMore &&
                             restoredOffset > 0,
                         loadMoreError = null,
-                    )
-                }
-                if (reloadMeta && expired) {
-                    cache.writeCollections(
-                        fallbackCollections.filter { it.isPublic && !it.isLocal },
                     )
                 }
             }

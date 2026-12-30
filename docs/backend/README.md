@@ -39,7 +39,9 @@ cualquiera de los dos lugares. Para builds locales van en `local.properties`
 
 ## 3. Crear el administrador
 
-La app no tiene registro público: el único usuario que escribe es el admin.
+La app no crea cuentas ni inicia sesión: solo lee datos públicos. El usuario
+admin y la tabla `public.admins` quedan para las RPC y herramientas de
+administración del backend, no para editar desde la app.
 
 1. En **Authentication → Users**, agregar un usuario con email y contraseña
    (marcarlo como confirmado).
@@ -122,9 +124,12 @@ select user_id, created_at from public.admins;
 ## 7. Probar desde la app
 
 1. Compilar con `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
-2. En Ajustes, iniciar sesión con el usuario admin.
-3. Subir una imagen desde el Estudio. Si falta el bucket, el error es
-   `Bucket not found`; si falta el admin en la tabla, el error es de permisos
+2. Abrir la app: debe cargar el catálogo público y las colecciones públicas sin
+   iniciar sesión.
+3. Crear una colección local y comprobar que se guarda solo en el teléfono.
+4. Para publicar fondos, usar el panel de Supabase o el repositorio acompañante
+   `dannx-admin`. Si falta el bucket, la API responde `Bucket not found`; si
+   falta el admin en la tabla, las RPC de administración fallan por permisos
    (`new row violates row-level security policy`).
 
 ## Orden de las migraciones

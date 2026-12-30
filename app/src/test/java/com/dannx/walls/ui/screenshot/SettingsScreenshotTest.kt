@@ -52,7 +52,6 @@ private fun settingsFixture(context: Context): @Composable () -> Unit {
             onClearCache = {},
             onOpenAbout = {},
             onResetAppearance = {},
-            onSignOut = {},
         )
     }
 }
