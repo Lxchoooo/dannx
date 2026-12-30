@@ -4,7 +4,7 @@ What changed in DannX, newest first. An entry is added when a block of work is
 closed and when a version is published. Maintainers keep the technical detail in
 the repository history.
 
-## Unreleased
+## v2.0.2
 
 ### Changes
 
