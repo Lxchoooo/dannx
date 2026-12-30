@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-targets=(
-    aarch64-linux-android
-    armv7-linux-androideabi
-    x86_64-linux-android
-    i686-linux-android
+declare -A abi_targets=(
+    [arm64-v8a]="aarch64-linux-android"
+    [armeabi-v7a]="armv7-linux-androideabi"
+    [x86_64]="x86_64-linux-android"
+    [x86]="i686-linux-android"
 )
+read -r -a abi_list <<< "${RUST_ANDROID_ABIS:-arm64-v8a armeabi-v7a x86_64 x86}"
+targets=()
+for abi in "${abi_list[@]}"; do
+    target="${abi_targets[$abi]:-}"
+    if [[ -z "$target" ]]; then
+        echo "ABI no soportada: $abi" >&2
+        exit 1
+    fi
+    targets+=("$target")
+done
 
 if ! command -v rustup >/dev/null 2>&1; then
     echo "Se requiere rustup para instalar los targets de Android." >&2

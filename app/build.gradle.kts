@@ -172,8 +172,18 @@ android {
     }
 }
 
-tasks.named("preBuild").configure {
-    dependsOn(buildRustJniLibs)
+// Las librerías Rust solo hacen falta cuando alguna variante empaqueta JNI.
+// Antes `preBuild` las compilaba para todo, incluidos lint y tests unitarios
+// JVM, que no usan las .so. `-Pdannx.skipRustJni=true` permite además armar el
+// APK de tests de instrumentación sin compilar las cuatro ABIs.
+// Se decide en configuración (y no con `onlyIf`) para no romper la caché de
+// configuración con una lambda que capture el script.
+if (providers.gradleProperty("dannx.skipRustJni").orNull?.toBoolean() != true) {
+    tasks.matching { task ->
+        task.name.startsWith("merge") && task.name.endsWith("JniLibFolders")
+    }.configureEach {
+        dependsOn(buildRustJniLibs)
+    }
 }
 
 kotlin {

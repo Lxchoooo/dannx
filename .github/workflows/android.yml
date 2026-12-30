@@ -52,9 +52,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
 
-      - name: Setup Rust and Android NDK
-        run: bash scripts/setup_rust_android.sh
-
       - name: Lint
         run: ./gradlew lintDebug
 
@@ -87,9 +84,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@d9d69bd53b82c40a04b07db222e699e178d0a04e # v6
 
-      - name: Setup Rust and Android NDK
-        run: bash scripts/setup_rust_android.sh
-
       - name: Rust core tests
         run: cargo test --manifest-path rust/Cargo.toml --locked
 
@@ -104,8 +98,10 @@ jobs:
       # Los instrumentados solo corren en tags o a mano, pero compilar su APK
       # en cada PR sigue siendo la red que atrapa un cambio de firma o de
       # fuente antes de que llegue a `main`.
+      # Los tests JVM no cargan las .so y el APK de tests solo se compila:
+      # `dannx.skipRustJni` evita compilar las cuatro ABIs en este job.
       - name: Unit tests and instrumented test APK
-        run: ./gradlew testDebugUnitTest assembleDebugAndroidTest
+        run: ./gradlew testDebugUnitTest assembleDebugAndroidTest -Pdannx.skipRustJni=true
 
       - name: Upload test report
         if: failure()
@@ -125,6 +121,9 @@ jobs:
       github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # El emulador de CI corre en x86_64; no hace falta compilar las otras ABIs.
+      RUST_ANDROID_ABIS: x86_64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
