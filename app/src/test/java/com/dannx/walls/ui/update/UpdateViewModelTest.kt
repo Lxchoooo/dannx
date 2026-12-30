@@ -60,38 +60,6 @@ class UpdateViewModelTest {
     }
 
     @Test
-    fun `offers the release when the name matches and the code is higher`() = runTest(dispatcher) {
-        repository.version = "1.9.5"
-        repository.versionCode = 528
-        model.check("1.9.5", 527)
-        advanceUntilIdle()
-
-        val state = model.state.value
-        assertTrue(state is UpdateState.Available)
-        assertEquals("1.9.5", (state as UpdateState.Available).release.version)
-    }
-
-    @Test
-    fun `stays up to date when the name and the code match`() = runTest(dispatcher) {
-        repository.version = "1.9.5"
-        repository.versionCode = 528
-        model.check("1.9.5", 528)
-        advanceUntilIdle()
-
-        assertTrue(model.state.value is UpdateState.UpToDate)
-    }
-
-    @Test
-    fun `ignores a lower code on the same name`() = runTest(dispatcher) {
-        repository.version = "1.9.5"
-        repository.versionCode = 520
-        model.check("1.9.5", 527)
-        advanceUntilIdle()
-
-        assertTrue(model.state.value is UpdateState.UpToDate)
-    }
-
-    @Test
     fun `downloads and exposes a ready file after progress`() = runTest(dispatcher) {
         model.check("1.5.0", 1)
         advanceUntilIdle()

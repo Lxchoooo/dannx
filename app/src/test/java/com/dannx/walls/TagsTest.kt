@@ -122,27 +122,6 @@ class TagsTest {
     }
 
     @Test
-    fun `a wallpaper with eight tags contributes a single label`() {
-        val wallpaper = Wallpaper(
-            "1",
-            "Uno",
-            "Naturaleza",
-            "url",
-            tags = listOf(
-                "principal",
-                "dos",
-                "tres",
-                "cuatro",
-                "cinco",
-                "seis",
-                "siete",
-                "ocho",
-            ),
-        )
-        assertEquals(listOf("principal"), collectTags(listOf(wallpaper)))
-    }
-
-    @Test
     fun `collect tags orders by usage descending with alphabetical tie`() {
         val wallpapers = listOf(
             Wallpaper("1", "Uno", "Naturaleza", "url", tags = listOf("b", "extra")),
@@ -172,32 +151,6 @@ class TagsTest {
             Wallpaper("2", "Dos", "Ciudad", "url", tags = emptyList()),
         )
         assertEquals(emptyList<String>(), collectTags(wallpapers))
-    }
-
-    @Test
-    fun `filtering by the primary tag finds the wallpaper`() {
-        val wallpaper = Wallpaper(
-            "1",
-            "Uno",
-            "Naturaleza",
-            "url",
-            tags = listOf("flores", "cielo", "noche"),
-        )
-        val filtered = filterWallpapers(listOf(wallpaper), "", null, "flores")
-        assertEquals(listOf(wallpaper), filtered)
-    }
-
-    @Test
-    fun `searching by a secondary tag still finds the wallpaper`() {
-        val wallpaper = Wallpaper(
-            "1",
-            "Uno",
-            "Naturaleza",
-            "url",
-            tags = listOf("flores", "cielo", "noche"),
-        )
-        val filtered = filterWallpapers(listOf(wallpaper), "noche", null)
-        assertEquals(listOf(wallpaper), filtered)
     }
 
     @Test

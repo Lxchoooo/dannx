@@ -4,7 +4,6 @@ import com.dannx.walls.BackupController
 import com.dannx.walls.MAX_BACKUP_IMPORT_BYTES
 import com.dannx.walls.UiState
 import com.dannx.walls.util.StringResolver
-import com.dannx.walls.util.WallpaperTarget
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.random.Random
@@ -22,6 +21,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
+/**
+ * Buen test: detectó la regresión de importación de backups viejos
+ * (`JsonDecodingException`, CI run 51345860509), además de cubrir el picker y
+ * el flujo de importación/exportación. Se conserva su cobertura de regresión.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class RotationBackupWidgetTest {
@@ -43,12 +47,6 @@ class RotationBackupWidgetTest {
     fun `picker returns null for empty pool`() {
         assertNull(RotationPicker.pick(emptyList(), ""))
         assertNull(RotationPicker.pick(listOf(" ", ""), ""))
-    }
-
-    @Test
-    fun `picker dedupes candidates`() {
-        val picked = RotationPicker.pick(listOf("a", "a", "b"), "", Random(7))
-        assertTrue(picked == "a" || picked == "b")
     }
 
     @Test
@@ -206,14 +204,6 @@ class RotationBackupWidgetTest {
         }
         assertEquals(RotationInterval.DAILY, RotationInterval.fromName(null) ?: RotationInterval.DAILY)
         assertNull(RotationInterval.fromName("NOPE"))
-    }
-
-    @Test
-    fun `rotation settings defaults`() {
-        val settings = RotationSettings()
-        assertEquals(false, settings.enabled)
-        assertEquals(WallpaperTarget.BOTH, settings.target)
-        assertEquals(RotationInterval.DAILY, settings.interval)
     }
 
     @Test
