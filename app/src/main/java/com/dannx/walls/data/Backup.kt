@@ -3,7 +3,7 @@ package com.dannx.walls.data
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Portable backup file (version 1). Never contains session tokens. */
+/** Portable backup file (version 1). Never contains credentials. */
 @Serializable
 data class DannXBackup(
     // Sin valores por defecto: un objeto vacío o incompleto debe fallar en

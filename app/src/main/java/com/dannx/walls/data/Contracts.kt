@@ -70,31 +70,6 @@ interface WallpapersRepository {
 
     suspend fun loadCollection(id: String): WallpaperCollection?
     suspend fun loadAppSettings(): AppSettings
-    suspend fun refreshSession(): AdminSession?
-
-    /**
-     * Revoca la sesión en el servidor (best-effort): al cerrar sesión, un
-     * refresh token copiado no debe seguir siendo válido.
-     */
-    suspend fun revokeSession(accessToken: String?)
-    suspend fun createCollection(
-        name: String,
-        description: String,
-        isPublic: Boolean,
-    ): WallpaperCollection
-
-    suspend fun updateCollection(
-        id: String,
-        name: String,
-        description: String,
-        isPublic: Boolean,
-    ): WallpaperCollection
-
-    suspend fun addToCollection(collectionId: String, wallpaperId: String)
-    suspend fun removeFromCollection(collectionId: String, wallpaperId: String)
-    suspend fun setCollectionWallpapers(collectionId: String, wallpaperIds: List<String>)
-    suspend fun reorderCollection(collectionId: String, wallpaperIds: List<String>)
-    suspend fun deleteCollection(id: String)
 
     /**
      * Reglas guardadas entre etiqueta y categoría. Se cargan junto con el feed
@@ -103,17 +78,17 @@ interface WallpapersRepository {
     suspend fun loadTagCategories(): List<TagCategory> = emptyList()
 
     /**
-     * Fondo del día: cuenta los vivos (sin papelera ni archivados, aunque haya
-     * sesión de administración) con conteo exacto y devuelve el wallpaper de
-     * la posición pedida del listado por id ascendente. Devuelve null cuando
-     * conviene ocultar la tarjeta en silencio: falló el conteo, no hay vivos o
-     * cambió el total y no se pudo reajustar la posición.
+     * Fondo del día: cuenta los vivos (sin papelera ni archivados) con conteo
+     * exacto y devuelve el wallpaper de la posición pedida del listado por id
+     * ascendente. Devuelve null cuando conviene ocultar la tarjeta en
+     * silencio: falló el conteo, no hay vivos o cambió el total y no se pudo
+     * reajustar la posición.
      */
     suspend fun loadDailyWallpaper(positionSeed: Long): Wallpaper?
 }
 
 /**
- * Contrato del almacenamiento local (favoritos, sesión, descargas).
+ * Contrato del almacenamiento local (favoritos, colecciones, descargas).
  */
 interface LocalStore {
     fun favorites(): Set<String>
@@ -132,15 +107,6 @@ interface LocalStore {
     fun clearRecentSearches()
     fun appSettings(): AppSettings
     fun saveAppSettings(settings: AppSettings)
-    fun session(): AdminSession?
-    fun saveSession(email: String, access: String?, refresh: String?, id: String?)
-    fun clearSession()
-
-    /**
-     * Época de la sesión local: sube en cada [clearSession]. Las respuestas
-     * de red capturadas antes del cierre no deben guardar tokens después.
-     */
-    val sessionGeneration: Int
     fun localCollections(): List<WallpaperCollection>
     fun saveLocalCollections(items: List<WallpaperCollection>)
     fun downloadedIds(): Set<String>

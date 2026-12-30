@@ -41,12 +41,12 @@ class RetryPolicyTest {
         val error = runCatching {
             policy.run { attempt ->
                 attempts += 1
-                throw DannXError.SessionExpired
+                throw DannXError.Server(404)
             }
         }.exceptionOrNull()
 
         assertEquals(1, attempts)
-        assertTrue(error is DannXError.SessionExpired)
+        assertTrue(error is DannXError.Server)
     }
 
     @Test
@@ -106,7 +106,6 @@ class RetryPolicyTest {
         assertTrue(DannXError.Server(429).isTransient())
         assertFalse(DannXError.Server(404).isTransient())
         assertFalse(DannXError.Server(400).isTransient())
-        assertFalse(DannXError.SessionExpired.isTransient())
         assertFalse(DannXError.Unexpected("raro").isTransient())
     }
 }

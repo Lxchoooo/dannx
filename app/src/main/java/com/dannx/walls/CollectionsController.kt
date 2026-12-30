@@ -22,12 +22,13 @@ import com.dannx.walls.util.get
 import java.util.UUID
 
 /**
- * Colecciones: detalle, alta, edición, orden y borrado. Es el cuarto bloque
- * extraído de MainViewModel (docs/designs/main-viewmodel-split.md).
+ * Colecciones: detalle y mutaciones locales. Es el cuarto bloque extraído de
+ * MainViewModel (docs/designs/main-viewmodel-split.md).
  *
- * MainViewModel sigue exponiendo la misma API pública y delega acá. La
- * caché del feed, el guardado local y el aviso de error compartidos con
- * otros bloques se pasan como lambdas.
+ * MainViewModel sigue exponiendo la misma API pública y delega acá. Las
+ * colecciones editables viven solo en el teléfono; las remotas son de solo
+ * lectura. La caché del feed, el guardado local y el aviso de error
+ * compartidos con otros bloques se pasan como lambdas.
  */
 class CollectionsController(
     private val scope: CoroutineScope,
@@ -38,79 +39,10 @@ class CollectionsController(
     private val strings: StringResolver,
     private val cacheFeedItems: suspend (List<Wallpaper>) -> Unit,
     private val saveLocalCollections: (List<WallpaperCollection>) -> Unit,
-    private val isLocalCollection: (String) -> Boolean,
-    private val reloadCollectionsQuietly: suspend () -> Unit,
-    private val afterError: (UiState, Throwable) -> UiState,
     private val userMessage: (Throwable) -> String,
 ) {
     private var detailJob: Job? = null
     private var detailToken = 0
-    private var mutationJob: Job? = null
-    private var mutationToken = 0
-
-    /** Cancela la carga del detalle en curso (al cerrar sesión). */
-    fun cancelDetailLoad() {
-        detailJob?.cancel()
-    }
-
-    /**
-     * Cancela la mutación remota en curso (al cerrar sesión). El token se
-     * sube antes de cancelar para que la respuesta tardía de la mutación
-     * cancelada no publique estado sobre la sesión ya cerrada.
-     */
-    fun cancelCollectionMutations() {
-        mutationToken += 1
-        mutationJob?.cancel()
-        mutationJob = null
-        state.update { it.copy(collectionBusy = false) }
-    }
-
-    /** Arranca una mutación remota: cancela la anterior y devuelve su token. */
-    private fun beginMutation(): Int {
-        mutationToken += 1
-        mutationJob?.cancel()
-        mutationJob = null
-        return mutationToken
-    }
-
-    /**
-     * La caché en disco guarda solo las colecciones remotas. Si falla la
-     * escritura, el respaldo queda viejo pero la sesión sigue funcionando.
-     */
-    private suspend fun addCachedCollection(collection: WallpaperCollection) {
-        try {
-            cache.writeCollections(
-                listOf(collection) + cache.readCollections().filterNot { it.id == collection.id },
-            )
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            // La caché es un respaldo: si falla, el estado igual se actualiza.
-        }
-    }
-
-    private suspend fun updateCachedCollection(
-        collectionId: String,
-        update: (WallpaperCollection) -> WallpaperCollection,
-    ) {
-        try {
-            val cached = cache.readCollections()
-            val next = if (cached.any { it.id == collectionId }) {
-                cached.map { collection ->
-                    if (collection.id == collectionId) update(collection) else collection
-                }
-            } else {
-                val fromState = state.value.collectionItems
-                    .firstOrNull { it.id == collectionId }
-                if (fromState == null) cached else cached + update(fromState)
-            }
-            cache.writeCollections(next)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            // La caché es un respaldo: si falla, el estado igual se actualiza.
-        }
-    }
 
     /**
      * Resuelve una colección y todos sus fondos. Si la colección o alguna de
@@ -184,17 +116,16 @@ class CollectionsController(
                 }
             }
             try {
-                val hasSession = state.value.sessionValidated && state.value.session != null
                 val localOrCached = state.value.collectionItems
                     .firstOrNull { it.id == collectionId }
                     ?: prefs.localCollections().firstOrNull { it.id == collectionId }
                     ?: cache.readCollections().firstOrNull {
-                        it.id == collectionId && (it.isLocal || it.isPublic || hasSession)
+                        it.id == collectionId && (it.isLocal || it.isPublic)
                     }
                 // Al actualizar a mano una colección remota no alcanza con la
                 // copia en memoria: hay que volver a pedirla para traer la
                 // membresía y la metadata vigentes en el servidor.
-                val localOnly = localOrCached?.isLocal == true || isLocalCollection(collectionId)
+                val localOnly = localOrCached?.isLocal == true
                 val collection = if (force && !localOnly) {
                     api.loadCollection(collectionId) ?: throw CollectionNotFound()
                 } else {
@@ -318,146 +249,56 @@ class CollectionsController(
         collectionId: String,
         name: String,
         description: String,
-        isPublic: Boolean,
     ) {
         val clean = name.trim().take(CollectionNameLimit)
         if (clean.isBlank()) {
             state.update { it.copy(message = strings.get(R.string.msg_collection_name_required)) }
             return
         }
+        val target = state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
+        if (!state.value.canEdit(target)) return
         val cleanDescription = description.trim().take(CollectionDescriptionLimit)
-        val localOnly =
-            state.value.collectionItems.firstOrNull { it.id == collectionId }?.isLocal == true
-        val visible = if (localOnly) false else isPublic
-        if (state.value.isDemo || localOnly) {
-            val updated = state.value.collectionItems.map { c ->
-                if (c.id == collectionId) {
-                    c.copy(
-                        name = clean,
-                        description = cleanDescription,
-                        isPublic = if (c.isLocal) false else visible,
-                    )
-                } else {
-                    c
-                }
-            }
-            saveLocalCollections(updated)
-            state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_collection_updated),
-                ).collectionDetailUpdated(
-                    collectionId = collectionId,
+        val updated = state.value.collectionItems.map { c ->
+            if (c.id == collectionId) {
+                c.copy(
                     name = clean,
                     description = cleanDescription,
-                    isPublic = if (localOnly) false else visible,
                 )
+            } else {
+                c
             }
-            return
         }
-        val token = beginMutation()
-        mutationJob = scope.launch {
-            state.update { it.copy(collectionBusy = true) }
-            try {
-                val updated = api.updateCollection(
-                    id = collectionId,
-                    name = clean,
-                    description = cleanDescription,
-                    isPublic = visible,
-                )
-                if (token != mutationToken) return@launch
-                // La copia cacheada debe reflejar el cambio (p. ej. privada):
-                // si no, loadFromCache la sigue sirviendo como pública.
-                updateCachedCollection(collectionId) { updated }
-                if (token != mutationToken) return@launch
-                state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = it.collectionItems.map { c ->
-                            if (c.id == collectionId) {
-                                c.copy(
-                                    name = updated.name,
-                                    description = updated.description,
-                                    isPublic = updated.isPublic,
-                                )
-                            } else {
-                                c
-                            }
-                        },
-                        message = strings.get(R.string.msg_collection_updated),
-                    ).collectionDetailUpdated(
-                        collectionId = collectionId,
-                        name = updated.name,
-                        description = updated.description,
-                        isPublic = updated.isPublic,
-                    )
-                }
-            } catch (error: CancellationException) {
-                if (token == mutationToken) {
-                    state.update { it.copy(collectionBusy = false) }
-                }
-                throw error
-            } catch (error: Exception) {
-                if (token == mutationToken) {
-                    state.update { afterError(it, error) }
-                    reloadCollectionsQuietly()
-                }
-            }
+        saveLocalCollections(updated)
+        state.update {
+            it.copy(
+                collectionItems = updated,
+                message = strings.get(R.string.msg_collection_updated),
+            ).collectionDetailUpdated(
+                collectionId = collectionId,
+                name = clean,
+                description = cleanDescription,
+            )
         }
     }
 
     fun reorderCollection(collectionId: String, wallpaperIds: List<String>) {
-        if (state.value.isDemo || isLocalCollection(collectionId)) {
-            val updated = state.value.collectionItems.map { c ->
-                if (c.id == collectionId) c.copy(wallpaperIds = wallpaperIds) else c
-            }
-            saveLocalCollections(updated)
-            state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_order_updated),
-                ).collectionDetailWithWallpapers(collectionId, wallpaperIds)
-            }
-            return
+        val target = state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
+        if (!state.value.canEdit(target)) return
+        val updated = state.value.collectionItems.map { c ->
+            if (c.id == collectionId) c.copy(wallpaperIds = wallpaperIds) else c
         }
-        val token = beginMutation()
-        mutationJob = scope.launch {
-            state.update { it.copy(collectionBusy = true) }
-            try {
-                api.reorderCollection(collectionId, wallpaperIds)
-                if (token != mutationToken) return@launch
-                updateCachedCollection(collectionId) { collection ->
-                    collection.copy(wallpaperIds = wallpaperIds)
-                }
-                if (token != mutationToken) return@launch
-                state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = it.collectionItems.map { c ->
-                            if (c.id == collectionId) c.copy(wallpaperIds = wallpaperIds) else c
-                        },
-                        message = strings.get(R.string.msg_order_updated),
-                    ).collectionDetailWithWallpapers(collectionId, wallpaperIds)
-                }
-            } catch (error: CancellationException) {
-                if (token == mutationToken) {
-                    state.update { it.copy(collectionBusy = false) }
-                }
-                throw error
-            } catch (error: Exception) {
-                if (token == mutationToken) {
-                    state.update { afterError(it, error) }
-                    reloadCollectionsQuietly()
-                }
-            }
+        saveLocalCollections(updated)
+        state.update {
+            it.copy(
+                collectionItems = updated,
+                message = strings.get(R.string.msg_order_updated),
+            ).collectionDetailWithWallpapers(collectionId, wallpaperIds)
         }
     }
 
     fun createCollection(
         name: String,
         description: String,
-        isPublic: Boolean,
-        onDevice: Boolean = false,
     ) {
         val cleanName = name.trim().take(CollectionNameLimit)
         if (cleanName.isBlank()) {
@@ -465,303 +306,99 @@ class CollectionsController(
             return
         }
         val cleanDescription = description.trim().take(CollectionDescriptionLimit)
-        val session = state.value.session
-        // Sin sesión no hay cuenta: la colección vive solo en el teléfono.
-        if (state.value.isDemo || session == null || onDevice) {
-            val created = WallpaperCollection(
-                id = "$LOCAL_COLLECTION_PREFIX${UUID.randomUUID()}",
-                name = cleanName,
-                description = cleanDescription,
-                ownerId = LOCAL_COLLECTION_OWNER,
-                ownerName = strings.get(R.string.owner_you),
-                isPublic = false,
+        val created = WallpaperCollection(
+            id = "$LOCAL_COLLECTION_PREFIX${UUID.randomUUID()}",
+            name = cleanName,
+            description = cleanDescription,
+            ownerId = LOCAL_COLLECTION_OWNER,
+            ownerName = strings.get(R.string.owner_you),
+            isPublic = false,
+        )
+        val updated = listOf(created) + state.value.collectionItems
+        saveLocalCollections(updated)
+        state.update {
+            it.copy(
+                collectionItems = updated,
+                collections = LoadState.Content(updated),
+                message = strings.get(R.string.msg_collection_created, cleanName),
+                collectionCreatedTick = it.collectionCreatedTick + 1,
             )
-            val updated = listOf(created) + state.value.collectionItems
-            saveLocalCollections(updated)
-            state.update {
-                it.copy(
-                    collectionItems = updated,
-                    collections = LoadState.Content(updated),
-                    message = strings.get(R.string.msg_collection_created, cleanName),
-                    collectionCreatedTick = it.collectionCreatedTick + 1,
-                )
-            }
-            return
-        }
-        val token = beginMutation()
-        mutationJob = scope.launch {
-            state.update { it.copy(collectionBusy = true) }
-            try {
-                val created = api.createCollection(cleanName, cleanDescription, isPublic)
-                if (token != mutationToken) return@launch
-                addCachedCollection(created)
-                if (token != mutationToken) return@launch
-                state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = listOf(created) + it.collectionItems,
-                        message = strings.get(R.string.msg_collection_created, cleanName),
-                        collectionCreatedTick = it.collectionCreatedTick + 1,
-                    )
-                }
-            } catch (error: CancellationException) {
-                if (token == mutationToken) {
-                    state.update { it.copy(collectionBusy = false) }
-                }
-                throw error
-            } catch (error: Exception) {
-                if (token == mutationToken) {
-                    state.update { afterError(it, error) }
-                }
-            }
         }
     }
 
     fun addToCollection(collectionId: String, wallpaper: Wallpaper) {
         val target = state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
+        if (!state.value.canEdit(target)) return
         if (wallpaper.id in target.wallpaperIds) {
             state.update { it.copy(message = strings.get(R.string.msg_already_in_collection, target.name)) }
             return
         }
-        if (state.value.isDemo || target.isLocal) {
-            val updated = state.value.collectionItems.map { collection ->
-                if (collection.id == collectionId) {
-                    collection.copy(wallpaperIds = collection.wallpaperIds + wallpaper.id)
-                } else {
-                    collection
-                }
+        val updated = state.value.collectionItems.map { collection ->
+            if (collection.id == collectionId) {
+                collection.copy(wallpaperIds = collection.wallpaperIds + wallpaper.id)
+            } else {
+                collection
             }
-            saveLocalCollections(updated)
-            state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_saved_in_collection, target.name),
-                ).collectionDetailAdded(collectionId, wallpaper)
-            }
-            return
         }
-        if (state.value.session == null) {
-            state.update { it.copy(message = strings.get(R.string.msg_login_to_save)) }
-            return
-        }
-        val token = beginMutation()
-        mutationJob = scope.launch {
-            state.update { it.copy(collectionBusy = true) }
-            try {
-                api.addToCollection(collectionId, wallpaper.id)
-                if (token != mutationToken) return@launch
-                updateCachedCollection(collectionId) { collection ->
-                    if (wallpaper.id in collection.wallpaperIds) {
-                        collection
-                    } else {
-                        collection.copy(wallpaperIds = collection.wallpaperIds + wallpaper.id)
-                    }
-                }
-                if (token != mutationToken) return@launch
-                val updated = state.value.collectionItems.map { collection ->
-                    if (collection.id == collectionId) {
-                        collection.copy(wallpaperIds = collection.wallpaperIds + wallpaper.id)
-                    } else {
-                        collection
-                    }
-                }
-                state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = updated,
-                        message = strings.get(R.string.msg_saved_in_collection, target.name),
-                    ).collectionDetailAdded(collectionId, wallpaper)
-                }
-            } catch (error: CancellationException) {
-                if (token == mutationToken) {
-                    state.update { it.copy(collectionBusy = false) }
-                }
-                throw error
-            } catch (error: Exception) {
-                if (token == mutationToken) {
-                    state.update { afterError(it, error) }
-                    reloadCollectionsQuietly()
-                }
-            }
+        saveLocalCollections(updated)
+        state.update {
+            it.copy(
+                collectionItems = updated,
+                message = strings.get(R.string.msg_saved_in_collection, target.name),
+            ).collectionDetailAdded(collectionId, wallpaper)
         }
     }
 
     fun removeFromCollection(collectionId: String, wallpaperId: String) {
-        if (state.value.isDemo || isLocalCollection(collectionId)) {
-            val updated = state.value.collectionItems.map { collection ->
-                if (collection.id == collectionId) {
-                    collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
-                } else {
-                    collection
-                }
+        val target = state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
+        if (!state.value.canEdit(target)) return
+        val updated = state.value.collectionItems.map { collection ->
+            if (collection.id == collectionId) {
+                collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
+            } else {
+                collection
             }
-            saveLocalCollections(updated)
-            state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_removed_from_collection),
-                ).collectionDetailWithout(collectionId, wallpaperId)
-            }
-            return
         }
-        if (state.value.session == null) {
-            state.update { it.copy(message = strings.get(R.string.msg_login_to_edit_collections)) }
-            return
-        }
-        val token = beginMutation()
-        mutationJob = scope.launch {
-            state.update { it.copy(collectionBusy = true) }
-            try {
-                api.removeFromCollection(collectionId, wallpaperId)
-                if (token != mutationToken) return@launch
-                updateCachedCollection(collectionId) { collection ->
-                    collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
-                }
-                if (token != mutationToken) return@launch
-                val updated = state.value.collectionItems.map { collection ->
-                    if (collection.id == collectionId) {
-                        collection.copy(wallpaperIds = collection.wallpaperIds - wallpaperId)
-                    } else {
-                        collection
-                    }
-                }
-                state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = updated,
-                        message = strings.get(R.string.msg_removed_from_collection),
-                    ).collectionDetailWithout(collectionId, wallpaperId)
-                }
-            } catch (error: CancellationException) {
-                if (token == mutationToken) {
-                    state.update { it.copy(collectionBusy = false) }
-                }
-                throw error
-            } catch (error: Exception) {
-                if (token == mutationToken) {
-                    state.update { afterError(it, error) }
-                    reloadCollectionsQuietly()
-                }
-            }
+        saveLocalCollections(updated)
+        state.update {
+            it.copy(
+                collectionItems = updated,
+                message = strings.get(R.string.msg_removed_from_collection),
+            ).collectionDetailWithout(collectionId, wallpaperId)
         }
     }
 
-    /**
-     * Reemplaza la selección completa de fondos de una colección en dos
-     * operaciones, en vez de una llamada por cada alta y baja.
-     */
+    /** Reemplaza la selección completa de fondos de una colección. */
     fun setCollectionWallpapers(collectionId: String, wallpaperIds: List<String>) {
         val target = state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
+        if (!state.value.canEdit(target)) return
         val selected = wallpaperIds.distinct()
-        if (state.value.isDemo || target.isLocal) {
-            val updated = state.value.collectionItems.map { collection ->
-                if (collection.id == collectionId) {
-                    collection.copy(wallpaperIds = selected)
-                } else {
-                    collection
-                }
+        val updated = state.value.collectionItems.map { collection ->
+            if (collection.id == collectionId) {
+                collection.copy(wallpaperIds = selected)
+            } else {
+                collection
             }
-            saveLocalCollections(updated)
-            state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_collection_updated),
-                ).collectionDetailWithWallpapers(collectionId, selected)
-            }
-            return
         }
-        if (state.value.session == null) {
-            state.update { it.copy(message = strings.get(R.string.msg_login_to_edit_collections)) }
-            return
-        }
-        val token = beginMutation()
-        mutationJob = scope.launch {
-            state.update { it.copy(collectionBusy = true) }
-            try {
-                api.setCollectionWallpapers(collectionId, selected)
-                if (token != mutationToken) return@launch
-                updateCachedCollection(collectionId) { collection ->
-                    collection.copy(wallpaperIds = selected)
-                }
-                if (token != mutationToken) return@launch
-                state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = it.collectionItems.map { collection ->
-                            if (collection.id == collectionId) {
-                                collection.copy(wallpaperIds = selected)
-                            } else {
-                                collection
-                            }
-                        },
-                        message = strings.get(R.string.msg_collection_updated),
-                    ).collectionDetailWithWallpapers(collectionId, selected)
-                }
-            } catch (error: CancellationException) {
-                if (token == mutationToken) {
-                    state.update { it.copy(collectionBusy = false) }
-                }
-                throw error
-            } catch (error: Exception) {
-                if (token == mutationToken) {
-                    state.update { afterError(it, error) }
-                    reloadCollectionsQuietly()
-                }
-            }
+        saveLocalCollections(updated)
+        state.update {
+            it.copy(
+                collectionItems = updated,
+                message = strings.get(R.string.msg_collection_updated),
+            ).collectionDetailWithWallpapers(collectionId, selected)
         }
     }
 
     fun deleteCollection(collectionId: String) {
         val target = state.value.collectionItems.firstOrNull { it.id == collectionId } ?: return
-        if (state.value.isDemo || target.isLocal) {
-            val updated = state.value.collectionItems.filterNot { it.id == collectionId }
-            saveLocalCollections(updated)
-            state.update {
-                it.copy(
-                    collectionItems = updated,
-                    message = strings.get(R.string.msg_collection_deleted, target.name),
-                ).collectionDetailDeleted(collectionId)
-            }
-            return
-        }
-        if (state.value.session == null) {
-            state.update { it.copy(message = strings.get(R.string.msg_login_to_delete_collections)) }
-            return
-        }
-        val token = beginMutation()
-        mutationJob = scope.launch {
-            state.update { it.copy(collectionBusy = true) }
-            try {
-                api.deleteCollection(collectionId)
-                if (token != mutationToken) return@launch
-                try {
-                    cache.writeCollections(
-                        cache.readCollections().filterNot { it.id == collectionId },
-                    )
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    // La caché es un respaldo: si falla, el estado igual se actualiza.
-                }
-                if (token != mutationToken) return@launch
-                state.update {
-                    it.copy(
-                        collectionBusy = false,
-                        collectionItems = it.collectionItems.filterNot { c -> c.id == collectionId },
-                        message = strings.get(R.string.msg_collection_deleted, target.name),
-                    ).collectionDetailDeleted(collectionId)
-                }
-            } catch (error: CancellationException) {
-                if (token == mutationToken) {
-                    state.update { it.copy(collectionBusy = false) }
-                }
-                throw error
-            } catch (error: Exception) {
-                if (token == mutationToken) {
-                    state.update { afterError(it, error) }
-                    reloadCollectionsQuietly()
-                }
-            }
+        if (!state.value.canEdit(target)) return
+        val updated = state.value.collectionItems.filterNot { it.id == collectionId }
+        saveLocalCollections(updated)
+        state.update {
+            it.copy(
+                collectionItems = updated,
+                message = strings.get(R.string.msg_collection_deleted, target.name),
+            ).collectionDetailDeleted(collectionId)
         }
     }
 }
@@ -780,7 +417,6 @@ private fun UiState.collectionDetailUpdated(
     collectionId: String,
     name: String,
     description: String,
-    isPublic: Boolean,
 ): UiState {
     val detail = detailCollection as? LoadState.Content<CollectionDetailData> ?: return this
     if (detail.data.collection.id != collectionId) return this
@@ -790,7 +426,6 @@ private fun UiState.collectionDetailUpdated(
                 collection = detail.data.collection.copy(
                     name = name,
                     description = description,
-                    isPublic = isPublic,
                 ),
             ),
         ),

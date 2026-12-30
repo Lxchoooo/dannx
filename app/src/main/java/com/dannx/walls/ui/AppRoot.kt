@@ -129,7 +129,6 @@ import com.dannx.walls.ui.screens.FavoritesScreen
 import com.dannx.walls.ui.screens.HomeScreen
 import com.dannx.walls.ui.screens.OnboardingScreen
 import com.dannx.walls.ui.screens.SettingsScreen
-import com.dannx.walls.ui.theme.EmphasizedEasing
 import com.dannx.walls.ui.theme.LocalReduceMotion
 import com.dannx.walls.ui.theme.Motion
 import com.dannx.walls.ui.theme.MotionDuration
@@ -765,13 +764,8 @@ private fun MainApp(
                                                 launchSingleTop = true
                                             }
                                         },
-                                        onCreateCollection = { name, description, isPublic, onDevice ->
-                                            viewModel.createCollection(
-                                                name,
-                                                description,
-                                                isPublic,
-                                                onDevice,
-                                            )
+                                        onCreateCollection = { name, description ->
+                                            viewModel.createCollection(name, description)
                                         },
                                     )
                                 } else {
@@ -793,13 +787,8 @@ private fun MainApp(
                                                 onOpenCollection = { collection ->
                                                     paneCollectionId = collection.id
                                                 },
-                                                onCreateCollection = { name, description, isPublic, onDevice ->
-                                                    viewModel.createCollection(
-                                                        name,
-                                                        description,
-                                                        isPublic,
-                                                        onDevice,
-                                                    )
+                                                onCreateCollection = { name, description ->
+                                                    viewModel.createCollection(name, description)
                                                 },
                                             )
                                         }
@@ -934,10 +923,6 @@ private fun MainApp(
                             onClearCache = actions.clearCache,
                             onOpenAbout = openAbout,
                             onResetAppearance = actions.resetAppearance,
-                            onSignOut = {
-                                viewModel.signOut()
-                                navController.popBackStack()
-                            },
                             onSyncWithWallpaperChange = actions.setSyncWithWallpaper,
                             rotation = state.rotation,
                             onRotationEnabledChange = actions.setRotationEnabled,
@@ -1012,7 +997,6 @@ private fun MainApp(
                                     val detailCollections = remember(
                                         state.isDemo,
                                         state.collectionItems,
-                                        state.session,
                                     ) { state.myCollections }
                                     // El progreso de descarga emite muchas veces
                                     // por segundo. Se colecciona dentro del
@@ -1033,8 +1017,6 @@ private fun MainApp(
                                         isFavorite = wallpaper.id in state.favorites,
                                         collections = detailCollections,
                                         canManageCollections = true,
-                                        canChooseCollectionDestination = state.session != null,
-                                        collectionBusy = state.collectionBusy,
                                         actionActive = actionActive,
                                         actionProgress = actionProgress,
                                         applySuccessTick = state.applyTick,
@@ -1070,13 +1052,8 @@ private fun MainApp(
                                         onAddToCollection = { collectionId ->
                                             viewModel.addToCollection(collectionId, wallpaper)
                                         },
-                                        onCreateCollection = { name, description, isPublic, onDevice ->
-                                            viewModel.createCollection(
-                                                name,
-                                                description,
-                                                isPublic,
-                                                onDevice,
-                                            )
+                                        onCreateCollection = { name, description ->
+                                            viewModel.createCollection(name, description)
                                         },
                                         onPrevious = previous?.let { target ->
                                             {

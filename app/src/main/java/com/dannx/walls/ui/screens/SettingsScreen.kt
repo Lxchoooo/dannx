@@ -45,7 +45,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -119,7 +118,6 @@ fun SettingsScreen(
     onClearCache: () -> Unit,
     onOpenAbout: () -> Unit,
     onResetAppearance: () -> Unit,
-    onSignOut: () -> Unit,
     onSyncWithWallpaperChange: (Boolean) -> Unit = {},
     rotation: com.dannx.walls.data.RotationSettings = com.dannx.walls.data.RotationSettings(),
     onRotationEnabledChange: (Boolean) -> Unit = {},
@@ -155,7 +153,6 @@ fun SettingsScreen(
     // elegida.
     var confirmClearCache by rememberSaveable { mutableStateOf(false) }
     var confirmResetAppearance by rememberSaveable { mutableStateOf(false) }
-    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var showCrashReport by rememberSaveable { mutableStateOf(false) }
     // El informe se lee una vez al entrar a Ajustes: vive en almacenamiento
     // privado y solo cambia cuando la app se cierra de forma inesperada.
@@ -646,16 +643,6 @@ fun SettingsScreen(
                         TextButton(onClick = { confirmResetAppearance = true }) {
                             Text(stringResource(R.string.settings_reset))
                         }
-                        if (state.session != null) {
-                            TextButton(
-                                onClick = { confirmSignOut = true },
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error,
-                                ),
-                            ) {
-                                Text(stringResource(R.string.settings_sign_out))
-                            }
-                        }
                     }
                 }
             }
@@ -702,29 +689,6 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmResetAppearance = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
-    }
-
-    if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text(stringResource(R.string.settings_sign_out_title), modifier = Modifier.semantics { heading() }) },
-            text = { Text(stringResource(R.string.settings_sign_out_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmSignOut = false
-                        onSignOut()
-                    },
-                ) {
-                    Text(stringResource(R.string.settings_sign_out))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmSignOut = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

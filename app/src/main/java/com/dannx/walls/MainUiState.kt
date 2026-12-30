@@ -1,7 +1,6 @@
 package com.dannx.walls
 
 import androidx.compose.runtime.Immutable
-import com.dannx.walls.data.AdminSession
 import com.dannx.walls.data.AppSettings
 import com.dannx.walls.data.CategoryFeatured
 import com.dannx.walls.data.ColorContrast
@@ -71,8 +70,6 @@ sealed interface LoadState<out T> {
 enum class ErrorKind {
     OFFLINE,
     SERVER,
-    SESSION,
-    PERMISSION,
     UNEXPECTED,
 }
 
@@ -134,14 +131,8 @@ data class UiState(
     val favoriteExtras: List<Wallpaper> = emptyList(),
     /** Hay una consulta de favoritos fuera del feed en curso. */
     val loadingFavorites: Boolean = false,
-    val session: AdminSession? = null,
-    /** La sesión guardada ya pasó por refreshSession; habilita datos privados cacheados. */
-    val sessionValidated: Boolean = false,
-    /** La sesión guardada se está leyendo/validando en segundo plano. */
-    val sessionRestoring: Boolean = false,
     val isDemo: Boolean = true,
     val onboardingDone: Boolean = false,
-    val collectionBusy: Boolean = false,
     /** Fondo elegido para hoy en este teléfono; null = tarjeta oculta. */
     val dailyWallpaper: Wallpaper? = null,
     /**
@@ -402,12 +393,7 @@ data class UiState(
     }
 
     val myCollections: List<WallpaperCollection> by lazy {
-        if (isDemo) {
-            collectionItems
-        } else {
-            val id = session?.userId.orEmpty()
-            collectionItems.filter { it.isLocal || (id.isNotBlank() && it.ownerId == id) }
-        }
+        if (isDemo) collectionItems else collectionItems.filter { it.isLocal }
     }
 
     val categoryOptions: List<WallpaperCategory> by lazy {
@@ -449,8 +435,7 @@ data class UiState(
             ?: wallpaper.category
 
     fun canEdit(collection: WallpaperCollection): Boolean =
-        isDemo || collection.isLocal ||
-            (session != null && session.userId == collection.ownerId)
+        isDemo || collection.isLocal
 
 }
 

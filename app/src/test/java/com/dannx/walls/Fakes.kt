@@ -1,6 +1,5 @@
 package com.dannx.walls
 
-import com.dannx.walls.data.AdminSession
 import com.dannx.walls.data.AppCacheStore
 import com.dannx.walls.data.AppSettings
 import com.dannx.walls.data.FeedCacheStore
@@ -34,10 +33,6 @@ class FakeRepository : WallpapersRepository {
     var idsGate: CompletableDeferred<Unit>? = null
     /** Pedidos por id recibidos, en orden. */
     val requestedByIds: MutableList<List<String>> = mutableListOf()
-    /** Gate para mutaciones de colecciones: simula una respuesta en vuelo. */
-    var collectionGate: CompletableDeferred<Unit>? = null
-    /** Id que devuelve createCollection (las pruebas existentes esperan c1). */
-    var createdCollectionId: String = "c1"
     /** Fondo del día: simula que el conteo falló (tarjeta oculta). */
     var dailyCountFails: Boolean = false
     /** Fondo del día: lista viva alternativa (simula total cambiado). */
@@ -48,9 +43,6 @@ class FakeRepository : WallpapersRepository {
     val pageFilters: MutableList<WallpaperFilter> = mutableListOf()
     /** Ids que el API entrega y luego descarta (como los fondos sin `storagePath`). */
     var droppedIds: Set<String> = emptySet()
-    var session: AdminSession? = null
-    var refreshGate: CompletableDeferred<Unit>? = null
-    var lastCollectionWallpapers: Pair<String, List<String>>? = null
     var appSettings = AppSettings()
 
 
@@ -137,65 +129,6 @@ class FakeRepository : WallpapersRepository {
         if (items.isEmpty()) return null
         return items[(positionSeed % items.size).toInt()]
     }
-
-    override suspend fun refreshSession(): AdminSession? {
-        refreshGate?.await()
-        return session
-    }
-
-    var revokedToken: String? = null
-        private set
-
-    override suspend fun revokeSession(accessToken: String?) {
-        revokedToken = accessToken
-    }
-
-    override suspend fun createCollection(
-        name: String,
-        description: String,
-        isPublic: Boolean,
-    ): WallpaperCollection {
-        collectionGate?.await()
-        return WallpaperCollection(id = createdCollectionId, name = name)
-    }
-
-    override suspend fun updateCollection(
-        id: String,
-        name: String,
-        description: String,
-        isPublic: Boolean,
-    ): WallpaperCollection {
-        collectionGate?.await()
-        return collections.firstOrNull { it.id == id }?.copy(
-            name = name,
-            description = description,
-            isPublic = isPublic,
-        ) ?: WallpaperCollection(id = id, name = name)
-    }
-
-    override suspend fun addToCollection(collectionId: String, wallpaperId: String) {
-        collectionGate?.await()
-    }
-
-    override suspend fun removeFromCollection(collectionId: String, wallpaperId: String) {
-        collectionGate?.await()
-    }
-
-    override suspend fun setCollectionWallpapers(
-        collectionId: String,
-        wallpaperIds: List<String>,
-    ) {
-        collectionGate?.await()
-        lastCollectionWallpapers = collectionId to wallpaperIds
-    }
-
-    override suspend fun reorderCollection(collectionId: String, wallpaperIds: List<String>) {
-        collectionGate?.await()
-    }
-
-    override suspend fun deleteCollection(id: String) {
-        collectionGate?.await()
-    }
 }
 
 class FakeStore : LocalStore {
@@ -203,7 +136,6 @@ class FakeStore : LocalStore {
     private val storedSearches = mutableListOf<String>()
     private val downloads = mutableMapOf<String, String>()
     private var collections: List<WallpaperCollection> = emptyList()
-    private var storedSession: AdminSession? = null
     private var onboardingDone = false
     private var storedAppSettings = AppSettings()
 
@@ -241,22 +173,6 @@ class FakeStore : LocalStore {
 
     override fun saveAppSettings(settings: AppSettings) {
         storedAppSettings = settings
-    }
-
-    override fun session(): AdminSession? = storedSession
-
-    override fun saveSession(email: String, access: String?, refresh: String?, id: String?) {
-        storedSession = AdminSession(email, access.orEmpty(), id.orEmpty())
-    }
-
-    private var generation = 0
-
-    override val sessionGeneration: Int
-        get() = generation
-
-    override fun clearSession() {
-        generation += 1
-        storedSession = null
     }
 
     override fun localCollections(): List<WallpaperCollection> = collections

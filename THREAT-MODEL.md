@@ -4,14 +4,15 @@
 ## System
 DannX is an open-source Android wallpaper app (Kotlin/Compose) distributed
 through GitHub Releases. It reads a public catalogue and images from a Supabase
-backend; one administrator account can publish. `docs/migraciones/` holds the
-database schema and RLS policies; `.github/workflows/` builds and publishes the
-signed release APK. Tests, benchmark tooling and docs do not ship.
+backend; the maintainer manages the catalogue outside the app through the
+Supabase dashboard or trusted tooling. `docs/migraciones/` holds the database
+schema and RLS policies; `.github/workflows/` builds and publishes the signed
+release APK. Tests, benchmark tooling and docs do not ship.
 
 Deployment facts: the backend is a hosted Supabase project reachable over the
-internet (assumed). Public registration is disabled (assumed per `SECURITY.md`):
-only the administrator signs in. The app's own writes go to the same backend
-with the administrator's session.
+internet (assumed). The app ships only the public anon key and never signs in,
+holds account tokens or writes to the catalogue. Collections edited in the app
+live only on the device; public collections are read-only.
 
 ## Principals
 - P1 Anonymous internet user: anyone who can reach the backend or the GitHub
@@ -23,39 +24,40 @@ with the administrator's session.
 - P3 Other apps on the device: any app that can send a share intent, bind to
   exported components, or read world-readable files. Controls: intent extras,
   image URIs, widget update broadcasts. Trusted for: nothing.
-- P4 Administrator (maintainer): signed-in account that publishes wallpapers,
-  collections and categories. Controls: catalogue writes, uploads, deletes.
-  Trusted for: catalogue integrity. (assumed: single person)
+- P4 Maintainer: manages the catalogue and release pipeline outside the app.
+  Trusted for: catalogue integrity and release signing.
 - P5 CI/release pipeline: GitHub Actions on this repository. Controls: release
   signing key (secret), release creation, provenance attestation. Trusted for:
   producing the published APK.
 
 ## Assets
-- A1 Administrator session (access/refresh tokens, email, user id): theft gives
-  catalogue write access.
-- A2 Release integrity: a tampered APK or checksum installs as an update over
+- A1 Release integrity: a tampered APK or checksum installs as an update over
   the existing app.
-- A3 Catalogue integrity: wallpapers/collections that every user sees.
-- A4 User's local data: favourites, collections, settings, downloaded images.
-- A5 Device: wallpaper service and widget run with the app's permissions;
+- A2 Catalogue integrity: wallpapers/collections that every user sees.
+- A3 User's local data: favourites, local collections, settings, downloaded
+  images.
+- A4 Device: wallpaper service and widget run with the app's permissions;
   a flaw there executes in the app process on the user's phone.
+- A5 Backend administrator credentials and the service-role key: theft gives
+  catalogue write access; they are never shipped in the app or repo.
 
 ## Wanted
-- W1 A non-admin principal writes, deletes or republishes catalogue rows or
-  storage objects. Where: S1. Why: defeats the only write control.
-- W2 A session/token leak through backup, logs, intents or shared files.
-  Where: S2, S4. Why: A1 is the keys to the kingdom.
+- W1 A non-maintainer principal writes, deletes or republishes catalogue rows
+  or storage objects. Where: S1. Why: defeats the only write control.
+- W2 A backend credential or legacy session token leaks through the app,
+  backup, logs, intents or shared files. Where: S1, S2, S4. Why: A5 is the keys
+  to the catalogue.
 - W3 A malicious or tampered update APK installs, or the checksum check is
-  bypassed or compared against attacker-controlled data. Where: S3. Why: A2.
+  bypassed or compared against attacker-controlled data. Where: S3. Why: A1.
 - W4 A malicious image (shared, downloaded or from the catalogue) crashes or
   compromises the editor, the live-wallpaper service or the widget path.
-  Where: S4, S5. Why: A5.
+  Where: S4, S5. Why: A4.
 - W5 An exported component (activity, receiver, service) acts on attacker
   extras without validation. Where: S5. Why: P3 is untrusted by design.
-- W6 A backup import restores state the importer did not intend (tokens,
-  arbitrary URLs, oversized or path-traversing entries). Where: S4. Why: A4/A1.
+- W6 A backup import restores state the importer did not intend (arbitrary
+  URLs, oversized or path-traversing entries). Where: S4. Why: A3.
 - W7 CI/release misconfiguration lets a pull request or a compromised workflow
-  publish an unsigned or untracked release. Where: S6. Why: A2/A3.
+  publish an unsigned or untracked release. Where: S6. Why: A1/A2.
 
 ## Not wanted
 
@@ -70,29 +72,34 @@ with the administrator's session.
 ## Surfaces
 ### S1 Backend catalogue and storage (Supabase REST/Storage)
 - paths: `app/src/main/java/com/dannx/walls/data/WallsApi.kt`, `docs/migraciones/*.sql`
-- reached by: P1, P2, P4
+- reached by: P1, P2
 - input: query/filter parameters, row JSON, storage object names and image
   bytes; the anon key is public by design.
 - invariants:
-  - I1 Writes require the administrator session; the service-role key never
-    appears in the app or repo. Enforced: `data/WallsApi.kt` `WallsApi`
-  - I2 RLS restricts row writes to the admin account and reads of private
-    collections to their owner. Enforced: `docs/migraciones/*policies*.sql`
+  - I1 The app has no write or auth path: it ships only the anon key and calls
+    public reads. Enforced: `data/WallsApi.kt` (`WallsApi`, `getList`)
+  - I2 RLS restricts row writes to the maintainer's backend account and
+    exposes only public collections through the anon role. Enforced:
+    `docs/migraciones/*policies*.sql`
   - I3 `collections.is_public` exists and RLS is enabled on collections/items.
     Enforced: `docs/migraciones/*` (checked by the migration workflow)
-- sinks: SQL via PostgREST filters, storage upload/delete, public image fetch.
+  - I4 The service-role key never appears in the app or repo. Enforced:
+    `SECURITY.md`, `data/WallsApi.kt` (`anonKey`)
+- sinks: SQL read via PostgREST filters, public image fetch.
 
-### S2 Session storage and backup exclusion
+### S2 Device preferences and backups
 - paths: `app/src/main/java/com/dannx/walls/data/Prefs.kt`,
   `app/src/main/res/xml/data_extraction_rules.xml`, `app/src/main/res/xml/backup_rules.xml`
 - reached by: P2 (device), P3 (backup extraction)
-- input: tokens at rest, backup archives produced by the OS.
+- input: local preferences, backup archives produced by the OS.
 - invariants:
-  - I1 Session tokens, email and user id are encrypted at rest with a Keystore
-    key; undecryptable values read as signed out. Enforced: `data/Prefs.kt`
-    `KeystoreSessionCipher`, `encryptStoredTokens`
-  - I2 `dannx_session.xml` and `dannx_updates.xml` are excluded from device
-    backups. Enforced: `res/xml/data_extraction_rules.xml` `<exclude>`
+  - I1 Legacy session keys and the `dannx_session` preferences file are never
+    read and are deleted on startup. Enforced: `data/Prefs.kt`
+    `clearLegacySession`
+  - I2 legacy `dannx_session.xml`, `dannx_updates.xml`, live-wallpaper files
+    and crash reports are excluded from device backups; local collections are
+    backed up. Enforced: `res/xml/data_extraction_rules.xml`,
+    `res/xml/backup_rules.xml`
 - sinks: SharedPreferences writes, backup extraction.
 
 ### S3 In-app updater (GitHub releases)
@@ -120,8 +127,9 @@ with the administrator's session.
 - invariants:
   - I1 Shared images are copied and bounded before processing; batch size is
     limited. Enforced: `SharedImageActivity` `sharedImageUris`
-  - I2 Session tokens are excluded from exported backups. Enforced:
-    `data/Backup.kt` export (assumed: verify in audit)
+  - I2 Backups carry only local collections, favourites, settings and search
+    text; legacy session values are never imported and are cleared at startup.
+    Enforced: `data/Backup.kt`, `data/Prefs.kt`
 - sinks: file copies, image decode, backup restore writes.
 
 ### S5 Exported components and wallpaper/widget processes

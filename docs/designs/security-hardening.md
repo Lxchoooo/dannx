@@ -26,9 +26,12 @@ pending.
 - **Release integrity**: every tag release publishes `DannX.apk.sha256` and
   generates a build provenance attestation.
 - **Private reporting**: `SECURITY.md` points to GitHub Security Advisories.
+- **No account session in the app**: the legacy admin session and remote
+  collection writes were removed in 2.0.2; the app ships only the public anon
+  key for public reads, keeps collections on the device and clears any legacy
+  session values left by older versions on startup.
 - **No secrets in the repository**: signing material lives in GitHub secrets;
-  stored session values are encrypted at rest with a device-held key and
-  excluded from Android backups.
+  the service-role key never ships in the app.
 
 ## GitHub settings
 

@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -80,9 +79,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -186,8 +183,6 @@ fun DetailScreen(
     isFavorite: Boolean,
     collections: List<WallpaperCollection>,
     canManageCollections: Boolean,
-    canChooseCollectionDestination: Boolean,
-    collectionBusy: Boolean,
     actionActive: UiAction? = null,
     /**
      * El progreso se lee como función dentro del bloque que lo muestra: una
@@ -213,7 +208,7 @@ fun DetailScreen(
     onDownloadAgain: (String) -> Unit,
     onDismissDownloadPrompt: () -> Unit,
     onAddToCollection: (String) -> Unit,
-    onCreateCollection: (String, String, Boolean, Boolean) -> Unit,
+    onCreateCollection: (String, String) -> Unit,
     onPrevious: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
     related: List<Wallpaper> = emptyList(),
@@ -1194,7 +1189,6 @@ fun DetailScreen(
     if (showCollections) {
         CollectionPickerDialog(
             collections = collections,
-            busy = collectionBusy,
             onDismiss = { showCollections = false },
             onPick = { collectionId ->
                 haptics.perform(DannXHaptic.Confirm)
@@ -1210,11 +1204,9 @@ fun DetailScreen(
 
     if (showCreateCollection) {
         NewCollectionDialog(
-            busy = collectionBusy,
-            canChooseDestination = canChooseCollectionDestination,
             onDismiss = { showCreateCollection = false },
-            onCreate = { name, description, isPublic, onDevice ->
-                onCreateCollection(name, description, isPublic, onDevice)
+            onCreate = { name, description ->
+                onCreateCollection(name, description)
                 showCreateCollection = false
             },
         )
@@ -1224,7 +1216,6 @@ fun DetailScreen(
 @Composable
 private fun CollectionPickerDialog(
     collections: List<WallpaperCollection>,
-    busy: Boolean,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
     onCreateNew: () -> Unit,
@@ -1263,7 +1254,6 @@ private fun CollectionPickerDialog(
                                     .clickable(
                                         interactionSource = rowInteraction,
                                         indication = LocalIndication.current,
-                                        enabled = !busy,
                                         onClickLabel = stringResource(R.string.detail_save_collection),
                                         role = Role.Button,
                                         onClick = { onPick(collection.id) },
@@ -1297,7 +1287,7 @@ private fun CollectionPickerDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onCreateNew, enabled = !busy) {
+                TextButton(onClick = onCreateNew) {
                     Icon(Icons.Rounded.BookmarkAdd, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.collection_create_new))
@@ -1314,16 +1304,11 @@ private fun CollectionPickerDialog(
 
 @Composable
 private fun NewCollectionDialog(
-    busy: Boolean,
-    canChooseDestination: Boolean,
     onDismiss: () -> Unit,
-    onCreate: (String, String, Boolean, Boolean) -> Unit,
+    onCreate: (String, String) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
-    var isPublic by rememberSaveable { mutableStateOf(false) }
-    var onDevice by rememberSaveable { mutableStateOf(!canChooseDestination) }
-    val accountDestination = canChooseDestination && !onDevice
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1347,112 +1332,14 @@ private fun NewCollectionDialog(
                     placeholder = { Text(stringResource(R.string.field_optional)) },
                     minLines = 2,
                 )
-                if (canChooseDestination) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.collection_destination),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = onDevice,
-                                role = Role.RadioButton,
-                                onClick = { onDevice = true },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = onDevice, onClick = null)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.collection_destination_device),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.collection_destination_device_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = !onDevice,
-                                role = Role.RadioButton,
-                                onClick = { onDevice = false },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = !onDevice, onClick = null)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.collection_destination_account),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.collection_destination_account_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                } else {
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.collection_destination_device_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (accountDestination) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = if (isPublic) {
-                                    stringResource(R.string.collection_public)
-                                } else {
-                                    stringResource(R.string.collection_private_badge)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = if (isPublic) {
-                                    stringResource(R.string.collection_public_hint)
-                                } else {
-                                    stringResource(R.string.collection_private_hint)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(checked = isPublic, onCheckedChange = { isPublic = it })
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onCreate(name, description, accountDestination && isPublic, onDevice) },
-                enabled = name.isNotBlank() && !busy,
+                onClick = { onCreate(name, description) },
+                enabled = name.isNotBlank(),
             ) {
-                if (busy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                } else {
-                    Text(stringResource(R.string.action_create))
-                }
+                Text(stringResource(R.string.action_create))
             }
         },
         dismissButton = {

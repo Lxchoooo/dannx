@@ -30,7 +30,6 @@ import com.dannx.walls.data.FeedCacheStore
 import com.dannx.walls.data.FolderCache
 import com.dannx.walls.data.InMemoryAppearanceStore
 import com.dannx.walls.data.LiveMotion
-import com.dannx.walls.data.LOCAL_COLLECTION_PREFIX
 import com.dannx.walls.data.LocalStore
 import com.dannx.walls.data.NoColorCacheStore
 import com.dannx.walls.data.Prefs
@@ -76,7 +75,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * El estado se expone por StateFlow, asi que la instancia es estable: marcarla
@@ -108,19 +106,11 @@ class MainViewModel(
     private var relatedJob: Job? = null
     private var favoritesJob: Job? = null
     private var downloadsJob: Job? = null
-    /** Sube al cerrar sesión para descartar respuestas de carga ya obsoletas. */
-    private var dataToken = 0
     /** Descargas que el servidor ya no devuelve: no se reintentan en cada apertura. */
     private val unavailableDownloadIds = mutableSetOf<String>()
-    /** Inicio de sesión y restauración: se cancelan al cerrar sesión. */
-    private var authJob: Job? = null
-    /** Recarga de colecciones públicas posterior a cerrar sesión. */
-    private var signOutJob: Job? = null
     private val _state = MutableStateFlow(
         UiState(
             favorites = prefs.favorites(),
-            session = null,
-            sessionRestoring = api.isConfigured,
             isDemo = !api.isConfigured,
             onboardingDone = prefs.onboardingDone(),
             downloadedIds = prefs.downloadedIds(),
@@ -243,14 +233,10 @@ class MainViewModel(
         strings = strings,
         cacheFeedItems = { items -> feedController.cacheFeed(items) },
         saveLocalCollections = { items -> saveLocalCollections(items) },
-        isLocalCollection = { id -> isLocalCollection(id) },
-        reloadCollectionsQuietly = { reloadCollectionsQuietly() },
-        afterError = { state, error -> state.afterError(error) },
         userMessage = { error -> error.userMessage() },
     )
 
     init {
-        restoreSession()
         viewModelScope.launch {
             // El archivo de colores puede tener cientos de entradas y no debe
             // retrasar el primer frame; se lee en segundo plano.
@@ -285,10 +271,6 @@ class MainViewModel(
         return mergeDistinctBy(locals, remote) { it.id }
     }
 
-    private fun isLocalCollection(collectionId: String): Boolean =
-        collectionId.startsWith(LOCAL_COLLECTION_PREFIX) ||
-            _state.value.collectionItems.firstOrNull { it.id == collectionId }?.isLocal == true
-
     /** En instalaciones reales solo las colecciones locales van al teléfono. */
     private fun saveLocalCollections(items: List<WallpaperCollection>) {
         prefs.saveLocalCollections(
@@ -305,7 +287,6 @@ class MainViewModel(
         val current = _state.value
         val locals = current.collectionItems.filter { it.isLocal }
         if (locals.isEmpty()) return
-        val token = dataToken
         viewModelScope.launch {
             val known = (current.wallpapers + cache.readWallpapers()).map { it.id }.toSet()
             val missing = locals
@@ -321,11 +302,9 @@ class MainViewModel(
                 // Sin red no se borra nada: el próximo refresco lo reintenta.
                 return@launch
             }
-            if (token != dataToken) return@launch
             if (loaded.isNotEmpty()) {
                 feedController.cacheFeed(loaded)
             }
-            if (token != dataToken) return@launch
             val available = known + loaded.map { it.id }
             var changed = false
             val pruned = _state.value.collectionItems.map { collection ->
@@ -674,7 +653,6 @@ class MainViewModel(
             .toSet()
         val missing = current.favorites.filterNot { it in inMemory }
         if (missing.isEmpty()) return
-        val token = dataToken
         favoritesJob = viewModelScope.launch {
             _state.update { it.copy(loadingFavorites = true) }
             try {
@@ -686,13 +664,9 @@ class MainViewModel(
                     // Sin red se reintenta la próxima vez que se abre Favoritos.
                     return@launch
                 }
-                if (token != dataToken) return@launch
                 if (loaded.isEmpty()) return@launch
                 feedController.cacheFeed(loaded)
-                if (token != dataToken) return@launch
                 _state.update { state ->
-                    // Si la sesión se cerró mientras viajaba la respuesta, los
-                    // favoritos ya no existen y no hay que resucitarlos.
                     if (state.favorites.isEmpty()) return@update state
                     val known = (state.wallpapers + state.favoriteExtras)
                         .map { it.id }
@@ -704,9 +678,7 @@ class MainViewModel(
                     state.copy(favoriteExtras = extras)
                 }
             } finally {
-                if (token == dataToken) {
-                    _state.update { it.copy(loadingFavorites = false) }
-                }
+                _state.update { it.copy(loadingFavorites = false) }
             }
         }
     }
@@ -750,7 +722,6 @@ class MainViewModel(
             }
             return
         }
-        val token = dataToken
         downloadsJob = viewModelScope.launch {
             var fetched = false
             val loaded = try {
@@ -761,7 +732,6 @@ class MainViewModel(
                 // Sin red se reintenta la próxima vez que se abre Inicio.
                 emptyList()
             }
-            if (token != dataToken) return@launch
             if (fetched) {
                 // Los ids que el servidor ya no devuelve no se vuelven a pedir
                 // en cada apertura de Inicio; un fallo de red sí reintenta.
@@ -769,7 +739,6 @@ class MainViewModel(
                 unavailableDownloadIds += missing.filterNot { it in returned }
             }
             if (loaded.isNotEmpty()) feedController.cacheFeed(loaded)
-            if (token != dataToken) return@launch
             _state.update { state ->
                 val resolved = (state.wallpapers + state.downloadedExtras + loaded)
                     .associateBy { it.id }
@@ -781,105 +750,10 @@ class MainViewModel(
         }
     }
 
-    fun signOut() {
-        authJob?.cancel()
-        signOutJob?.cancel()
-        dataToken += 1
-        unavailableDownloadIds.clear()
-        feedController.cancelFeedLoads()
-        detailJob?.cancel()
-        relatedJob?.cancel()
-        relatedJob = null
-        collectionsController.cancelDetailLoad()
-        collectionsController.cancelCollectionMutations()
-        favoritesJob?.cancel()
-        favoritesJob = null
-        downloadsJob?.cancel()
-        downloadsJob = null
-        wallpaperActionsController.cancelAction()
-        // Revocar en el servidor antes de borrar el token local: un token
-        // copiado no debe seguir vivo tras cerrar sesión. El descifrado del
-        // Keystore y el borrado de la sesión corren en IO.
-        viewModelScope.launch {
-            val accessToken = withContext(ioDispatcher) {
-                prefs.session()?.token.also { prefs.clearSession() }
-            }
-            api.revokeSession(accessToken)
-        }
-        prefs.removeFavorites(prefs.favorites())
-        prefs.clearRecentSearches()
-        prefs.clearDownloads()
-        val fallback = mergedWithLocal(
-            _state.value.collectionItems.filter { it.isLocal || it.isPublic },
-        )
-        _state.update {
-            it.copy(
-                session = null,
-                sessionValidated = false,
-                sessionRestoring = false,
-                favorites = emptySet(),
-                favoriteExtras = emptyList(),
-                loadingFavorites = false,
-                recentSearches = emptyList(),
-                downloadedIds = emptySet(),
-                downloadedExtras = emptyList(),
-                collectionItems = fallback,
-                collections = if (fallback.isEmpty()) {
-                    LoadState.Empty
-                } else {
-                    LoadState.Content(fallback)
-                },
-                refreshing = false,
-                loadingMore = false,
-                loadMoreError = null,
-                collectionBusy = false,
-                message = strings.get(R.string.msg_signed_out),
-                messageAction = null,
-                downloadPrompt = null,
-                detailWallpaperId = null,
-                detailWallpaper = null,
-                detailRelated = emptyList(),
-                detailRelatedSimilarIds = emptySet(),
-                detailCollectionId = null,
-                detailCollection = null,
-            )
-        }
-        signOutJob = viewModelScope.launch {
-            // La caché puede contener colecciones privadas de la sesión que se
-            // acaba de cerrar: se limpia antes de volver a cargar las públicas.
-            cache.writeCollections(emptyList())
-            val collections = try {
-                loadCollectionsOrEmpty(fallback)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // La sesión ya está cerrada localmente: si falla la lectura
-                // pública, quedan las colecciones que ya estaban en pantalla.
-                fallback
-            }
-            // Si mientras viajaba la respuesta ya se abrió otra sesión, esta
-            // lista de invitado no debe pisar la de la cuenta nueva.
-            if (_state.value.session != null) return@launch
-            cache.writeCollections(collections.filter { it.isPublic && !it.isLocal })
-            _state.update {
-                it.copy(
-                    collectionItems = collections,
-                    collections = if (collections.isEmpty()) {
-                        LoadState.Empty
-                    } else {
-                        LoadState.Content(collections)
-                    },
-                )
-            }
-        }
-    }
-
     /** Mensaje localizado para el usuario, sin texto crudo del servidor. */
     private fun Throwable.userMessage(): String = when (kind()) {
         ErrorKind.OFFLINE -> strings.get(R.string.error_offline)
         ErrorKind.SERVER -> strings.get(R.string.error_server)
-        ErrorKind.SESSION -> strings.get(R.string.error_session)
-        ErrorKind.PERMISSION -> strings.get(R.string.error_permission)
         ErrorKind.UNEXPECTED -> strings.get(R.string.error_unexpected)
     }
 
@@ -1017,25 +891,22 @@ class MainViewModel(
     /** Descarta el detalle abierto y cancela su carga. */
     fun clearCollectionDetail() = collectionsController.clearCollectionDetail()
 
-    /** Renombra una colección y actualiza su descripción y visibilidad. */
+    /** Renombra una colección local y actualiza su descripción. */
     fun updateCollection(
         collectionId: String,
         name: String,
         description: String,
-        isPublic: Boolean,
-    ) = collectionsController.updateCollection(collectionId, name, description, isPublic)
+    ) = collectionsController.updateCollection(collectionId, name, description)
 
     /** Reordena los fondos de una colección. */
     fun reorderCollection(collectionId: String, wallpaperIds: List<String>) =
         collectionsController.reorderCollection(collectionId, wallpaperIds)
 
-    /** Crea una colección en el teléfono o en la cuenta, según la sesión. */
+    /** Crea una colección en el teléfono. */
     fun createCollection(
         name: String,
         description: String,
-        isPublic: Boolean,
-        onDevice: Boolean = false,
-    ) = collectionsController.createCollection(name, description, isPublic, onDevice)
+    ) = collectionsController.createCollection(name, description)
 
     /** Suma un fondo a una colección. */
     fun addToCollection(collectionId: String, wallpaper: Wallpaper) =
@@ -1085,55 +956,10 @@ class MainViewModel(
     /** Resuelve la tarjeta de fondo del día. */
     fun loadDailyWallpaper() = feedController.loadDailyWallpaper()
 
-    private fun restoreSession() {
-        if (!api.isConfigured) return
-        authJob = viewModelScope.launch {
-            try {
-                // El descifrado del Keystore no va en el hilo principal: se
-                // lee la sesión guardada en IO y recién después se publica,
-                // sin marcarla validada hasta que el servidor responda.
-                val stored = withContext(ioDispatcher) { prefs.session() }
-                if (stored != null) {
-                    _state.update { it.copy(session = stored) }
-                }
-                val session = api.refreshSession()
-                if (session == null) {
-                    // Si el refresh token fue rechazado, la implementación borra
-                    // las preferencias; en ese caso tampoco dejamos la sesión
-                    // vieja en pantalla ni colecciones privadas cacheadas.
-                    val remaining = withContext(ioDispatcher) { prefs.session() }
-                    if (remaining == null) {
-                        _state.update {
-                            val publicCollections = it.collectionItems.filter {
-                                c -> c.isLocal || c.isPublic
-                            }
-                            it.copy(
-                                session = null,
-                                sessionValidated = false,
-                                collectionItems = publicCollections,
-                                collections = if (publicCollections.isEmpty()) {
-                                    LoadState.Empty
-                                } else {
-                                    LoadState.Content(publicCollections)
-                                },
-                            )
-                        }
-                    }
-                    return@launch
-                }
-                _state.update { it.copy(session = session, sessionValidated = true) }
-            } finally {
-                _state.update { it.copy(sessionRestoring = false) }
-            }
-        }
-    }
-
     /**
-     * Relee las colecciones sin pisar el mensaje de error. Si la sesión venció,
-     * afterError ya la ocultó y no se pide nada más.
+     * Relee las colecciones sin pisar el mensaje de error.
      */
     private suspend fun reloadCollectionsQuietly() {
-        if (_state.value.session == null) return
         try {
             val collections = mergedWithLocal(api.loadCollections())
             _state.update {
@@ -1155,16 +981,14 @@ class MainViewModel(
     }
 
     /**
-     * Colecciones para una recarga completa. Un fallo distinto de sesión
-     * vencida deja el mensaje visible y conserva lo que ya estaba en pantalla.
+     * Colecciones para una recarga completa. Un fallo deja el mensaje visible
+     * y conserva lo que ya estaba en pantalla.
      */
     private suspend fun loadCollectionsOrKeep(): List<WallpaperCollection> {
         val fallback = _state.value.collectionItems
         return try {
             api.loadCollections()
         } catch (error: CancellationException) {
-            throw error
-        } catch (error: DannXError.SessionExpired) {
             throw error
         } catch (error: Exception) {
             _state.update { state -> state.copy(message = error.userMessage()) }
@@ -1180,8 +1004,6 @@ class MainViewModel(
                 api.loadCollections()
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: DannXError.SessionExpired) {
-                throw error
             } catch (error: Exception) {
                 fallback
             },
@@ -1193,8 +1015,6 @@ class MainViewModel(
         try {
             api.loadCategories().sortedWith(compareBy({ c -> c.position }, { c -> c.name }))
         } catch (error: CancellationException) {
-            throw error
-        } catch (error: DannXError.SessionExpired) {
             throw error
         } catch (error: Exception) {
             fallback
@@ -1230,42 +1050,6 @@ class MainViewModel(
         if (savedState.get<List<String>>(KEY_TAG_CATALOG) != catalog) {
             savedState[KEY_TAG_CATALOG] = ArrayList(catalog)
         }
-    }
-
-    /**
-     * Deja la app en un estado coherente después de un error. Si la sesión
-     * venció, se quitan las colecciones privadas.
-     */
-    private fun UiState.afterError(error: Throwable): UiState =
-        afterError(error, error.userMessage())
-
-    private fun UiState.afterError(
-        error: Throwable,
-        message: String,
-    ): UiState {
-        val expired = error is DannXError.SessionExpired
-        val publicCollections = if (expired) {
-            collectionItems.filter { it.isLocal || it.isPublic }
-        } else {
-            collectionItems
-        }
-        return copy(
-            message = message,
-            messageAction = null,
-            session = if (expired) null else session,
-            sessionValidated = if (expired) false else sessionValidated,
-            collectionItems = publicCollections,
-            collections = if (expired) {
-                if (publicCollections.isEmpty()) {
-                    LoadState.Empty
-                } else {
-                    LoadState.Content(publicCollections)
-                }
-            } else {
-                collections
-            },
-            collectionBusy = false,
-        )
     }
 
     companion object {
@@ -1314,7 +1098,5 @@ class MainViewModel(
 fun Throwable.kind(): ErrorKind = when (this) {
     is DannXError.Offline -> ErrorKind.OFFLINE
     is DannXError.Server -> ErrorKind.SERVER
-    is DannXError.SessionExpired -> ErrorKind.SESSION
-    is DannXError.Forbidden -> ErrorKind.PERMISSION
     else -> ErrorKind.UNEXPECTED
 }

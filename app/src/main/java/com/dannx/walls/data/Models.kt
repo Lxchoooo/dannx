@@ -177,13 +177,6 @@ data class AppSettings(
 }
 
 @Immutable
-data class AdminSession(
-    val email: String,
-    val token: String,
-    val userId: String = "",
-)
-
-@Immutable
 @Serializable
 data class WallpaperCollection(
     val id: String,

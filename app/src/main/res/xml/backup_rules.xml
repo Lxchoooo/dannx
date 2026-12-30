@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo se excluye la sesión y la foto del fondo animado: las colecciones
-     locales sí se respaldan. La foto se puede volver a generar y pesa de más. -->
+<!-- Solo se excluyen la foto del fondo animado y datos que no deben viajar:
+     las colecciones locales sí se respaldan. La foto se puede volver a
+     generar y pesa de más. -->
 <full-backup-content>
+    <!-- Restos de la sesión admin de versiones anteriores: se borran al
+         arrancar, pero no deben viajar si el respaldo corre antes. -->
     <exclude domain="sharedpref" path="dannx_session.xml" />
     <!-- Las URLs de update llegan en la misma respuesta que el APK: no deben
          viajar en un respaldo que otro dispositivo pueda restaurar. -->

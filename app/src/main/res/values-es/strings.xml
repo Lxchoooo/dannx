@@ -206,19 +206,8 @@
     <string name="collections_subtitle">Agrupa fondos por edición, serie o lo que imagines.</string>
     <string name="collections_pane_placeholder">Elige una colección para ver sus fondos</string>
     <string name="collections_create">Crear colección</string>
-    <string name="collection_private_badge">Privada</string>
-    <string name="collection_yours_badge">Tuya</string>
-    <string name="collection_private_label">Colección privada</string>
     <string name="collection_new">Nueva colección</string>
     <string name="collection_name_hint">Ej. Paisajes</string>
-    <string name="collection_public">Pública</string>
-    <string name="collection_public_hint">Visible para todos en la app.</string>
-    <string name="collection_private_hint">Solo tú puedes verla.</string>
-    <string name="collection_destination">Guardar en</string>
-    <string name="collection_destination_device">En este dispositivo</string>
-    <string name="collection_destination_device_hint">Queda guardada solo en este teléfono y no se sincroniza.</string>
-    <string name="collection_destination_account">En mi cuenta</string>
-    <string name="collection_destination_account_hint">Se sincroniza con tu cuenta y se puede ver en otros dispositivos.</string>
     <string name="collection_create_new">Crear nueva colección</string>
     <string name="collection_delete">Eliminar colección</string>
     <string name="collection_delete_body">Se eliminará “%1$s” de tu perfil. Los fondos seguirán disponibles en Inicio.</string>
@@ -327,9 +316,6 @@
     <string name="settings_crash_share">Compartir</string>
     <string name="settings_reset">Restablecer ajustes</string>
     <string name="settings_reset_body">El tema, los colores y el movimiento vuelven a como viene la app. Tus favoritos y colecciones no se tocan.</string>
-    <string name="settings_sign_out">Cerrar sesión</string>
-    <string name="settings_sign_out_title">¿Cerrar sesión?</string>
-    <string name="settings_sign_out_body">Necesitarás esta cuenta de nuevo para publicar o administrar tus fondos.</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_privacy">Privacidad</string>
 
@@ -467,12 +453,9 @@
     <!-- Mensajes generados por la app -->
     <string name="error_offline">Sin señal por ahora. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="error_server">El servidor está teniendo problemas. Prueba en un momento.</string>
-    <string name="error_session">Tu sesión venció. Vuelve a iniciar sesión.</string>
-    <string name="error_permission">No tienes permiso para esta acción.</string>
     <string name="error_unexpected">Un error inesperado detuvo la acción. Inténtalo de nuevo.</string>
     <string name="msg_enter_credentials">Completa tu correo y tu contraseña.</string>
     <string name="msg_signed_in">Sesión iniciada como %1$s.</string>
-    <string name="msg_signed_out">Sesión cerrada.</string>
     <string name="msg_wallpaper_published">Fondo publicado.</string>
     <string name="msg_wallpaper_exists">Esa imagen ya está publicada.</string>
     <string name="msg_uploaded_without_collection">El fondo se publicó, pero no se pudo agregar a la colección.</string>
@@ -500,11 +483,8 @@
     <string name="msg_collection_created">Colección “%1$s” creada.</string>
     <string name="msg_already_in_collection">Ya está en %1$s.</string>
     <string name="msg_saved_in_collection">Guardado en %1$s.</string>
-    <string name="msg_login_to_save">Inicia sesión en Estudio para guardar en colecciones.</string>
     <string name="msg_removed_from_collection">Fondo quitado de la colección.</string>
-    <string name="msg_login_to_edit_collections">Inicia sesión en Estudio para editar colecciones.</string>
     <string name="msg_collection_renamed">Colección “%1$s” actualizada.</string>
-    <string name="msg_login_to_delete_collections">Inicia sesión en Estudio para borrar colecciones.</string>
     <string name="msg_collection_deleted">Colección “%1$s” eliminada.</string>
     <string name="msg_saved_gallery">Guardado en la galería, en la carpeta Pictures/DannX.</string>
     <string name="msg_apply_failed">No se pudo aplicar el fondo. Prueba de nuevo.</string>

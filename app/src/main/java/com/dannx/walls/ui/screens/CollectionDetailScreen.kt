@@ -238,14 +238,6 @@ fun CollectionDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (!collection.isPublic) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.collection_private_label),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
                     AnimatedVisibility(
                         visible = selectionMode,
                         enter = expandVertically(

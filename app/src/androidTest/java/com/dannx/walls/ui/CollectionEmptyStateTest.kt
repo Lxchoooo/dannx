@@ -54,7 +54,7 @@ class CollectionEmptyStateTest {
             ) {
                 DannXTheme(darkTheme = false) {
                     CollectionDetailScreen(
-                        state = UiState(isDemo = false, session = null),
+                        state = UiState(isDemo = false),
                         collection = WallpaperCollection(
                             id = "collection-test",
                             name = "Prueba",

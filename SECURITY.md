@@ -25,11 +25,12 @@ Out of scope: issues in third-party services, the Android system, or other apps.
 ## Practices already in place
 
 - The backend service key is never used in the app or in the repository.
-- Database writes are restricted by server rules to a single administrator
-  account.
+- Database writes are restricted by server rules to the maintainer's account;
+  the app only reads public catalogue data with the public anon key.
 - The release signing key lives as a GitHub secret, not in the repository.
-- Public registration on the backend is disabled: the app only signs in with the
-  administrator account.
+- Public registration on the backend is disabled. The app does not create
+  accounts, sign in or write to the server; collections edited in the app stay
+  on the device.
 - The schema and policies live in `docs/migraciones/`. The migration workflow
   verifies that `collections.is_public` exists, that RLS is enabled on
   collections and items, and that the policies use that column.
@@ -37,7 +38,8 @@ Out of scope: issues in third-party services, the Android system, or other apps.
   and `tests` checks (with a bypass for the admin role). Actions are pinned to
   SHA and the repository enforces SHA pinning.
 - There are no write deploy keys; pushes use GitHub tokens.
-- Session tokens live in private preferences excluded from device backups.
+- Legacy session preferences left by versions before 2.0.2 are deleted on
+  startup and excluded from device backups.
 - The release APK does not include debug logs.
 - CI runs dependency review and Gradle wrapper validation, and CodeQL
   analyzes the Kotlin sources on `main` and weekly. Its extractor still

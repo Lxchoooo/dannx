@@ -206,19 +206,8 @@
     <string name="collections_subtitle">Agrupe papéis de parede por edição, série ou o que você imaginar.</string>
     <string name="collections_pane_placeholder">Escolha uma coleção para ver os papéis de parede</string>
     <string name="collections_create">Criar coleção</string>
-    <string name="collection_private_badge">Privada</string>
-    <string name="collection_yours_badge">Sua</string>
-    <string name="collection_private_label">Coleção privada</string>
     <string name="collection_new">Nova coleção</string>
     <string name="collection_name_hint">Ex.: Edição Imortal</string>
-    <string name="collection_public">Pública</string>
-    <string name="collection_public_hint">Visível para todos no app.</string>
-    <string name="collection_private_hint">Só você pode ver.</string>
-    <string name="collection_destination">Salvar em</string>
-    <string name="collection_destination_device">Neste aparelho</string>
-    <string name="collection_destination_device_hint">Salvo apenas neste celular e sem sincronização.</string>
-    <string name="collection_destination_account">Na minha conta</string>
-    <string name="collection_destination_account_hint">Sincroniza com sua conta e aparece em outros aparelhos.</string>
     <string name="collection_create_new">Criar nova coleção</string>
     <string name="collection_delete">Excluir coleção</string>
     <string name="collection_delete_body">“%1$s” será removida do seu perfil. Os papéis de parede continuarão disponíveis no feed.</string>
@@ -327,9 +316,6 @@
     <string name="settings_crash_share">Compartilhar</string>
     <string name="settings_reset">Redefinir configurações</string>
     <string name="settings_reset_body">O tema, as cores e o movimento voltam ao padrão do app. Seus favoritos e coleções não são afetados.</string>
-    <string name="settings_sign_out">Sair da conta</string>
-    <string name="settings_sign_out_title">Sair da conta?</string>
-    <string name="settings_sign_out_body">Você precisará desta conta de novo para publicar ou gerenciar seus papéis de parede.</string>
     <string name="settings_about">Sobre</string>
     <string name="settings_privacy">Privacidade</string>
 
@@ -467,12 +453,9 @@
     <!-- App-generated messages -->
     <string name="error_offline">Sem sinal agora. Verifique sua conexão e tente de novo.</string>
     <string name="error_server">O servidor está com problemas. Tente de novo em instantes.</string>
-    <string name="error_session">Sua sessão expirou. Entre de novo.</string>
-    <string name="error_permission">Você não tem permissão para esta ação.</string>
     <string name="error_unexpected">Um erro inesperado interrompeu a ação. Tente de novo.</string>
     <string name="msg_enter_credentials">Digite seu e-mail e senha.</string>
     <string name="msg_signed_in">Conectado como %1$s.</string>
-    <string name="msg_signed_out">Desconectado.</string>
     <string name="msg_wallpaper_published">Papel de parede publicado.</string>
     <string name="msg_wallpaper_exists">Essa imagem já está publicada.</string>
     <string name="msg_uploaded_without_collection">O papel de parede foi publicado, mas não foi possível adicioná-lo à coleção.</string>
@@ -500,11 +483,8 @@
     <string name="msg_collection_created">Coleção “%1$s” criada.</string>
     <string name="msg_already_in_collection">Já está em %1$s.</string>
     <string name="msg_saved_in_collection">Salvo em %1$s.</string>
-    <string name="msg_login_to_save">Entre no Studio para salvar em coleções.</string>
     <string name="msg_removed_from_collection">Papel de parede removido da coleção.</string>
-    <string name="msg_login_to_edit_collections">Entre no Studio para editar coleções.</string>
     <string name="msg_collection_renamed">Coleção “%1$s” atualizada.</string>
-    <string name="msg_login_to_delete_collections">Entre no Studio para excluir coleções.</string>
     <string name="msg_collection_deleted">Coleção “%1$s” excluída.</string>
     <string name="msg_saved_gallery">Salvo na Galeria, pasta Pictures/DannX.</string>
     <string name="msg_apply_failed">Não foi possível aplicar o papel de parede. Tente de novo.</string>
